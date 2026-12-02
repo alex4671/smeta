@@ -1,6 +1,7 @@
 import {
   Anchor,
   Button,
+  Checkbox,
   Divider,
   PasswordInput,
   Stack,
@@ -20,7 +21,12 @@ import type { loader as authLayoutLoader } from "./_auth";
 import type { Route } from "./+types/_auth.signup";
 import { Notification } from "../components/Notification";
 import { YandexSignInButton } from "../components/YandexSignInButton";
+import { audit } from "../lib/auth/audit.server";
 import { runSignUp } from "../lib/auth/credential-flow.server";
+import { personalDataConsentLabel } from "../lib/billing/consent.server";
+import { signupConsentError } from "../lib/legal/consent";
+import { recordSignupConsent } from "../lib/legal/signup-consent.server";
+import { currentLegalVersion } from "../lib/legal/version.server";
 import { isSubmittingTo } from "../lib/utils/forms";
 
 export function meta() {
@@ -30,14 +36,57 @@ export function meta() {
   ];
 }
 
+export function loader() {
+  return {
+    legalVersion: currentLegalVersion(),
+    consentText: personalDataConsentLabel(),
+  };
+}
+
+function formText(formData: FormData, name: string): string {
+  const value = formData.get(name);
+
+  return typeof value === "string" ? value.trim() : "";
+}
+
 /**
  * The credential flow owns parsing, validation, the Better Auth call, error
- * mapping and the cookie-carrying redirect; this route only renders the result.
+ * mapping and the cookie-carrying redirect. The legal consent is checked here
+ * first, before an account exists: a missing consent is a refusal, not a
+ * checkbox that the server silently assumes.
  */
 export async function action({ request }: Route.ActionArgs) {
-  const run = await runSignUp(request, await request.formData());
+  const formData = await request.formData();
+  const consentError = signupConsentError(formData);
+
+  if (consentError) {
+    return data(
+      {
+        consentError,
+        name: formText(formData, "name"),
+        email: formText(formData, "email"),
+      },
+      { status: 400 },
+    );
+  }
+
+  const run = await runSignUp(request, formData);
 
   if (run.result.type === "redirect") {
+    // The account exists at this point. Consent evidence is the point of the
+    // form, so a journal write is attempted before the redirect; a failed write
+    // is audited and does not undo an account the provider already created.
+    if (run.user) {
+      try {
+        await recordSignupConsent(run.user.id, request);
+      } catch (error) {
+        audit("sign-up.consent-failed", {
+          userId: run.user.id,
+          error: error instanceof Error ? error.message : "unknown",
+        });
+      }
+    }
+
     throw run.result.response;
   }
 
@@ -47,16 +96,23 @@ export async function action({ request }: Route.ActionArgs) {
   );
 }
 
-export default function Signup({ actionData }: Route.ComponentProps) {
+export default function Signup({
+  actionData,
+  loaderData,
+}: Route.ComponentProps) {
   const navigation = useNavigation();
   const authLayout =
     useRouteLoaderData<typeof authLayoutLoader>("routes/_auth");
   const isSubmitting = isSubmittingTo(navigation, "/signup");
   // Every branch is one named phase; the legacy action data supplies the copy
   // and the typed values. `active` and `verification_required` never render:
-  // the action throws their redirect.
-  const phase = actionData?.phase;
-  const result = actionData?.result;
+  // the action throws their redirect. A missing consent predates the credential
+  // flow and carries its own small shape.
+  const consentFailure =
+    actionData && "consentError" in actionData ? actionData : undefined;
+  const runData = actionData && "phase" in actionData ? actionData : undefined;
+  const phase = runData?.phase;
+  const result = runData?.result;
   const fieldErrors =
     phase?.phase === "field_errors" ? phase.fieldErrors : undefined;
   const accountError =
@@ -77,6 +133,15 @@ export default function Signup({ actionData }: Route.ComponentProps) {
             : "Зарегистрируйтесь по электронной почте и паролю."}
         </Text>
       </Stack>
+
+      {consentFailure ? (
+        <Notification
+          type="error"
+          title="Нужно согласие"
+          message={consentFailure.consentError}
+          resetKey={actionData}
+        />
+      ) : null}
 
       {accountError ? (
         <Notification
@@ -110,14 +175,14 @@ export default function Signup({ actionData }: Route.ComponentProps) {
             description="Необязательно. Если оставить пустым, будет показано «Аноним»."
             name="name"
             autoComplete="name"
-            defaultValue={result?.name ?? ""}
+            defaultValue={result?.name ?? consentFailure?.name ?? ""}
           />
           <TextInput
             label="Электронная почта"
             name="email"
             type="email"
             autoComplete="email"
-            defaultValue={result?.email ?? ""}
+            defaultValue={result?.email ?? consentFailure?.email ?? ""}
             error={fieldErrors?.email}
             required
           />
@@ -127,6 +192,46 @@ export default function Signup({ actionData }: Route.ComponentProps) {
             autoComplete="new-password"
             error={fieldErrors?.password}
             required
+          />
+          <Checkbox
+            name="consent"
+            value="yes"
+            required
+            label={
+              <Stack gap={4}>
+                <Text size="sm" component="span">
+                  {loaderData.consentText}
+                </Text>
+                <Text size="xs" c="dimmed" component="span">
+                  Подробнее:{" "}
+                  <Anchor
+                    component={Link}
+                    to="/legal/offer"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    оферта
+                  </Anchor>
+                  ,{" "}
+                  <Anchor
+                    component={Link}
+                    to="/legal/privacy"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    политика конфиденциальности
+                  </Anchor>
+                  ,{" "}
+                  <Anchor
+                    component={Link}
+                    to="/legal/consents/personal-data"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    согласие на обработку данных
+                  </Anchor>
+                  . Версия документов: {loaderData.legalVersion}. Галочка не
+                  установлена заранее.
+                </Text>
+              </Stack>
+            }
           />
           <Button type="submit" fullWidth loading={isSubmitting}>
             Создать аккаунт

@@ -7,6 +7,7 @@ import { payment, subscription } from "../db/billing-schema";
 import { db } from "../db/db.server";
 import type { Session } from "../auth/auth.server";
 import { clientIp } from "../auth/rate-limit.server";
+import { checkoutConsentGiven } from "../legal/consent";
 import { formatRuDate } from "../utils/dates";
 import { appLink } from "../auth/urls";
 import { applyProviderPayment } from "./activation.server";
@@ -486,9 +487,7 @@ export async function runBillingAction(
         return result({ error: "Этот тариф недоступен." }, 400);
       }
 
-      const consented = ["yes", "on"].includes(formString(formData, "consent"));
-
-      if (!consented) {
+      if (!checkoutConsentGiven(formData)) {
         return result(
           {
             error:

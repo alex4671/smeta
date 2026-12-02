@@ -3,6 +3,7 @@ import { data, useNavigation } from "react-router";
 
 import type { Route } from "./+types/_app.account";
 import { AccountBillingSection } from "../components/AccountBillingSection";
+import { AccountDataSection } from "../components/AccountDataSection";
 import { AccountDeleteSection } from "../components/AccountDeleteSection";
 import { AccountEmailSection } from "../components/AccountEmailSection";
 import { AccountPasswordSection } from "../components/AccountPasswordSection";
@@ -187,6 +188,8 @@ export default function Account({
         />
 
         <AccountSessionsSection sessions={sessions} submission={submission} />
+
+        <AccountDataSection />
 
         <AccountDeleteSection
           deletion={deletion}

@@ -1,4 +1,5 @@
 import {
+  Box,
   Button,
   Container,
   Group,
@@ -10,6 +11,7 @@ import {
 import { Link, Outlet } from "react-router";
 
 import type { Route } from "./+types/_app";
+import { SiteFooter } from "../components/SiteFooter";
 import { requiredAuth, requireUser } from "../lib/auth/session.server";
 import { ensureBillingScheduler } from "../lib/billing/scheduler.server";
 import { getErrorDetails } from "../lib/utils/errors";
@@ -30,7 +32,14 @@ export function loader({ context }: Route.LoaderArgs) {
 }
 
 export default function AppLayout() {
-  return <Outlet />;
+  return (
+    <Stack gap={0} style={{ minHeight: "100vh" }}>
+      <Box style={{ flex: 1 }}>
+        <Outlet />
+      </Box>
+      <SiteFooter />
+    </Stack>
+  );
 }
 
 /**

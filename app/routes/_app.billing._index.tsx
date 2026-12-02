@@ -16,7 +16,7 @@ import {
   Title,
 } from "@mantine/core";
 import { useEffect } from "react";
-import { data, Form, useNavigation } from "react-router";
+import { data, Form, Link, useNavigation } from "react-router";
 
 import type { Route } from "./+types/_app.billing._index";
 import { CancellationPanel } from "../components/CancellationPanel";
@@ -29,6 +29,7 @@ import {
 } from "../lib/billing/subscription.server";
 import {
   autopaymentConsentLabel,
+  consentDocumentVersion,
   consentLabel,
 } from "../lib/billing/consent.server";
 import {
@@ -88,6 +89,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     allowTestPayments: config.allowTestPayments,
     terms: consentLabel(),
     resumeTerms: autopaymentConsentLabel(),
+    legalVersion: consentDocumentVersion(),
     history: state.payments.map((entry) => ({
       ...entry,
       amountLabel: formatRub(entry.amountMinor),
@@ -349,11 +351,13 @@ function SubscriberPanel({
 function StartSubscription({
   offers,
   terms,
+  legalVersion,
   title,
   submission,
 }: {
   offers: PlanOffer[];
   terms: string;
+  legalVersion: string;
   title: string;
   submission: (intent: string) => SubmissionPhase;
 }) {
@@ -415,9 +419,38 @@ function StartSubscription({
             name="consent"
             value="yes"
             label={
-              <Text size="sm" component="span">
-                {terms}
-              </Text>
+              <Stack gap={4}>
+                <Text size="sm" component="span">
+                  {terms}
+                </Text>
+                <Text size="xs" c="dimmed" component="span">
+                  Подробнее:{" "}
+                  <Anchor
+                    component={Link}
+                    to="/legal/offer"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    оферта
+                  </Anchor>
+                  ,{" "}
+                  <Anchor
+                    component={Link}
+                    to="/legal/consents/personal-data"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    согласие на обработку данных
+                  </Anchor>
+                  ,{" "}
+                  <Anchor
+                    component={Link}
+                    to="/legal/consents/autopayment"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    согласие на автоплатежи
+                  </Anchor>
+                  . Версия документов: {legalVersion}.
+                </Text>
+              </Stack>
             }
           />
 
@@ -451,6 +484,7 @@ export default function Billing({
     offers,
     terms,
     resumeTerms,
+    legalVersion,
     history,
     refundHistory,
     allowTestPayments,
@@ -528,6 +562,7 @@ export default function Billing({
             <StartSubscription
               offers={offers}
               terms={terms}
+              legalVersion={legalVersion}
               title={
                 addPaymentMethod
                   ? "Добавить новый способ оплаты"
