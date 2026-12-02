@@ -10,6 +10,7 @@ import { sql } from "drizzle-orm";
 
 import { billingSchedulerStatus } from "../lib/billing/scheduler.server";
 import { db } from "../lib/db/db.server";
+import { notificationSchedulerStatus } from "../lib/notifications/scheduler.server";
 
 export function loader() {
   try {
@@ -18,9 +19,13 @@ export function loader() {
     // stay unhealthy until migrations have run.
     db.get(sql`select 1 from user limit 1`);
     return Response.json(
-      // The billing heartbeat rides along so monitoring can alert on a clock
-      // that stopped ticking; it never decides readiness itself.
-      { status: "ok", billing: billingSchedulerStatus() },
+      // The billing and notification heartbeats ride along so monitoring can
+      // alert on a clock that stopped ticking; they never decide readiness.
+      {
+        status: "ok",
+        billing: billingSchedulerStatus(),
+        notifications: notificationSchedulerStatus(),
+      },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch {

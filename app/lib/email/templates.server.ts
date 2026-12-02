@@ -13,6 +13,18 @@ import ConfirmEmailChangeEmail, {
 import EmailChangedEmail, {
   type EmailChangedEmailProps,
 } from "@emails/email-changed";
+import EstimateApprovedEmail, {
+  type EstimateApprovedEmailProps,
+} from "@emails/estimate-approved";
+import EstimateViewedEmail, {
+  type EstimateViewedEmailProps,
+} from "@emails/estimate-viewed";
+import NotificationDigestEmail, {
+  type NotificationDigestEmailProps,
+} from "@emails/notification-digest";
+import PaymentReceivedEmail, {
+  type PaymentReceivedEmailProps,
+} from "@emails/payment-received";
 import PasswordChangedEmail, {
   type PasswordChangedEmailProps,
 } from "@emails/password-changed";
@@ -48,6 +60,10 @@ type TemplatePropsMap = {
   "confirm-email-change": ConfirmEmailChangeEmailProps;
   "email-changed": EmailChangedEmailProps;
   "password-changed": PasswordChangedEmailProps;
+  "estimate-viewed": EstimateViewedEmailProps;
+  "estimate-approved": EstimateApprovedEmailProps;
+  "payment-received": PaymentReceivedEmailProps;
+  "notification-digest": NotificationDigestEmailProps;
   "subscription-started": SubscriptionStartedEmailProps;
   "charge-succeeded": ChargeSucceededEmailProps;
   "charge-failed": ChargeFailedEmailProps;
@@ -85,6 +101,22 @@ const templates: {
   "password-changed": {
     component: PasswordChangedEmail,
     subject: () => "Пароль изменён",
+  },
+  "estimate-viewed": {
+    component: EstimateViewedEmail,
+    subject: ({ estimateTitle }) => `Смету открыли: ${estimateTitle}`,
+  },
+  "estimate-approved": {
+    component: EstimateApprovedEmail,
+    subject: ({ estimateTitle }) => `Смета согласована: ${estimateTitle}`,
+  },
+  "payment-received": {
+    component: PaymentReceivedEmail,
+    subject: ({ amountLabel }) => `Платёж ${amountLabel} получен`,
+  },
+  "notification-digest": {
+    component: NotificationDigestEmail,
+    subject: () => "Сводка уведомлений",
   },
   "subscription-started": {
     component: SubscriptionStartedEmail,
