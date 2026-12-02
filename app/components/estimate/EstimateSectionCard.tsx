@@ -23,6 +23,7 @@ import {
   type EstimateItemView,
   type ItemSuggestion,
 } from "./EstimateItemRow";
+import { PriceItemPicker, type PriceItemPickerEntry } from "./PriceItemPicker";
 import { SaveStatus } from "./SaveStatus";
 
 const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
@@ -37,6 +38,7 @@ type SectionCardProps = {
   estimateId: string;
   section: EstimateSectionView;
   suggestions: readonly ItemSuggestion[];
+  priceItems: readonly PriceItemPickerEntry[];
   action: string;
   totalLabel: string;
   itemTotalLabels: readonly string[];
@@ -52,6 +54,7 @@ export function EstimateSectionCard({
   estimateId,
   section,
   suggestions,
+  priceItems,
   action,
   totalLabel,
   itemTotalLabels,
@@ -192,6 +195,12 @@ export function EstimateSectionCard({
             ))}
           </Stack>
         )}
+
+        <PriceItemPicker
+          action={action}
+          sectionId={section.id}
+          items={priceItems}
+        />
 
         <Group justify="space-between" gap="sm">
           <addItemAction.Form method="post" action={action}>

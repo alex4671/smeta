@@ -7,6 +7,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
+import { priceItem } from "./price-list-schema";
 import { user } from "./schema";
 
 /**
@@ -119,6 +120,14 @@ export const estimateItem = sqliteTable(
     quantityMilli: integer("quantity_milli").default(0).notNull(),
     /** Integer kopeck: 100 rubles is stored as 10000. */
     unitPriceMinor: integer("unit_price_minor").default(0).notNull(),
+    /**
+     * The price item this line was inserted from, if any. The line keeps its
+     * own copy of name, unit and price, so a later price change never rewrites
+     * an existing estimate. Legacy lines have no link.
+     */
+    priceItemId: text("price_item_id").references(() => priceItem.id, {
+      onDelete: "set null",
+    }),
     position: integer("position").default(0).notNull(),
   },
   (table) => [
