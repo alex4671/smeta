@@ -9,13 +9,13 @@ import {
   type Plan,
 } from "../../app/lib/billing/plans.server";
 
+import { E2E_DATABASE_URL } from "./env";
+
 /**
  * Raw SQL seeding for the billing e2e suite. The tests never call the payment
  * provider: rows are written directly, the way the session and reset-token
  * tests already seed the auth tables.
  */
-const DB_PATH = process.env.DATABASE_URL ?? "./data/app.db";
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -38,7 +38,7 @@ export function offerLabel(plan: Plan): string {
 }
 
 function withDatabase<T>(run: (db: Database.Database) => T): T {
-  const db = new Database(DB_PATH);
+  const db = new Database(E2E_DATABASE_URL);
 
   try {
     return run(db);
