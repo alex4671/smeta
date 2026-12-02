@@ -1,0 +1,86 @@
+import type { Route } from "./+types/s.$token_.pdf";
+import { consumeShareRateLimit } from "../lib/auth/rate-limit.server";
+import { getEstimateForUser } from "../lib/estimates/estimates.server";
+import {
+  buildEstimatePdfView,
+  estimatePdfFilename,
+  pdfContentDisposition,
+} from "../lib/estimates/pdf-view";
+import { renderEstimatePdf } from "../lib/estimates/pdf.server";
+import { resolveShareLink } from "../lib/estimates/share-token.server";
+import { getProfileForUser } from "../lib/profile/profile.server";
+
+/**
+ * The PDF behind a share link. It is a resource route outside the app shell:
+ * the token is the credential, the owner is read from the link row, and an
+ * unknown or revoked token is the same 404. The file is generated per request
+ * and never cached, so revocation and edits take effect immediately.
+ *
+ * The filename rule and the view model are shared with the authenticated PDF;
+ * only the access check differs.
+ */
+
+const SHARE_PDF_HEADERS = {
+  "Cache-Control": "no-store",
+  "X-Robots-Tag": "noindex, nofollow",
+} as const;
+
+function notFound(): never {
+  throw new Response("Смета не найдена", {
+    status: 404,
+    statusText: "Not Found",
+    headers: SHARE_PDF_HEADERS,
+  });
+}
+
+function tooManyRequests(retryAfterSeconds: number): Response {
+  return new Response("Слишком много запросов. Попробуйте позже.", {
+    status: 429,
+    headers: {
+      ...SHARE_PDF_HEADERS,
+      "Content-Type": "text/plain; charset=utf-8",
+      "Retry-After": String(Math.max(1, retryAfterSeconds)),
+    },
+  });
+}
+
+export async function loader({ request, params }: Route.LoaderArgs) {
+  const method = request.method.toUpperCase();
+
+  if (method !== "GET" && method !== "HEAD") {
+    return new Response("Метод не поддерживается.", {
+      status: 405,
+      headers: { Allow: "GET, HEAD" },
+    });
+  }
+
+  const limit = consumeShareRateLimit("pdf", request, params.token);
+
+  if (!limit.allowed) return tooManyRequests(limit.retryAfterSeconds);
+
+  const share = await resolveShareLink(params.token);
+
+  if (!share) notFound();
+
+  const estimate = await getEstimateForUser(share.userId, share.estimateId);
+
+  if (!estimate) notFound();
+
+  const profile = await getProfileForUser(share.userId);
+  const view = buildEstimatePdfView(estimate, profile);
+  const buffer = await renderEstimatePdf(view);
+  const filename = estimatePdfFilename(estimate);
+
+  const headers = {
+    ...SHARE_PDF_HEADERS,
+    "Content-Type": "application/pdf",
+    "Content-Disposition": pdfContentDisposition(filename),
+    "Content-Length": String(buffer.byteLength),
+  };
+
+  if (method === "HEAD") {
+    return new Response(null, { status: 200, headers });
+  }
+
+  return new Response(new Uint8Array(buffer), { status: 200, headers });
+}

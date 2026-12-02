@@ -125,3 +125,29 @@ export const estimateItem = sqliteTable(
     index("estimate_item_sectionId_idx").on(table.sectionId, table.position),
   ],
 );
+
+/**
+ * One public link to an estimate. Only the SHA-256 hash of the token is
+ * stored, so the full URL is shown once when the link is issued. Revoking sets
+ * `revokedAt`; the partial unique index allows one active link per estimate
+ * while keeping the revoked rows as history.
+ */
+export const shareLink = sqliteTable(
+  "share_link",
+  {
+    id: text("id").primaryKey(),
+    estimateId: text("estimate_id")
+      .notNull()
+      .references(() => estimate.id, { onDelete: "cascade" }),
+    /** Lowercase hex SHA-256 of the base64url token. */
+    tokenHash: text("token_hash").notNull(),
+    createdAt: createdAt(),
+    revokedAt: timestamp("revoked_at"),
+  },
+  (table) => [
+    uniqueIndex("share_link_tokenHash_unique").on(table.tokenHash),
+    uniqueIndex("share_link_estimateId_active_unique")
+      .on(table.estimateId)
+      .where(sql`${table.revokedAt} is null`),
+  ],
+);

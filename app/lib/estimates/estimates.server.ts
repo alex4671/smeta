@@ -163,7 +163,7 @@ function withTotals(
 }
 
 /** True only for the owner; another user's estimate is indistinguishable from a missing one. */
-async function ownsEstimate(
+export async function ownsEstimate(
   userId: string,
   estimateId: string,
 ): Promise<boolean> {

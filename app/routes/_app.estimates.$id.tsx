@@ -16,9 +16,11 @@ import { AddSectionForm } from "../components/estimate/AddSectionForm";
 import { AdjustmentPanel } from "../components/estimate/AdjustmentPanel";
 import { EstimateMetaForm } from "../components/estimate/EstimateMetaForm";
 import { EstimateSectionCard } from "../components/estimate/EstimateSectionCard";
+import { ShareLinkPanel } from "../components/estimate/ShareLinkPanel";
 import { EstimateDeleteButton } from "../components/EstimateDeleteButton";
 import { Notification } from "../components/Notification";
 import { requireUser } from "../lib/auth/session.server";
+import { appLink } from "../lib/auth/urls";
 import {
   addItem,
   addSection,
@@ -44,6 +46,11 @@ import {
   parseReorderDirection,
   parseSectionTitle,
 } from "../lib/estimates/inputs";
+import {
+  getShareLinkStatus,
+  issueShareLink,
+  revokeShareLink,
+} from "../lib/estimates/share-token.server";
 import {
   computeEstimateDocument,
   type AdjustmentKind,
@@ -92,8 +99,14 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   // Another user's row and a missing row are deliberately the same answer.
   if (!estimate) notFound();
 
+  const share = await getShareLinkStatus(user.id, params.id);
+
   return {
     commonUnits: COMMON_UNITS,
+    share: {
+      active: share?.active ?? false,
+      createdAt: share?.createdAt ?? null,
+    },
     estimate: {
       ...estimate,
       documentDateInput: formatDateInput(estimate.documentDate),
@@ -133,6 +146,8 @@ const intentSchema = z.enum([
   "move-item",
   "duplicate-item",
   "duplicate-estimate",
+  "create-share-link",
+  "revoke-share-link",
 ]);
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -298,6 +313,25 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
       throw redirect("/estimates/" + copyId);
     }
+
+    case "create-share-link": {
+      const issued = await issueShareLink(user.id, params.id);
+
+      if (!issued) notFound();
+
+      // The full URL is returned once: only the token hash is stored, so the
+      // editor cannot reconstruct it after this response.
+      return data({
+        ok: "Ссылка создана.",
+        shareUrl: appLink("/s/" + issued.token),
+      });
+    }
+
+    case "revoke-share-link": {
+      if (!(await revokeShareLink(user.id, params.id))) notFound();
+
+      return ok("Ссылка отозвана.");
+    }
   }
 }
 
@@ -310,7 +344,7 @@ export default function EstimateEditor({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { estimate, commonUnits } = loaderData;
+  const { estimate, commonUnits, share } = loaderData;
   const navigation = useNavigation();
   const actionPath = "/estimates/" + estimate.id;
   const [drafts, setDrafts] = useState<Record<string, NumberDraft>>({});
@@ -477,6 +511,12 @@ export default function EstimateEditor({
         )}
 
         <AddSectionForm action={actionPath} />
+
+        <ShareLinkPanel
+          action={actionPath}
+          active={share.active}
+          actionData={actionData}
+        />
 
         <AdjustmentPanel
           action={actionPath}
