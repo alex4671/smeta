@@ -10,6 +10,7 @@ import {
 } from "../db/estimates-schema";
 import { assertEstimateCreationAllowed } from "./estimate-access.server";
 import type { EstimateItemInput, EstimateMetaInput } from "./inputs";
+import { findEstimateTemplate } from "./templates";
 import {
   computeEstimateDocument,
   type AdjustmentKind,
@@ -311,6 +312,61 @@ export async function createEstimate(
   await db.insert(estimate).values({ id, userId, title }).run();
 
   return id;
+}
+
+/**
+ * Create an estimate from one of the built-in templates: the template's
+ * sections and lines are copied into new rows, so later edits never touch the
+ * template. An unknown template id returns null. The free limit is asserted
+ * before the first insert, exactly like a blank estimate, so a template cannot
+ * slip past the paywall.
+ */
+export async function createEstimateFromTemplate(
+  userId: string,
+  templateId: string,
+): Promise<string | null> {
+  const template = findEstimateTemplate(templateId);
+
+  if (!template) return null;
+
+  await assertEstimateCreationAllowed(userId);
+
+  const estimateId = randomUUID();
+
+  db.transaction((tx) => {
+    tx.insert(estimate)
+      .values({ id: estimateId, userId, title: template.title })
+      .run();
+
+    template.sections.forEach((section, sectionPosition) => {
+      const sectionId = randomUUID();
+
+      tx.insert(estimateSection)
+        .values({
+          id: sectionId,
+          estimateId,
+          title: section.title,
+          position: sectionPosition,
+        })
+        .run();
+
+      section.items.forEach((item, itemPosition) => {
+        tx.insert(estimateItem)
+          .values({
+            id: randomUUID(),
+            sectionId,
+            name: item.name,
+            unit: item.unit,
+            quantityMilli: item.quantityMilli,
+            unitPriceMinor: item.unitPriceMinor,
+            position: itemPosition,
+          })
+          .run();
+      });
+    });
+  });
+
+  return estimateId;
 }
 
 /**

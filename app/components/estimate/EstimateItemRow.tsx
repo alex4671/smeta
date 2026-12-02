@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Autocomplete,
   Button,
   Grid,
   Group,
@@ -18,13 +17,31 @@ import { useFetcher } from "react-router";
 
 import { useAutosave } from "../../hooks/useAutosave";
 import type { EditorActionData } from "../../lib/estimates/editor-types";
+import type { HistorySuggestion } from "../../lib/estimates/history";
 import { lineTotalMinor } from "../../lib/estimates/totals";
-import { parseRubMinor } from "../../lib/utils/money";
+import { formatRublesInput, parseRubMinor } from "../../lib/utils/money";
 import { parseQuantityMilli } from "../../lib/utils/quantity";
 import { Notification } from "../Notification";
 import { SaveStatus } from "./SaveStatus";
 
 const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
+
+// A datalist input maps to the combobox role. The name field keeps role
+// "textbox": the suggestions are an optional helper, and the field is still a
+// plain text input, which is what a screen reader and the keyboard should meet.
+/* oxlint-disable jsx-a11y/prefer-tag-over-role */
+
+/**
+ * The editor renders one datalist per page; every row points at it.
+ */
+export const ITEM_NAME_LIST_ID = "estimate-item-names";
+export const ITEM_UNIT_LIST_ID = "estimate-item-units";
+
+/** What a row needs from a history row: the count stays on the server side. */
+export type ItemSuggestion = Pick<
+  HistorySuggestion,
+  "name" | "unit" | "unitPriceMinor"
+>;
 
 export type EstimateItemView = {
   id: string;
@@ -41,7 +58,7 @@ type ItemRowProps = {
   sectionId: string;
   item: EstimateItemView;
   index: number;
-  units: readonly string[];
+  suggestions: readonly ItemSuggestion[];
   action: string;
   totalLabel: string;
   onNumbersChange: (
@@ -61,7 +78,7 @@ export function EstimateItemRow({
   sectionId,
   item,
   index,
-  units,
+  suggestions,
   action,
   totalLabel,
   onNumbersChange,
@@ -93,6 +110,53 @@ export function EstimateItemRow({
     autosave.markDirty();
     autosave.schedule();
     reportNumbers();
+  };
+
+  /**
+   * A name the user has already billed fills the two fields that carry no real
+   * value yet: an empty unit, or the zero price a new line starts with. A unit
+   * and a price that have already been typed in stay exactly as they are.
+   */
+  const fillFromHistory = () => {
+    const form = autosave.formRef.current;
+    if (!form) return;
+
+    const nameInput = form.elements.namedItem("name");
+    const unitInput = form.elements.namedItem("unit");
+    const priceInput = form.elements.namedItem("unitPrice");
+
+    if (
+      !(nameInput instanceof HTMLInputElement) ||
+      !(unitInput instanceof HTMLInputElement) ||
+      !(priceInput instanceof HTMLInputElement)
+    ) {
+      return;
+    }
+
+    const typed = nameInput.value.trim().toLowerCase();
+    const suggestion = suggestions.find(
+      (entry) => entry.name.trim().toLowerCase() === typed,
+    );
+
+    if (!suggestion) return;
+
+    const priceTyped = priceInput.value.trim();
+    const priceIsPlaceholder =
+      priceTyped.length === 0 || parseRubMinor(priceTyped) === 0;
+    const unitIsEmpty = unitInput.value.trim().length === 0;
+
+    if (unitIsEmpty || priceIsPlaceholder) {
+      unitInput.value = suggestion.unit;
+    }
+
+    if (priceIsPlaceholder) {
+      priceInput.value = formatRublesInput(suggestion.unitPriceMinor);
+    }
+  };
+
+  const changeName = () => {
+    fillFromHistory();
+    change();
   };
 
   const blur = () => {
@@ -183,18 +247,20 @@ export function EstimateItemRow({
                 label="Название"
                 name="name"
                 defaultValue={item.name}
-                onChange={change}
+                list={ITEM_NAME_LIST_ID}
+                role="textbox"
+                onChange={changeName}
                 onBlur={blur}
                 styles={TOUCH_INPUT}
                 required
               />
             </Grid.Col>
             <Grid.Col span={{ base: 12, sm: 2 }}>
-              <Autocomplete
+              <TextInput
                 label="Единица"
                 name="unit"
-                data={units}
                 defaultValue={item.unit}
+                list={ITEM_UNIT_LIST_ID}
                 onChange={change}
                 onBlur={blur}
                 styles={TOUCH_INPUT}

@@ -18,7 +18,11 @@ import { useFetcher } from "react-router";
 import { useAutosave } from "../../hooks/useAutosave";
 import type { EditorActionData } from "../../lib/estimates/editor-types";
 import { Notification } from "../Notification";
-import { EstimateItemRow, type EstimateItemView } from "./EstimateItemRow";
+import {
+  EstimateItemRow,
+  type EstimateItemView,
+  type ItemSuggestion,
+} from "./EstimateItemRow";
 import { SaveStatus } from "./SaveStatus";
 
 const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
@@ -32,7 +36,7 @@ export type EstimateSectionView = {
 type SectionCardProps = {
   estimateId: string;
   section: EstimateSectionView;
-  units: readonly string[];
+  suggestions: readonly ItemSuggestion[];
   action: string;
   totalLabel: string;
   itemTotalLabels: readonly string[];
@@ -47,7 +51,7 @@ type SectionCardProps = {
 export function EstimateSectionCard({
   estimateId,
   section,
-  units,
+  suggestions,
   action,
   totalLabel,
   itemTotalLabels,
@@ -180,7 +184,7 @@ export function EstimateSectionCard({
                 sectionId={section.id}
                 item={item}
                 index={index}
-                units={units}
+                suggestions={suggestions}
                 action={action}
                 totalLabel={itemTotalLabels[index] ?? "—"}
                 onNumbersChange={onNumbersChange}

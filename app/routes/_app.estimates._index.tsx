@@ -128,12 +128,22 @@ export default function Estimates({
           </Stack>
 
           {hasEstimates ? (
-            <Form method="post">
-              <input type="hidden" name="intent" value="create" />
-              <Button type="submit" loading={creating}>
-                Создать смету
+            <Group gap="sm" wrap="wrap">
+              <Form method="post">
+                <input type="hidden" name="intent" value="create" />
+                <Button type="submit" loading={creating}>
+                  Создать смету
+                </Button>
+              </Form>
+              <Button
+                component={Link}
+                to="/estimates/new"
+                variant="default"
+                style={{ minHeight: 44 }}
+              >
+                Создать из шаблона
               </Button>
-            </Form>
+            </Group>
           ) : null}
         </Group>
 
@@ -211,12 +221,22 @@ export default function Estimates({
                 Создайте первую смету — она откроется в редакторе. Разделы,
                 позиции и итог появятся там.
               </Text>
-              <Form method="post">
-                <input type="hidden" name="intent" value="create" />
-                <Button type="submit" loading={creating}>
-                  Создать смету
+              <Group gap="sm" wrap="wrap">
+                <Form method="post">
+                  <input type="hidden" name="intent" value="create" />
+                  <Button type="submit" loading={creating}>
+                    Создать смету
+                  </Button>
+                </Form>
+                <Button
+                  component={Link}
+                  to="/estimates/new"
+                  variant="default"
+                  style={{ minHeight: 44 }}
+                >
+                  Создать из шаблона
                 </Button>
-              </Form>
+              </Group>
             </Stack>
           </Paper>
         )}

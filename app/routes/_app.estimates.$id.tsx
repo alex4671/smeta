@@ -14,6 +14,10 @@ import { z } from "zod";
 import type { Route } from "./+types/_app.estimates.$id";
 import { AddSectionForm } from "../components/estimate/AddSectionForm";
 import { AdjustmentPanel } from "../components/estimate/AdjustmentPanel";
+import {
+  ITEM_NAME_LIST_ID,
+  ITEM_UNIT_LIST_ID,
+} from "../components/estimate/EstimateItemRow";
 import { EstimateMetaForm } from "../components/estimate/EstimateMetaForm";
 import { EstimateSectionCard } from "../components/estimate/EstimateSectionCard";
 import { ShareLinkPanel } from "../components/estimate/ShareLinkPanel";
@@ -22,6 +26,7 @@ import { EstimatePaywall } from "../components/EstimatePaywall";
 import { Notification } from "../components/Notification";
 import { requireUser } from "../lib/auth/session.server";
 import { appLink } from "../lib/auth/urls";
+import { estimatePaywallFrom } from "../lib/estimates/access-view";
 import { EstimateLimitError } from "../lib/estimates/estimate-access.server";
 import {
   addItem,
@@ -39,6 +44,8 @@ import {
   setEstimateAdjustment,
   updateEstimateMeta,
 } from "../lib/estimates/estimates.server";
+import { collectUnitOptions } from "../lib/estimates/history";
+import { listHistorySuggestions } from "../lib/estimates/history.server";
 import {
   COMMON_UNITS,
   formatDateInput,
@@ -88,22 +95,6 @@ function ok(message: string) {
   return data({ ok: message });
 }
 
-/** The blocked-copy response is the only action data that carries a limit. */
-function paywallFrom(actionData: unknown): {
-  limit: number;
-  used: number;
-} | null {
-  if (typeof actionData !== "object" || actionData === null) return null;
-
-  const record = actionData as Record<string, unknown>;
-  const limit = record.paywallLimit;
-  const used = record.paywallUsed;
-
-  return typeof limit === "number" && typeof used === "number"
-    ? { limit, used }
-    : null;
-}
-
 function requiredId(formData: FormData, name: string): string | null {
   const value = formData.get(name);
 
@@ -117,10 +108,20 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   // Another user's row and a missing row are deliberately the same answer.
   if (!estimate) notFound();
 
-  const share = await getShareLinkStatus(user.id, params.id);
+  const [share, history] = await Promise.all([
+    getShareLinkStatus(user.id, params.id),
+    listHistorySuggestions(user.id),
+  ]);
 
   return {
-    commonUnits: COMMON_UNITS,
+    // The datalists read plain rows: the count is an internal detail of the
+    // selection and never reaches the page.
+    itemSuggestions: history.map(({ name, unit, unitPriceMinor }) => ({
+      name,
+      unit,
+      unitPriceMinor,
+    })),
+    unitOptions: collectUnitOptions(history, COMMON_UNITS),
     share: {
       active: share?.active ?? false,
       createdAt: share?.createdAt ?? null,
@@ -379,8 +380,8 @@ export default function EstimateEditor({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { estimate, commonUnits, share } = loaderData;
-  const paywall = paywallFrom(actionData);
+  const { estimate, itemSuggestions, unitOptions, share } = loaderData;
+  const paywall = estimatePaywallFrom(actionData);
   const navigation = useNavigation();
   const actionPath = "/estimates/" + estimate.id;
   const [drafts, setDrafts] = useState<Record<string, NumberDraft>>({});
@@ -515,6 +516,22 @@ export default function EstimateEditor({
 
         <EstimateMetaForm estimate={estimate} action={actionPath} />
 
+        {/* One list per page serves every row, and stays useful without JS. */}
+        <datalist id={ITEM_NAME_LIST_ID}>
+          {itemSuggestions.map((suggestion) => (
+            <option key={suggestion.name} value={suggestion.name}>
+              {suggestion.name}
+            </option>
+          ))}
+        </datalist>
+        <datalist id={ITEM_UNIT_LIST_ID}>
+          {unitOptions.map((unit) => (
+            <option key={unit} value={unit}>
+              {unit}
+            </option>
+          ))}
+        </datalist>
+
         {estimate.sections.length === 0 ? (
           <Paper withBorder p="xl" radius="md">
             <Stack align="flex-start" gap="sm">
@@ -537,7 +554,7 @@ export default function EstimateEditor({
                   key={section.id}
                   estimateId={estimate.id}
                   section={section}
-                  units={commonUnits}
+                  suggestions={itemSuggestions}
                   action={actionPath}
                   totalLabel={formatRub(sectionTotals?.totalMinor ?? 0)}
                   itemTotalLabels={(sectionTotals?.lineTotalsMinor ?? []).map(
