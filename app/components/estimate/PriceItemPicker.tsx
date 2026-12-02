@@ -8,6 +8,7 @@ export type PriceItemPickerEntry = {
   id: string;
   name: string;
   unit: string;
+  kind: "work" | "material";
   kindLabel: string;
   category: string;
   priceLabel: string;

@@ -43,6 +43,7 @@ import { EstimateLimitError } from "../lib/estimates/estimate-access.server";
 import {
   addItem,
   addSection,
+  attachMaterialToItem,
   deleteEstimate,
   deleteItem,
   deleteSection,
@@ -67,18 +68,28 @@ import {
   parseAdjustmentInput,
   parseEstimateMeta,
   parseItemInput,
+  parseMaterialAttachment,
   parseReorderDirection,
   parseSectionTitle,
 } from "../lib/estimates/inputs";
+import type { ItemNumberDraft } from "../lib/estimates/editor-types";
+import {
+  estimateItemKindLabel,
+  readEstimateItemKind,
+} from "../lib/estimates/item-kind";
 import {
   getShareLinkStatus,
   issueShareLink,
   revokeShareLink,
 } from "../lib/estimates/share-token.server";
-import { priceItemKindLabel } from "../lib/price-list/price-items";
+import {
+  isPriceItemKind,
+  priceItemKindLabel,
+} from "../lib/price-list/price-items";
 import { listPriceItems } from "../lib/price-list/price-items.server";
 import {
-  computeEstimateDocument,
+  computeEstimateMoney,
+  materialQuantityMilli,
   type AdjustmentKind,
 } from "../lib/estimates/totals";
 import { formatRuDate } from "../lib/utils/dates";
@@ -211,6 +222,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       id: item.id,
       name: item.name,
       unit: item.unit,
+      kind: isPriceItemKind(item.kind) ? item.kind : "work",
       kindLabel: priceItemKindLabel(
         item.kind === "material" ? "material" : "work",
       ),
@@ -235,6 +247,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       documentDateInput: formatDateInput(estimate.documentDate),
       validUntilInput: formatDateInput(estimate.validUntil),
       subtotalLabel: formatRub(estimate.subtotalMinor),
+      costLabel: formatRub(estimate.costMinor),
+      marginLabel: formatRub(estimate.marginMinor),
       adjustmentLabel:
         estimate.adjustment.kind === "none"
           ? null
@@ -246,8 +260,15 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         totalLabel: formatRub(section.totalMinor),
         items: section.items.map((item) => ({
           ...item,
+          kindLabel: estimateItemKindLabel(item.kind),
+          kind: readEstimateItemKind(item.kind),
           quantityInput: formatQuantityMilli(item.quantityMilli),
           unitPriceInput: formatRublesInput(item.unitPriceMinor),
+          costInput: formatRublesInput(item.costPriceMinor),
+          costLabel: formatRub(item.costMinor),
+          normInput: formatQuantityMilli(item.normQuantityMilli),
+          wasteInput: formatPercentBp(item.wasteBasisPoints),
+          attached: item.kind === "material" && item.parentItemId !== null,
           totalLabel: formatRub(item.totalMinor),
         })),
       })),
@@ -269,6 +290,7 @@ const intentSchema = z.enum([
   "move-item",
   "duplicate-item",
   "insert-price-item",
+  "attach-material",
   "duplicate-estimate",
   "create-share-link",
   "revoke-share-link",
@@ -484,6 +506,37 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       return ok("Позиция добавлена из прайса.");
     }
 
+    case "attach-material": {
+      const sectionId = requiredId(formData, "sectionId");
+      const itemId = requiredId(formData, "itemId");
+      const materialPriceItemId = requiredId(formData, "materialPriceItemId");
+      const parsed = parseMaterialAttachment(formData);
+
+      if (!sectionId) return badRequest("Не выбран раздел.");
+      if (!itemId) return badRequest("Не выбрана позиция.");
+      if (!parsed.ok) return badRequest(parsed.error);
+      if (!materialPriceItemId) return badRequest("Выберите материал.");
+
+      const attached = await attachMaterialToItem(
+        user.id,
+        params.id,
+        sectionId,
+        itemId,
+        materialPriceItemId,
+        parsed.value,
+      );
+
+      if (!attached.ok) {
+        if (attached.reason === "missing") notFound();
+
+        return badRequest(
+          "Слишком большое количество материала. Уменьшите норму.",
+        );
+      }
+
+      return ok("Материал добавлен.");
+    }
+
     case "duplicate-estimate": {
       let copyId: string | null;
 
@@ -530,11 +583,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   }
 }
 
-type NumberDraft = {
-  quantityMilli: number | null;
-  unitPriceMinor: number | null;
-};
-
 export default function EstimateEditor({
   loaderData,
   actionData,
@@ -562,37 +610,74 @@ export default function EstimateEditor({
         intent === "save-meta" ||
         intent === "rename-section" ||
         intent === "set-adjustment" ||
-        intent === "insert-price-item")
+        intent === "insert-price-item" ||
+        intent === "attach-material")
     );
   });
-  const [drafts, setDrafts] = useState<Record<string, NumberDraft>>({});
+  const [drafts, setDrafts] = useState<Record<string, ItemNumberDraft>>({});
   const [adjustmentDraft, setAdjustmentDraft] = useState<{
     kind: AdjustmentKind;
     basisPoints: number;
   } | null>(null);
 
   const onNumbersChange = useCallback(
-    (
-      itemId: string,
-      quantityMilli: number | null,
-      unitPriceMinor: number | null,
-    ) => {
-      setDrafts((current) => ({
-        ...current,
-        [itemId]: { quantityMilli, unitPriceMinor },
-      }));
+    (itemId: string, draft: ItemNumberDraft) => {
+      setDrafts((current) => ({ ...current, [itemId]: draft }));
     },
     [],
   );
 
   const adjustment = adjustmentDraft ?? estimate.adjustment;
+  const allItems = new Map(
+    estimate.sections.flatMap((section) =>
+      section.items.map((item) => [item.id, item] as const),
+    ),
+  );
+
+  // The same derivation the server performs: a material follows its work's
+  // current quantity, its norm and its waste. Drafts make the change visible
+  // before the autosave lands; the server recomputes on write and on read.
+  const quantities = new Map<string, number>();
+
+  for (const section of estimate.sections) {
+    for (const item of section.items) {
+      if (item.kind === "material" && item.parentItemId) continue;
+
+      const draft = drafts[item.id];
+
+      quantities.set(item.id, draft?.quantityMilli ?? item.quantityMilli);
+    }
+  }
+
+  for (const section of estimate.sections) {
+    for (const item of section.items) {
+      if (item.kind !== "material" || !item.parentItemId) continue;
+
+      const parent = allItems.get(item.parentItemId);
+      const base = parent
+        ? (quantities.get(parent.id) ?? parent.quantityMilli)
+        : item.quantityMilli;
+      const draft = drafts[item.id];
+      const norm = draft?.normQuantityMilli ?? item.normQuantityMilli;
+      const waste = draft?.wasteBasisPoints ?? item.wasteBasisPoints;
+
+      try {
+        quantities.set(item.id, materialQuantityMilli(base, norm, waste));
+      } catch {
+        quantities.set(item.id, item.quantityMilli);
+      }
+    }
+  }
+
   const helperSections = estimate.sections.map((section) => ({
     items: section.items.map((item) => {
       const draft = drafts[item.id];
 
       return {
-        quantityMilli: draft?.quantityMilli ?? item.quantityMilli,
+        quantityMilli: quantities.get(item.id) ?? item.quantityMilli,
         unitPriceMinor: draft?.unitPriceMinor ?? item.unitPriceMinor,
+        costPriceMinor: draft?.costPriceMinor ?? item.costPriceMinor,
+        clientVisible: draft?.clientVisible ?? item.clientVisible,
       };
     }),
   }));
@@ -600,15 +685,17 @@ export default function EstimateEditor({
   let totals;
 
   try {
-    totals = computeEstimateDocument(helperSections, adjustment);
+    totals = computeEstimateMoney(helperSections, adjustment);
   } catch {
     // A draft that overflows the safe range falls back to the server's last
     // accepted numbers instead of taking the whole page down.
-    totals = computeEstimateDocument(
+    totals = computeEstimateMoney(
       estimate.sections.map((section) => ({
         items: section.items.map((item) => ({
           quantityMilli: item.quantityMilli,
           unitPriceMinor: item.unitPriceMinor,
+          costPriceMinor: item.costPriceMinor,
+          clientVisible: item.clientVisible,
         })),
       })),
       estimate.adjustment,
@@ -774,12 +861,26 @@ export default function EstimateEditor({
           <OfflineDraftBanner />
 
           <Paper withBorder p="md" radius="md">
-            <Group justify="space-between" gap="md" wrap="wrap">
-              <Text fw={600}>Итого</Text>
-              <Text fw={700} size="xl" style={{ overflowWrap: "anywhere" }}>
-                {totalLabel}
+            <Stack gap="xs">
+              <Group justify="space-between" gap="md" wrap="wrap">
+                <Text fw={600}>Итого для клиента</Text>
+                <Text fw={700} size="xl" style={{ overflowWrap: "anywhere" }}>
+                  {totalLabel}
+                </Text>
+              </Group>
+              <Group justify="space-between" gap="md" wrap="wrap">
+                <Text c="dimmed">Себестоимость</Text>
+                <Text fw={600}>{formatRub(totals.costMinor)}</Text>
+              </Group>
+              <Group justify="space-between" gap="md" wrap="wrap">
+                <Text c="dimmed">Маржа</Text>
+                <Text fw={600}>{formatRub(totals.marginMinor)}</Text>
+              </Group>
+              <Text size="xs" c="dimmed">
+                Себестоимость и маржа видны только вам. Скрытые от клиента
+                позиции входят в себестоимость, но не в итог.
               </Text>
-            </Group>
+            </Stack>
           </Paper>
 
           <EstimateMetaForm estimate={estimate} action={actionPath} />
@@ -815,7 +916,7 @@ export default function EstimateEditor({
           ) : (
             <Stack gap="md">
               {estimate.sections.map((section, sectionIndex) => {
-                const sectionTotals = totals.sections[sectionIndex];
+                const sectionMoney = totals.sections[sectionIndex];
 
                 return (
                   <EstimateSectionCard
@@ -825,9 +926,14 @@ export default function EstimateEditor({
                     suggestions={itemSuggestions}
                     priceItems={priceItems}
                     action={actionPath}
-                    totalLabel={formatRub(sectionTotals?.totalMinor ?? 0)}
-                    itemTotalLabels={(sectionTotals?.lineTotalsMinor ?? []).map(
-                      formatRub,
+                    totalLabel={formatRub(sectionMoney?.clientTotalMinor ?? 0)}
+                    itemTotalLabels={(sectionMoney?.lines ?? []).map((line) =>
+                      formatRub(line.totalMinor),
+                    )}
+                    itemQuantityInputs={section.items.map((item) =>
+                      formatQuantityMilli(
+                        quantities.get(item.id) ?? item.quantityMilli,
+                      ),
                     )}
                     onNumbersChange={onNumbersChange}
                   />

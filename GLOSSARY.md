@@ -120,6 +120,28 @@ rows with `computeEstimateDocument`. Sections and items carry an integer
 `app/lib/estimates/estimates.server.ts`; a missing estimate and another user's
 estimate are the same 404.
 
+## Estimate money
+
+Three views of one estimate, all derived and never stored: the client total
+applies the one document adjustment to the visible lines, the internal cost
+sums every line's purchase price including lines hidden from the client, and
+the margin is the client total minus that cost. Only the owner sees cost and
+margin. Owned by `computeEstimateMoney` in `app/lib/estimates/totals.ts`;
+`computeEstimateDocument` remains the client-only arithmetic shared with the
+PDF and the public page.
+
+## Material of a work
+
+A material position attached to a work price item with a norm per unit of the
+work and a waste percentage. Inserting the work copies every linked material
+into the estimate as a material line carrying its own snapshot of name, unit,
+client price, purchase cost, norm and waste; the material quantity is the work
+quantity × norm × (1 + waste), rounded half up once. A hidden material leaves
+the client total but stays in the cost, which is how a material included in a
+work price looks. Owned by the `work_material` table in
+`app/lib/db/price-list-schema.ts` and by `insertPriceItemLine` and
+`attachMaterialToItem` in `app/lib/estimates/estimates.server.ts`.
+
 ## Estimate template
 
 A fixed set of sections and sample lines — «Ремонт квартиры», «Санузел»,

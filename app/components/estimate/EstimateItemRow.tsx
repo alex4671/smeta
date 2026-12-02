@@ -1,8 +1,11 @@
 import {
   ActionIcon,
+  Badge,
   Button,
+  Checkbox,
   Grid,
   Group,
+  NativeSelect,
   Paper,
   Stack,
   Text,
@@ -16,15 +19,21 @@ import type { ReactNode } from "react";
 import { useFetcher } from "react-router";
 
 import { useAutosave } from "../../hooks/useAutosave";
-import type { EditorActionData } from "../../lib/estimates/editor-types";
+import type {
+  EditorActionData,
+  ItemNumberDraft,
+} from "../../lib/estimates/editor-types";
 import type { HistorySuggestion } from "../../lib/estimates/history";
+import type { EstimateItemKind } from "../../lib/estimates/item-kind";
 import { lineTotalMinor } from "../../lib/estimates/totals";
 import { formatRublesInput, parseRubMinor } from "../../lib/utils/money";
+import { parsePercentBp } from "../../lib/utils/percent";
 import {
   formatQuantityMilli,
   parseQuantityMilli,
 } from "../../lib/utils/quantity";
 import { Notification } from "../Notification";
+import type { PriceItemPickerEntry } from "./PriceItemPicker";
 import { SaveStatus } from "./SaveStatus";
 
 const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
@@ -54,6 +63,17 @@ export type EstimateItemView = {
   unitPriceMinor: number;
   quantityInput: string;
   unitPriceInput: string;
+  kind: EstimateItemKind;
+  kindLabel: string;
+  attached: boolean;
+  costPriceMinor: number;
+  costInput: string;
+  costLabel: string;
+  normQuantityMilli: number;
+  normInput: string;
+  wasteBasisPoints: number;
+  wasteInput: string;
+  clientVisible: boolean;
 };
 
 type ItemRowProps = {
@@ -62,19 +82,29 @@ type ItemRowProps = {
   item: EstimateItemView;
   index: number;
   suggestions: readonly ItemSuggestion[];
+  priceItems: readonly PriceItemPickerEntry[];
   action: string;
   totalLabel: string;
-  onNumbersChange: (
-    itemId: string,
-    quantityMilli: number | null,
-    unitPriceMinor: number | null,
-  ) => void;
+  quantityInput: string;
+  onNumbersChange: (itemId: string, draft: ItemNumberDraft) => void;
 };
+
+function readVisibility(data: FormData): boolean {
+  const values = data.getAll("clientVisible");
+
+  if (values.length === 0) return true;
+
+  return values.at(-1) === "1";
+}
 
 /**
  * One line. The numeric fields report every keystroke to the editor, which
  * recomputes the whole document optimistically with the same pure module the
  * server uses. The row itself saves on a short debounce and on blur.
+ *
+ * A material attached to a work shows its derived quantity instead of an
+ * input; its norm, waste, purchase price and visibility stay editable. A work
+ * can attach a material from the owner's catalogue without leaving the row.
  */
 export function EstimateItemRow({
   estimateId,
@@ -82,14 +112,23 @@ export function EstimateItemRow({
   item,
   index,
   suggestions,
+  priceItems,
   action,
   totalLabel,
+  quantityInput,
   onNumbersChange,
 }: ItemRowProps) {
   const fetcher = useFetcher<EditorActionData>();
   const rowAction = useFetcher<EditorActionData>();
+  const attachAction = useFetcher<EditorActionData>();
   const autosave = useAutosave(fetcher);
   const error = fetcher.data?.error;
+  const isMaterial = item.kind === "material";
+  const attached = isMaterial && item.attached;
+  const canHide = item.kind !== "work";
+  const materialOptions = priceItems.filter(
+    (entry) => entry.kind === "material",
+  );
 
   const reportNumbers = () => {
     const form = autosave.formRef.current;
@@ -98,14 +137,32 @@ export function EstimateItemRow({
     const data = new FormData(form);
     const quantityMilli = parseQuantityMilli(data.get("quantity"));
     const unitPriceMinor = parseRubMinor(data.get("unitPrice"));
+    const costPriceMinor = parseRubMinor(data.get("cost"));
+    const normQuantityMilli = parseQuantityMilli(data.get("norm"));
+    const wasteBasisPoints = parsePercentBp(data.get("waste"));
 
     try {
       if (quantityMilli !== null && unitPriceMinor !== null) {
         lineTotalMinor(quantityMilli, unitPriceMinor);
       }
-      onNumbersChange(item.id, quantityMilli, unitPriceMinor);
+
+      onNumbersChange(item.id, {
+        quantityMilli,
+        unitPriceMinor,
+        costPriceMinor,
+        normQuantityMilli,
+        wasteBasisPoints,
+        clientVisible: readVisibility(data),
+      });
     } catch {
-      onNumbersChange(item.id, null, null);
+      onNumbersChange(item.id, {
+        quantityMilli: null,
+        unitPriceMinor: null,
+        costPriceMinor: null,
+        normQuantityMilli: null,
+        wasteBasisPoints: null,
+        clientVisible: readVisibility(data),
+      });
     }
   };
 
@@ -221,9 +278,19 @@ export function EstimateItemRow({
     <Paper withBorder p="sm" radius="sm">
       <Stack gap="sm">
         <Group justify="space-between" gap="xs" wrap="wrap">
-          <Text size="xs" c="dimmed">
-            Позиция {index + 1}
-          </Text>
+          <Group gap="xs" wrap="wrap">
+            <Text size="xs" c="dimmed">
+              Позиция {index + 1}
+            </Text>
+            <Badge variant="light" color={isMaterial ? "teal" : "gray"}>
+              {item.kindLabel}
+            </Badge>
+            {item.clientVisible ? null : (
+              <Badge variant="light" color="orange">
+                Скрыто от клиента
+              </Badge>
+            )}
+          </Group>
           <Group gap={2}>
             {actionButton(
               "move-item",
@@ -294,38 +361,50 @@ export function EstimateItemRow({
               />
             </Grid.Col>
             <Grid.Col span={{ base: 6, sm: 2 }}>
-              <TextInput
-                label="Количество"
-                name="quantity"
-                inputMode="decimal"
-                defaultValue={item.quantityInput}
-                onChange={change}
-                onBlur={blur}
-                styles={TOUCH_INPUT}
-                required
-              />
-              <Group gap={4} mt={4} wrap="nowrap">
-                <Button
-                  type="button"
-                  variant="light"
-                  size="compact-sm"
-                  onClick={() => bumpQuantity("one")}
-                  aria-label="Увеличить количество на 1"
-                  style={{ minHeight: 44 }}
-                >
-                  +1
-                </Button>
-                <Button
-                  type="button"
-                  variant="light"
-                  size="compact-sm"
-                  onClick={() => bumpQuantity("double")}
-                  aria-label="Удвоить количество"
-                  style={{ minHeight: 44 }}
-                >
-                  ×2
-                </Button>
-              </Group>
+              {attached ? (
+                <TextInput
+                  label="Количество материала"
+                  name="quantity"
+                  value={quantityInput}
+                  readOnly
+                  styles={TOUCH_INPUT}
+                />
+              ) : (
+                <>
+                  <TextInput
+                    label="Количество"
+                    name="quantity"
+                    inputMode="decimal"
+                    defaultValue={item.quantityInput}
+                    onChange={change}
+                    onBlur={blur}
+                    styles={TOUCH_INPUT}
+                    required
+                  />
+                  <Group gap={4} mt={4} wrap="nowrap">
+                    <Button
+                      type="button"
+                      variant="light"
+                      size="compact-sm"
+                      onClick={() => bumpQuantity("one")}
+                      aria-label="Увеличить количество на 1"
+                      style={{ minHeight: 44 }}
+                    >
+                      +1
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="light"
+                      size="compact-sm"
+                      onClick={() => bumpQuantity("double")}
+                      aria-label="Удвоить количество"
+                      style={{ minHeight: 44 }}
+                    >
+                      ×2
+                    </Button>
+                  </Group>
+                </>
+              )}
             </Grid.Col>
             <Grid.Col span={{ base: 6, sm: 2 }}>
               <TextInput
@@ -351,6 +430,59 @@ export function EstimateItemRow({
             </Grid.Col>
           </Grid>
 
+          <Grid gap="sm" align="end" mt="sm">
+            <Grid.Col span={{ base: 6, sm: 3 }}>
+              <TextInput
+                label="Себестоимость, ₽"
+                name="cost"
+                inputMode="decimal"
+                defaultValue={item.costInput}
+                onChange={change}
+                onBlur={blur}
+                styles={TOUCH_INPUT}
+              />
+            </Grid.Col>
+            {attached ? (
+              <>
+                <Grid.Col span={{ base: 6, sm: 3 }}>
+                  <TextInput
+                    label="Норма на единицу"
+                    name="norm"
+                    inputMode="decimal"
+                    defaultValue={item.normInput}
+                    onChange={change}
+                    onBlur={blur}
+                    styles={TOUCH_INPUT}
+                  />
+                </Grid.Col>
+                <Grid.Col span={{ base: 6, sm: 3 }}>
+                  <TextInput
+                    label="Отходы, %"
+                    name="waste"
+                    inputMode="decimal"
+                    defaultValue={item.wasteInput}
+                    onChange={change}
+                    onBlur={blur}
+                    styles={TOUCH_INPUT}
+                  />
+                </Grid.Col>
+              </>
+            ) : null}
+            {canHide ? (
+              <Grid.Col span={{ base: 12, sm: 3 }}>
+                <input type="hidden" name="clientVisible" value="0" />
+                <Checkbox
+                  name="clientVisible"
+                  value="1"
+                  defaultChecked={item.clientVisible}
+                  label="Видно клиенту"
+                  onChange={change}
+                  styles={{ input: { minHeight: 24, minWidth: 24 } }}
+                />
+              </Grid.Col>
+            ) : null}
+          </Grid>
+
           <Stack gap={4} align="flex-start" mt="sm">
             <Button type="submit" variant="default" className="no-js-only">
               Сохранить позицию
@@ -369,6 +501,74 @@ export function EstimateItemRow({
             }
             resetKey={fetcher.data}
           />
+        ) : null}
+
+        {!isMaterial && materialOptions.length > 0 ? (
+          <details>
+            <summary
+              style={{
+                minHeight: 44,
+                display: "flex",
+                alignItems: "center",
+                cursor: "pointer",
+                fontWeight: 600,
+                paddingInline: 4,
+              }}
+            >
+              Материалы работы
+            </summary>
+            <Paper withBorder p="sm" radius="sm" mt="xs">
+              <attachAction.Form method="post" action={action}>
+                <input type="hidden" name="intent" value="attach-material" />
+                <input type="hidden" name="estimateId" value={estimateId} />
+                <input type="hidden" name="sectionId" value={sectionId} />
+                <input type="hidden" name="itemId" value={item.id} />
+                <Stack gap="sm">
+                  <NativeSelect
+                    label="Материал в работу"
+                    name="materialPriceItemId"
+                    data={materialOptions.map((entry) => ({
+                      value: entry.id,
+                      label: entry.name + " · " + entry.priceLabel,
+                    }))}
+                    styles={TOUCH_INPUT}
+                    required
+                  />
+                  <Group grow align="flex-end" gap="sm" wrap="wrap">
+                    <TextInput
+                      label="Норма материала"
+                      name="norm"
+                      inputMode="decimal"
+                      defaultValue="1"
+                      styles={TOUCH_INPUT}
+                      required
+                    />
+                    <TextInput
+                      label="Отходы материала, %"
+                      name="waste"
+                      inputMode="decimal"
+                      defaultValue="0"
+                      styles={TOUCH_INPUT}
+                    />
+                  </Group>
+                  <Button
+                    type="submit"
+                    variant="light"
+                    loading={attachAction.state !== "idle"}
+                    style={{ minHeight: 44 }}
+                    w={{ base: "100%", sm: "auto" }}
+                  >
+                    Добавить материал
+                  </Button>
+                  {attachAction.data?.error ? (
+                    <Text size="sm" c="red">
+                      {attachAction.data.error}
+                    </Text>
+                  ) : null}
+                </Stack>
+              </attachAction.Form>
+            </Paper>
+          </details>
         ) : null}
       </Stack>
     </Paper>

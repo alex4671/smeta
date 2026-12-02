@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1c56beb9-3bd5-4ef9-ad32-d608cdd0abf1",
+  "id": "aebde321-5c1a-4b90-acd3-c47a04f1c28f",
   "prevId": "40e67a02-7771-477d-8e65-7c721d012df0",
   "tables": {
     "account": {
@@ -1557,6 +1557,60 @@
           "notNull": false,
           "autoincrement": false
         },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'work'"
+        },
+        "parent_item_id": {
+          "name": "parent_item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "material_price_item_id": {
+          "name": "material_price_item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "norm_quantity_milli": {
+          "name": "norm_quantity_milli",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "waste_basis_points": {
+          "name": "waste_basis_points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "cost_price_minor": {
+          "name": "cost_price_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "client_visible": {
+          "name": "client_visible",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
         "position": {
           "name": "position",
           "type": "integer",
@@ -1572,6 +1626,13 @@
           "columns": [
             "section_id",
             "position"
+          ],
+          "isUnique": false
+        },
+        "estimate_item_parentItemId_idx": {
+          "name": "estimate_item_parentItemId_idx",
+          "columns": [
+            "parent_item_id"
           ],
           "isUnique": false
         }
@@ -1596,6 +1657,32 @@
           "tableTo": "price_item",
           "columnsFrom": [
             "price_item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "estimate_item_parent_item_id_estimate_item_id_fk": {
+          "name": "estimate_item_parent_item_id_estimate_item_id_fk",
+          "tableFrom": "estimate_item",
+          "tableTo": "estimate_item",
+          "columnsFrom": [
+            "parent_item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "estimate_item_material_price_item_id_price_item_id_fk": {
+          "name": "estimate_item_material_price_item_id_price_item_id_fk",
+          "tableFrom": "estimate_item",
+          "tableTo": "price_item",
+          "columnsFrom": [
+            "material_price_item_id"
           ],
           "columnsTo": [
             "id"
@@ -2292,6 +2379,127 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "work_material": {
+      "name": "work_material",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "work_price_item_id": {
+          "name": "work_price_item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "material_price_item_id": {
+          "name": "material_price_item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "norm_quantity_milli": {
+          "name": "norm_quantity_milli",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1000
+        },
+        "waste_basis_points": {
+          "name": "waste_basis_points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "cost_minor": {
+          "name": "cost_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "supplier": {
+          "name": "supplier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "work_material_pair_unique": {
+          "name": "work_material_pair_unique",
+          "columns": [
+            "work_price_item_id",
+            "material_price_item_id"
+          ],
+          "isUnique": true
+        },
+        "work_material_workId_idx": {
+          "name": "work_material_workId_idx",
+          "columns": [
+            "work_price_item_id",
+            "position"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "work_material_work_price_item_id_price_item_id_fk": {
+          "name": "work_material_work_price_item_id_price_item_id_fk",
+          "tableFrom": "work_material",
+          "tableTo": "price_item",
+          "columnsFrom": [
+            "work_price_item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "work_material_material_price_item_id_price_item_id_fk": {
+          "name": "work_material_material_price_item_id_price_item_id_fk",
+          "tableFrom": "work_material",
+          "tableTo": "price_item",
+          "columnsFrom": [
+            "material_price_item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "notification_delivery": {
       "name": "notification_delivery",
       "columns": {
@@ -2642,60 +2850,6 @@
         "notification_preference_user_id_user_id_fk": {
           "name": "notification_preference_user_id_user_id_fk",
           "tableFrom": "notification_preference",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "onboarding_progress": {
-      "name": "onboarding_progress",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "pdf_downloaded_at": {
-          "name": "pdf_downloaded_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "onboarding_progress_user_id_user_id_fk": {
-          "name": "onboarding_progress_user_id_user_id_fk",
-          "tableFrom": "onboarding_progress",
           "tableTo": "user",
           "columnsFrom": [
             "user_id"
