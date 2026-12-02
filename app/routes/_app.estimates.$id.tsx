@@ -395,6 +395,14 @@ export default function EstimateEditor({
             >
               К списку
             </Button>
+            <Button
+              component="a"
+              href={"/estimates/" + estimate.id + "/pdf"}
+              variant="default"
+              style={{ minHeight: 44 }}
+            >
+              Скачать PDF
+            </Button>
             <Form method="post">
               <input type="hidden" name="intent" value="duplicate-estimate" />
               <Button

@@ -69,6 +69,9 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
             <Button component={Link} to="/estimates" fullWidth>
               Сметы
             </Button>
+            <Button component={Link} to="/profile" variant="default" fullWidth>
+              Профиль исполнителя
+            </Button>
             <Button component={Link} to="/billing" variant="default" fullWidth>
               Оплата
             </Button>

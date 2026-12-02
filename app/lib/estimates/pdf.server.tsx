@@ -1,0 +1,351 @@
+import { resolve } from "node:path";
+
+import {
+  Document,
+  Font,
+  Image,
+  Page,
+  StyleSheet,
+  Text,
+  View,
+  renderToBuffer,
+} from "@react-pdf/renderer";
+
+import type { EstimatePdfView } from "./pdf-view";
+
+/**
+ * The only module that imports @react-pdf/renderer. Everything above it works
+ * with the plain view model, so the layout stays replaceable and the routes
+ * never depend on the PDF library.
+ *
+ * Fonts are committed in assets/fonts and copied into the runtime image; the
+ * directory can be overridden with PDF_FONT_DIR for tests or a different
+ * deployment layout.
+ */
+export const PDF_FONT_FAMILY = "NotoSans";
+export const PDF_FONT_DIR = resolve(process.env.PDF_FONT_DIR ?? "assets/fonts");
+
+Font.register({
+  family: PDF_FONT_FAMILY,
+  fonts: [
+    {
+      src: resolve(PDF_FONT_DIR, "NotoSans-Regular.ttf"),
+      fontWeight: "normal",
+    },
+    { src: resolve(PDF_FONT_DIR, "NotoSans-Bold.ttf"), fontWeight: "bold" },
+  ],
+});
+
+// Cyrillic words are not hyphenated by the default callback, and a single very
+// long word would overflow a cell. Split only words that cannot fit the widest
+// column; normal words stay whole.
+Font.registerHyphenationCallback((word) => {
+  if (word.length <= 24) return [word];
+
+  const chunks: string[] = [];
+
+  for (let index = 0; index < word.length; index += 24) {
+    chunks.push(word.slice(index, index + 24));
+  }
+
+  return chunks;
+});
+
+const styles = StyleSheet.create({
+  page: {
+    fontFamily: PDF_FONT_FAMILY,
+    fontSize: 9,
+    color: "#1f2328",
+    lineHeight: 1.35,
+    paddingTop: 36,
+    paddingHorizontal: 40,
+    paddingBottom: 52,
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 18,
+  },
+  logo: { width: 120, height: 52, objectFit: "contain" },
+  contractorBlock: { flexGrow: 1, marginLeft: 12, textAlign: "right" },
+  contractorName: { fontSize: 12, fontWeight: 700 },
+  contractorLine: { fontSize: 8, color: "#4a5058", marginTop: 2 },
+  titleBlock: { marginBottom: 14 },
+  title: { fontSize: 18, fontWeight: 700, marginBottom: 3 },
+  subtitle: { fontSize: 9, color: "#4a5058" },
+  infoGrid: { flexDirection: "row", marginBottom: 16 },
+  infoColumn: { width: "50%", paddingRight: 12 },
+  infoRow: { flexDirection: "row", marginBottom: 3 },
+  infoLabel: { width: 80, color: "#6b7280" },
+  infoValue: { flexGrow: 1, fontWeight: 500 },
+  tableHeader: {
+    flexDirection: "row",
+    backgroundColor: "#eef0f2",
+    borderBottomWidth: 1,
+    borderBottomColor: "#c9ced6",
+    borderTopWidth: 1,
+    borderTopColor: "#c9ced6",
+  },
+  row: {
+    flexDirection: "row",
+    borderBottomWidth: 0.5,
+    borderBottomColor: "#dde1e6",
+  },
+  cell: { paddingVertical: 4, paddingHorizontal: 4 },
+  cellNumber: { width: "7%" },
+  cellName: { width: "43%" },
+  cellUnit: { width: "8%" },
+  cellQuantity: { width: "10%", textAlign: "right" },
+  cellPrice: { width: "14%", textAlign: "right" },
+  cellSum: { width: "18%", textAlign: "right" },
+  headText: { fontWeight: 700 },
+  sectionRow: {
+    flexDirection: "row",
+    backgroundColor: "#f6f7f8",
+    marginTop: 8,
+    paddingVertical: 5,
+    paddingHorizontal: 4,
+  },
+  sectionTitle: { fontWeight: 700 },
+  emptySection: {
+    paddingVertical: 5,
+    paddingHorizontal: 4,
+    color: "#6b7280",
+  },
+  emptyEstimate: {
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    color: "#6b7280",
+    borderWidth: 0.5,
+    borderColor: "#dde1e6",
+    marginBottom: 16,
+  },
+  totals: { marginTop: 14, alignSelf: "flex-end", width: "55%" },
+  totalRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 3,
+  },
+  totalLabel: { color: "#4a5058" },
+  totalValue: { fontWeight: 700 },
+  grandRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingTop: 6,
+    marginTop: 4,
+    borderTopWidth: 1,
+    borderTopColor: "#1f2328",
+  },
+  grandLabel: { fontSize: 11, fontWeight: 700 },
+  grandValue: { fontSize: 11, fontWeight: 700 },
+  noteBlock: {
+    marginTop: 20,
+    paddingTop: 8,
+    borderTopWidth: 0.5,
+    borderTopColor: "#dde1e6",
+  },
+  noteTitle: { fontWeight: 700, marginBottom: 3 },
+  noteText: { color: "#4a5058" },
+  pageNumber: {
+    position: "absolute",
+    bottom: 24,
+    right: 40,
+    fontSize: 8,
+    color: "#6b7280",
+  },
+});
+
+function tableHeader() {
+  return (
+    <View style={styles.tableHeader} fixed>
+      <Text style={[styles.cell, styles.cellNumber, styles.headText]}>№</Text>
+      <Text style={[styles.cell, styles.cellName, styles.headText]}>
+        Наименование
+      </Text>
+      <Text style={[styles.cell, styles.cellUnit, styles.headText]}>Ед.</Text>
+      <Text style={[styles.cell, styles.cellQuantity, styles.headText]}>
+        Кол-во
+      </Text>
+      <Text style={[styles.cell, styles.cellPrice, styles.headText]}>Цена</Text>
+      <Text style={[styles.cell, styles.cellSum, styles.headText]}>Сумма</Text>
+    </View>
+  );
+}
+
+function ContractorHeader({ view }: { view: EstimatePdfView }) {
+  const { contractor } = view;
+
+  return (
+    <View style={styles.header} wrap={false}>
+      {contractor.logo ? (
+        <Image src={contractor.logo} style={styles.logo} />
+      ) : (
+        <View />
+      )}
+      <View style={styles.contractorBlock}>
+        {contractor.name ? (
+          <Text style={styles.contractorName}>{contractor.name}</Text>
+        ) : null}
+        {contractor.phone ? (
+          <Text style={styles.contractorLine}>{contractor.phone}</Text>
+        ) : null}
+        {contractor.email ? (
+          <Text style={styles.contractorLine}>{contractor.email}</Text>
+        ) : null}
+        {contractor.address ? (
+          <Text style={styles.contractorLine}>{contractor.address}</Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.infoRow}>
+      <Text style={styles.infoLabel}>{label}</Text>
+      <Text style={styles.infoValue}>{value}</Text>
+    </View>
+  );
+}
+
+function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
+  const subtitle = [
+    view.number ? `№ ${view.number}` : null,
+    view.documentDateLabel ? `от ${view.documentDateLabel}` : null,
+    view.validUntilLabel ? `действует до ${view.validUntilLabel}` : null,
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
+
+  return (
+    <Document
+      title={view.title}
+      author={view.contractor.name ?? "Смета"}
+      language="ru-RU"
+    >
+      <Page size="A4" style={styles.page} wrap>
+        {view.hasContractor ? <ContractorHeader view={view} /> : null}
+
+        <View style={styles.titleBlock}>
+          <Text style={styles.title}>{view.title}</Text>
+          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        </View>
+
+        <View style={styles.infoGrid}>
+          <View style={styles.infoColumn}>
+            {view.clientName ? (
+              <InfoRow label="Заказчик" value={view.clientName} />
+            ) : null}
+            {view.clientPhone ? (
+              <InfoRow label="Телефон" value={view.clientPhone} />
+            ) : null}
+          </View>
+          <View style={styles.infoColumn}>
+            {view.objectName ? (
+              <InfoRow label="Объект" value={view.objectName} />
+            ) : null}
+            {view.address ? (
+              <InfoRow label="Адрес" value={view.address} />
+            ) : null}
+          </View>
+        </View>
+
+        {view.hasSections ? (
+          <View>
+            {tableHeader()}
+            {view.sections.map((section) => (
+              <View key={section.number}>
+                <View style={styles.sectionRow} minPresenceAhead={36}>
+                  <Text style={styles.sectionTitle}>
+                    {section.number}. {section.title}
+                  </Text>
+                </View>
+                {section.items.length === 0 ? (
+                  <Text style={styles.emptySection}>Позиции не добавлены.</Text>
+                ) : (
+                  section.items.map((item) => (
+                    <View style={styles.row} key={item.number}>
+                      <Text style={[styles.cell, styles.cellNumber]}>
+                        {item.number}
+                      </Text>
+                      <Text style={[styles.cell, styles.cellName]}>
+                        {item.name}
+                      </Text>
+                      <Text style={[styles.cell, styles.cellUnit]}>
+                        {item.unit}
+                      </Text>
+                      <Text style={[styles.cell, styles.cellQuantity]}>
+                        {item.quantityLabel}
+                      </Text>
+                      <Text style={[styles.cell, styles.cellPrice]}>
+                        {item.unitPriceLabel}
+                      </Text>
+                      <Text style={[styles.cell, styles.cellSum]}>
+                        {item.totalLabel}
+                      </Text>
+                    </View>
+                  ))
+                )}
+                <View style={styles.row}>
+                  <Text style={[styles.cell, styles.cellName, styles.headText]}>
+                    Итого по разделу
+                  </Text>
+                  <Text style={[styles.cell, styles.cellSum, styles.headText]}>
+                    {section.totalLabel}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Text style={styles.emptyEstimate}>
+            В смете пока нет разделов и позиций.
+          </Text>
+        )}
+
+        <View style={styles.totals} wrap={false}>
+          {view.adjustment ? (
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>Подытог</Text>
+              <Text style={styles.totalValue}>{view.subtotalLabel}</Text>
+            </View>
+          ) : null}
+          {view.adjustment ? (
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>{view.adjustment.label}</Text>
+              <Text style={styles.totalValue}>
+                {view.adjustment.amountLabel}
+              </Text>
+            </View>
+          ) : null}
+          <View style={styles.grandRow}>
+            <Text style={styles.grandLabel}>Итого</Text>
+            <Text style={styles.grandValue}>{view.totalLabel}</Text>
+          </View>
+        </View>
+
+        {view.note ? (
+          <View style={styles.noteBlock} wrap={false}>
+            <Text style={styles.noteTitle}>Примечание</Text>
+            <Text style={styles.noteText}>{view.note}</Text>
+          </View>
+        ) : null}
+
+        <Text
+          style={styles.pageNumber}
+          fixed
+          render={({ pageNumber, totalPages }) =>
+            `Страница ${pageNumber} из ${totalPages}`
+          }
+        />
+      </Page>
+    </Document>
+  );
+}
+
+/** Render the view model into the PDF bytes the route streams. */
+export function renderEstimatePdf(view: EstimatePdfView): Promise<Buffer> {
+  return renderToBuffer(<EstimatePdfDocument view={view} />);
+}

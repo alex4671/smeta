@@ -58,6 +58,8 @@ COPY --chown=node:node server.js ./
 COPY --chown=node:node server ./server
 COPY --chown=node:node drizzle ./drizzle
 COPY --chown=node:node scripts ./scripts
+# Cyrillic fonts for server-side PDF rendering; PDF_FONT_DIR can point elsewhere.
+COPY --chown=node:node assets/fonts ./assets/fonts
 # ...then the build output, which changes on every code edit, last.
 COPY --chown=node:node --from=build /app/build ./build
 USER node

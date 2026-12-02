@@ -152,6 +152,14 @@ export default function Estimates({
                     <Text fw={600} style={{ whiteSpace: "nowrap" }}>
                       {estimate.totalLabel}
                     </Text>
+                    <Button
+                      component="a"
+                      href={"/estimates/" + estimate.id + "/pdf"}
+                      variant="default"
+                      size="compact-md"
+                    >
+                      PDF
+                    </Button>
                     <EstimateDeleteButton
                       estimateId={estimate.id}
                       title={estimate.title}

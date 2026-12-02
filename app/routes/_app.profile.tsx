@@ -1,0 +1,260 @@
+import {
+  Button,
+  Container,
+  Group,
+  Image,
+  Paper,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+  Title,
+} from "@mantine/core";
+import { data, Form, useNavigation } from "react-router";
+import { z } from "zod";
+
+import type { Route } from "./+types/_app.profile";
+import { Notification } from "../components/Notification";
+import { requireUser } from "../lib/auth/session.server";
+import { parseProfileInput } from "../lib/profile/inputs";
+import { LOGO_MAX_BYTES, validateLogo } from "../lib/profile/logo";
+import {
+  deleteProfileLogo,
+  getProfileForUser,
+  saveProfile,
+  saveProfileLogo,
+} from "../lib/profile/profile.server";
+import { submissionPhase } from "../lib/utils/forms";
+
+export function meta() {
+  return [
+    { title: "Профиль исполнителя – Смета" },
+    {
+      name: "description",
+      content: "Название, контакты и логотип для PDF сметы",
+    },
+  ];
+}
+
+export async function loader({ context }: Route.LoaderArgs) {
+  const user = requireUser(context);
+  const profile = await getProfileForUser(user.id);
+
+  return {
+    profile,
+    logoMaxKb: Math.round(LOGO_MAX_BYTES / 1024),
+  };
+}
+
+const intentSchema = z.enum(["save-profile", "upload-logo", "delete-logo"]);
+
+function uploadedFile(value: FormDataEntryValue | null): File | null {
+  if (value === null || typeof value === "string") return null;
+
+  return value;
+}
+
+export async function action({ request, context }: Route.ActionArgs) {
+  const user = requireUser(context);
+  const formData = await request.formData();
+  const intent = intentSchema.safeParse(formData.get("intent"));
+
+  if (!intent.success) {
+    return data({ error: "Неизвестное действие." }, { status: 400 });
+  }
+
+  if (intent.data === "save-profile") {
+    const parsed = parseProfileInput(formData);
+
+    if (!parsed.ok) return data({ error: parsed.error }, { status: 400 });
+
+    await saveProfile(user.id, parsed.value);
+
+    return data({ ok: "Профиль сохранён." });
+  }
+
+  if (intent.data === "delete-logo") {
+    await deleteProfileLogo(user.id);
+
+    return data({ ok: "Логотип удалён." });
+  }
+
+  const file = uploadedFile(formData.get("logo"));
+
+  if (!file) {
+    return data({ error: "Выберите файл логотипа." }, { status: 400 });
+  }
+
+  // Refuse an oversized upload before reading it into memory; the byte-level
+  // check below remains the one that decides.
+  if (file.size > LOGO_MAX_BYTES) {
+    return data({ error: "Логотип не больше 200 КБ." }, { status: 400 });
+  }
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const validated = validateLogo(bytes);
+
+  if (!validated.ok) {
+    return data({ error: validated.error }, { status: 400 });
+  }
+
+  await saveProfileLogo(user.id, validated.dataUrl);
+
+  return data({ ok: "Логотип сохранён." });
+}
+
+export default function Profile({
+  loaderData,
+  actionData,
+}: Route.ComponentProps) {
+  const { profile, logoMaxKb } = loaderData;
+  const navigation = useNavigation();
+  const submitting = (intent: string) =>
+    submissionPhase(navigation, { path: "/profile", intent }).phase ===
+    "submitting";
+
+  return (
+    <Container size="md" py={{ base: "xl", sm: 80 }}>
+      <Stack gap="lg">
+        <Stack gap={2}>
+          <Title order={1} size="h3">
+            Профиль исполнителя
+          </Title>
+          <Text c="dimmed" size="sm">
+            Эти данные попадут в PDF: название, контакты и логотип.
+          </Text>
+        </Stack>
+
+        {actionData && "ok" in actionData ? (
+          <Notification
+            type="success"
+            message={actionData.ok}
+            resetKey={actionData}
+          />
+        ) : null}
+
+        {actionData && "error" in actionData ? (
+          <Notification
+            type="error"
+            message={actionData.error}
+            resetKey={actionData}
+          />
+        ) : null}
+
+        <Paper withBorder p="md" radius="md">
+          <Form method="post">
+            <Stack gap="md">
+              <input type="hidden" name="intent" value="save-profile" />
+              <TextInput
+                name="displayName"
+                label="Название исполнителя"
+                placeholder="Бригада Ивана"
+                defaultValue={profile?.displayName ?? ""}
+                maxLength={200}
+                required
+              />
+              <TextInput
+                name="phone"
+                label="Телефон"
+                placeholder="+7 900 000-00-00"
+                defaultValue={profile?.phone ?? ""}
+                maxLength={40}
+              />
+              <TextInput
+                name="email"
+                label="Электронная почта"
+                placeholder="master@example.com"
+                defaultValue={profile?.email ?? ""}
+                maxLength={200}
+              />
+              <Textarea
+                name="address"
+                label="Адрес"
+                placeholder="Город, улица, дом"
+                defaultValue={profile?.address ?? ""}
+                maxLength={300}
+                autosize
+                minRows={2}
+              />
+              <Group justify="flex-end">
+                <Button
+                  type="submit"
+                  loading={submitting("save-profile")}
+                  style={{ minHeight: 44 }}
+                >
+                  Сохранить профиль
+                </Button>
+              </Group>
+            </Stack>
+          </Form>
+        </Paper>
+
+        <Paper withBorder p="md" radius="md">
+          <Stack gap="md">
+            <Stack gap={2}>
+              <Text fw={600}>Логотип</Text>
+              <Text size="sm" c="dimmed">
+                PNG или JPEG до {logoMaxKb} КБ. Логотип хранится в базе и
+                появляется в PDF.
+              </Text>
+            </Stack>
+
+            {profile?.logoDataUrl ? (
+              <Group gap="md" align="flex-start" wrap="wrap">
+                <Image
+                  src={profile.logoDataUrl}
+                  alt="Текущий логотип"
+                  h={80}
+                  w="auto"
+                  fit="contain"
+                />
+                <Form method="post">
+                  <input type="hidden" name="intent" value="delete-logo" />
+                  <Button
+                    type="submit"
+                    variant="light"
+                    color="red"
+                    loading={submitting("delete-logo")}
+                    style={{ minHeight: 44 }}
+                  >
+                    Удалить логотип
+                  </Button>
+                </Form>
+              </Group>
+            ) : (
+              <Text size="sm" c="dimmed">
+                Логотип пока не загружен.
+              </Text>
+            )}
+
+            <Form method="post" encType="multipart/form-data">
+              <Stack gap="sm">
+                <input type="hidden" name="intent" value="upload-logo" />
+                <Text component="label" htmlFor="logo-file" size="sm" fw={500}>
+                  Новый файл
+                </Text>
+                <input
+                  id="logo-file"
+                  type="file"
+                  name="logo"
+                  accept="image/png,image/jpeg"
+                  required
+                />
+                <Group justify="flex-end">
+                  <Button
+                    type="submit"
+                    variant="default"
+                    loading={submitting("upload-logo")}
+                    style={{ minHeight: 44 }}
+                  >
+                    Загрузить логотип
+                  </Button>
+                </Group>
+              </Stack>
+            </Form>
+          </Stack>
+        </Paper>
+      </Stack>
+    </Container>
+  );
+}

@@ -1,0 +1,244 @@
+/**
+ * The PDF view model: one plain object built from an estimate and the
+ * contractor profile. It contains no React and imports no PDF library, so the
+ * layout rules can be unit-tested and the renderer stays the only module that
+ * knows about @react-pdf/renderer.
+ *
+ * Every amount is formatted here, with the shared money helper, so the
+ * renderer never re-derives a total and cannot disagree with the editor.
+ */
+import { formatRuDate } from "../utils/dates";
+import { formatRub } from "../utils/money";
+import { formatPercentBp } from "../utils/percent";
+import { formatQuantityMilli } from "../utils/quantity";
+import { computeEstimateDocument, type EstimateAdjustment } from "./totals";
+
+export type PdfEstimateSource = {
+  title: string;
+  number: string | null;
+  documentDate: Date | null;
+  validUntil: Date | null;
+  clientName: string | null;
+  clientPhone: string | null;
+  objectName: string | null;
+  address: string | null;
+  note: string | null;
+  createdAt: Date;
+  adjustment: EstimateAdjustment;
+  sections: ReadonlyArray<{
+    title: string;
+    items: ReadonlyArray<{
+      name: string;
+      unit: string;
+      quantityMilli: number;
+      unitPriceMinor: number;
+    }>;
+  }>;
+};
+
+export type PdfProfileSource = {
+  displayName: string;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  logoDataUrl: string | null;
+};
+
+export type EstimatePdfItem = {
+  /** "1.2": the section number and the line number inside it. */
+  number: string;
+  name: string;
+  unit: string;
+  quantityLabel: string;
+  unitPriceLabel: string;
+  totalLabel: string;
+};
+
+export type EstimatePdfSection = {
+  number: number;
+  title: string;
+  totalLabel: string;
+  items: EstimatePdfItem[];
+};
+
+export type EstimatePdfAdjustment = {
+  kind: "discount" | "markup";
+  label: string;
+  amountLabel: string;
+};
+
+export type EstimatePdfContractor = {
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  logo: string | null;
+};
+
+export type EstimatePdfView = {
+  title: string;
+  number: string | null;
+  documentDateLabel: string | null;
+  validUntilLabel: string | null;
+  clientName: string | null;
+  clientPhone: string | null;
+  objectName: string | null;
+  address: string | null;
+  note: string | null;
+  sections: EstimatePdfSection[];
+  hasSections: boolean;
+  subtotalLabel: string;
+  adjustment: EstimatePdfAdjustment | null;
+  totalLabel: string;
+  contractor: EstimatePdfContractor;
+  hasContractor: boolean;
+};
+
+function optional(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+
+  const trimmed = value.trim();
+
+  return trimmed.length === 0 ? null : trimmed;
+}
+
+function adjustmentLabel(adjustment: EstimateAdjustment): string | null {
+  if (adjustment.kind === "none") return null;
+
+  const kind = adjustment.kind === "discount" ? "Скидка" : "Наценка";
+
+  return `${kind} ${formatPercentBp(adjustment.basisPoints)}%`;
+}
+
+export function buildEstimatePdfView(
+  estimate: PdfEstimateSource,
+  profile: PdfProfileSource | null,
+): EstimatePdfView {
+  const totals = computeEstimateDocument(
+    estimate.sections.map((section) => ({
+      items: section.items.map((item) => ({
+        quantityMilli: item.quantityMilli,
+        unitPriceMinor: item.unitPriceMinor,
+      })),
+    })),
+    estimate.adjustment,
+  );
+
+  const contractor: EstimatePdfContractor = {
+    name: optional(profile?.displayName),
+    phone: optional(profile?.phone),
+    email: optional(profile?.email),
+    address: optional(profile?.address),
+    logo: optional(profile?.logoDataUrl),
+  };
+
+  const adjustment =
+    estimate.adjustment.kind === "none"
+      ? null
+      : {
+          kind: estimate.adjustment.kind,
+          label: adjustmentLabel(estimate.adjustment)!,
+          amountLabel: formatRub(totals.adjustmentMinor),
+        };
+
+  return {
+    title: estimate.title,
+    number: optional(estimate.number),
+    documentDateLabel: estimate.documentDate
+      ? formatRuDate(estimate.documentDate)
+      : null,
+    validUntilLabel: estimate.validUntil
+      ? formatRuDate(estimate.validUntil)
+      : null,
+    clientName: optional(estimate.clientName),
+    clientPhone: optional(estimate.clientPhone),
+    objectName: optional(estimate.objectName),
+    address: optional(estimate.address),
+    note: optional(estimate.note),
+    ...buildSections(estimate, totals.sections),
+    hasSections: estimate.sections.length > 0,
+    subtotalLabel: formatRub(totals.subtotalMinor),
+    adjustment,
+    totalLabel: formatRub(totals.totalMinor),
+    contractor,
+    hasContractor: Object.values(contractor).some((value) => value !== null),
+  };
+}
+
+function buildSections(
+  estimate: PdfEstimateSource,
+  totals: ReturnType<typeof computeEstimateDocument>["sections"],
+): { sections: EstimatePdfSection[] } {
+  return {
+    sections: estimate.sections.map((section, sectionIndex) => {
+      const sectionNumber = sectionIndex + 1;
+      const sectionTotals = totals[sectionIndex];
+
+      return {
+        number: sectionNumber,
+        title: section.title,
+        totalLabel: formatRub(sectionTotals?.totalMinor ?? 0),
+        items: section.items.map((item, itemIndex) => ({
+          number: `${sectionNumber}.${itemIndex + 1}`,
+          name: item.name,
+          unit: item.unit,
+          quantityLabel: formatQuantityMilli(item.quantityMilli),
+          unitPriceLabel: formatRub(item.unitPriceMinor),
+          totalLabel: formatRub(sectionTotals?.lineTotalsMinor[itemIndex] ?? 0),
+        })),
+      };
+    }),
+  };
+}
+
+export type PdfFilenameSource = {
+  number: string | null;
+  documentDate: Date | null;
+  createdAt: Date;
+};
+
+const FORBIDDEN_FILENAME_CHARS = /[\\/:*?"<>|]/g;
+
+function filenamePart(value: string): string {
+  return value
+    .normalize("NFC")
+    .replace(/\s+/g, "-")
+    .replace(FORBIDDEN_FILENAME_CHARS, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function isoDate(value: Date): string {
+  const month = String(value.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(value.getUTCDate()).padStart(2, "0");
+
+  return `${value.getUTCFullYear()}-${month}-${day}`;
+}
+
+/** "Смета-12-2026-12-02.pdf": number first, then the ISO document date. */
+export function estimatePdfFilename(source: PdfFilenameSource): string {
+  const number = source.number ? filenamePart(source.number) : "";
+  const date = isoDate(source.documentDate ?? source.createdAt);
+
+  return (
+    ["Смета", number, date].filter((part) => part.length > 0).join("-") + ".pdf"
+  );
+}
+
+function encodeRfc5987(value: string): string {
+  return encodeURIComponent(value).replace(
+    /['()*]/g,
+    (character) => "%" + character.charCodeAt(0).toString(16).toUpperCase(),
+  );
+}
+
+/**
+ * A Cyrillic-safe Content-Disposition. The quoted filename is an ASCII
+ * fallback for old clients; modern clients read the RFC 5987 parameter.
+ */
+export function pdfContentDisposition(filename: string): string {
+  const fallback = filename.replace(/[^\x20-\x7e]/g, "").replace(/["\\]/g, "");
+  const ascii = fallback === "" || fallback === ".pdf" ? "smeta.pdf" : fallback;
+
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeRfc5987(filename)}`;
+}

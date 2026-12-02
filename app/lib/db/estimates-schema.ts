@@ -1,5 +1,11 @@
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import {
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 import { user } from "./schema";
 
@@ -24,6 +30,30 @@ const updatedAt = () =>
     .default(sql.raw("(cast(unixepoch('subsecond') * 1000 as integer))"))
     .$onUpdate(() => new Date())
     .notNull();
+
+/**
+ * One contractor profile per user. It is stored apart from an estimate so a
+ * change of phone or logo applies to every document at once. The logo lives in
+ * the row as a data URL: no file is written to the filesystem or to public/.
+ */
+export const contractorProfile = sqliteTable(
+  "contractor_profile",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    displayName: text("display_name").default("").notNull(),
+    phone: text("phone"),
+    email: text("email"),
+    address: text("address"),
+    /** A validated PNG or JPEG data URL, at most 200 KB of decoded bytes. */
+    logoDataUrl: text("logo_data_url"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [uniqueIndex("contractor_profile_userId_unique").on(table.userId)],
+);
 
 export const estimate = sqliteTable(
   "estimate",
