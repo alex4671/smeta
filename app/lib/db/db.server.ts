@@ -23,6 +23,15 @@ client.pragma("busy_timeout = 5000");
 client.pragma("foreign_keys = ON");
 
 /**
+ * SQLite's built-in lower() folds ASCII only, so a Cyrillic search would miss
+ * «Кухня» when the user types «кухня». This deterministic function uses the
+ * runtime's Unicode case folding, which is what the list search needs.
+ */
+client.function("casefold", { deterministic: true }, (value) =>
+  typeof value === "string" ? value.toLowerCase() : null,
+);
+
+/**
  * One schema object for Drizzle. The auth tables stay in their own module and
  * the billing tables in theirs, because the auth generator rewrites
  * `schema.ts` wholesale; the combined object is what queries and transactions

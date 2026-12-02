@@ -1,6 +1,20 @@
 import { randomUUID } from "node:crypto";
 
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 
 import { getEntitlements } from "../billing/entitlement.server";
 import { db } from "../db/db.server";
@@ -12,6 +26,17 @@ import {
 import { priceItem } from "../db/price-list-schema";
 import { assertEstimateCreationAllowedInTransaction } from "./estimate-access.server";
 import type { EstimateItemInput, EstimateMetaInput } from "./inputs";
+import {
+  DEFAULT_ESTIMATE_LIST_QUERY,
+  ESTIMATE_PAGE_SIZE,
+  type EstimateListQuery,
+  type EstimateListSort,
+} from "./list-query";
+import {
+  ESTIMATE_STATUSES,
+  normalizeEstimateStatus,
+  type EstimateStatus,
+} from "./status";
 import { findEstimateTemplate } from "./templates";
 import {
   computeEstimateDocument,
@@ -36,6 +61,10 @@ export type EstimateSection = EstimateSectionRow & {
 export type EstimateSummary = {
   id: string;
   title: string;
+  number: string | null;
+  clientName: string | null;
+  objectName: string | null;
+  status: EstimateStatus;
   createdAt: Date;
   updatedAt: Date;
   sectionCount: number;
@@ -43,14 +72,18 @@ export type EstimateSummary = {
 };
 
 export type EstimateDetail = Omit<EstimateSummary, "totalMinor"> & {
-  number: string | null;
   documentDate: Date | null;
   validUntil: Date | null;
-  clientName: string | null;
   clientPhone: string | null;
-  objectName: string | null;
   address: string | null;
   note: string | null;
+  sentAt: Date | null;
+  viewedAt: Date | null;
+  approvedAt: Date | null;
+  completedAt: Date | null;
+  rejectedAt: Date | null;
+  rejectionReason: string | null;
+  archivedAt: Date | null;
   adjustment: EstimateAdjustment;
   subtotalMinor: number;
   adjustmentMinor: number;
@@ -264,38 +297,219 @@ export async function readEstimateItemValues(
   };
 }
 
+export type EstimateListPage = {
+  items: EstimateSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pageCount: number;
+};
+
 /**
- * The current user's estimates, newest first. Only the owner's rows are read;
- * another user's estimate is indistinguishable from a missing one.
+ * The list total, computed by SQLite from the stored lines. A line is
+ * thousandths times kopeck, rounded half up once, exactly as
+ * `lineTotalMinor` does; the document adjustment is then applied to the
+ * subtotal once. Keeping the same formula here means the list never reads
+ * every section and line just to show a number.
+ */
+const lineTotalSum = sql`sum((${estimateItem.quantityMilli} * ${estimateItem.unitPriceMinor} + 500) / 1000)`;
+const listSubtotal = sql`coalesce(${lineTotalSum}, 0)`;
+const listTotal = sql`case
+  when ${estimate.adjustmentKind} = 'discount'
+    then max(0, ${listSubtotal} - ((${listSubtotal} * ${estimate.adjustmentBasisPoints} + 5000) / 10000))
+  when ${estimate.adjustmentKind} = 'markup'
+    then ${listSubtotal} + ((${listSubtotal} * ${estimate.adjustmentBasisPoints} + 5000) / 10000)
+  else ${listSubtotal}
+end`;
+
+const listStatusRank = sql`case ${estimate.status}
+  ${sql.join(
+    ESTIMATE_STATUSES.map((status, rank) => sql`when ${status} then ${rank}`),
+    sql` `,
+  )}
+  else 99
+end`;
+
+function startOfUtcDay(date: string): Date {
+  return new Date(date + "T00:00:00.000Z");
+}
+
+function startOfNextUtcDay(date: string): Date {
+  const start = startOfUtcDay(date);
+  start.setUTCDate(start.getUTCDate() + 1);
+
+  return start;
+}
+
+/**
+ * One place where URL filters become SQL. The search folds case with the
+ * `casefold` function registered on the connection, and every condition stays
+ * scoped to the owner.
+ */
+function estimateListConditions(
+  userId: string,
+  query: EstimateListQuery,
+): SQL[] {
+  const conditions: SQL[] = [eq(estimate.userId, userId)];
+
+  // Asking for the archive status means the archive scope; otherwise the two
+  // filters apply together, so «Черновик» inside «Только архив» matches
+  // nothing instead of silently dropping the scope.
+  const scope = query.status === "archived" ? "archived" : query.scope;
+
+  if (scope === "active") {
+    conditions.push(ne(estimate.status, "archived"));
+  } else if (scope === "archived") {
+    conditions.push(eq(estimate.status, "archived"));
+  }
+
+  if (query.status !== "all") {
+    conditions.push(eq(estimate.status, query.status));
+  }
+
+  if (query.from !== null) {
+    conditions.push(gte(estimate.createdAt, startOfUtcDay(query.from)));
+  }
+
+  if (query.to !== null) {
+    conditions.push(lt(estimate.createdAt, startOfNextUtcDay(query.to)));
+  }
+
+  if (query.search.length > 0) {
+    const needle = query.search.toLowerCase();
+    const match = or(
+      ...[
+        estimate.title,
+        estimate.number,
+        estimate.clientName,
+        estimate.objectName,
+        estimate.address,
+      ].map((column) => sql`instr(casefold(${column}), ${needle}) > 0`),
+    );
+
+    if (match) conditions.push(match);
+  }
+
+  return conditions;
+}
+
+function estimateListOrder(sort: EstimateListSort): SQL[] {
+  const newest = [desc(estimate.createdAt), desc(estimate.id)];
+
+  switch (sort) {
+    case "oldest":
+      return [asc(estimate.createdAt), asc(estimate.id)];
+    case "amount":
+      return [sql`${listTotal} desc`, ...newest];
+    case "status":
+      return [sql`${listStatusRank} asc`, ...newest];
+    case "newest":
+    default:
+      return newest;
+  }
+}
+
+/** Money that left the aggregate must still be a safe integer. */
+function safeAggregate(value: unknown): number {
+  const amount = Number(value ?? 0);
+
+  if (!Number.isSafeInteger(amount)) {
+    throw new Error("Estimate total is outside the safe integer range.");
+  }
+
+  return amount;
+}
+
+async function selectEstimateSummaries(
+  conditions: SQL[],
+  sort: EstimateListSort,
+  limit?: number,
+  offset = 0,
+): Promise<EstimateSummary[]> {
+  const statement = db
+    .select({
+      id: estimate.id,
+      title: estimate.title,
+      number: estimate.number,
+      clientName: estimate.clientName,
+      objectName: estimate.objectName,
+      status: estimate.status,
+      createdAt: estimate.createdAt,
+      updatedAt: estimate.updatedAt,
+      sectionCount: sql<number>`count(distinct ${estimateSection.id})`,
+      totalMinor: listTotal,
+    })
+    .from(estimate)
+    .leftJoin(estimateSection, eq(estimateSection.estimateId, estimate.id))
+    .leftJoin(estimateItem, eq(estimateItem.sectionId, estimateSection.id))
+    .where(and(...conditions))
+    .groupBy(estimate.id)
+    .orderBy(...estimateListOrder(sort))
+    .$dynamic();
+
+  const rows =
+    limit === undefined
+      ? await statement
+      : await statement.limit(limit).offset(offset);
+
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    number: row.number,
+    clientName: row.clientName,
+    objectName: row.objectName,
+    status: normalizeEstimateStatus(row.status),
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    sectionCount: safeAggregate(row.sectionCount),
+    totalMinor: safeAggregate(row.totalMinor),
+  }));
+}
+
+/**
+ * The legacy read: every estimate the user owns, including archived rows,
+ * newest first. It no longer loads sections or lines — the total comes from
+ * SQL — and the paged list below is what the screen uses.
  */
 export async function listEstimates(
   userId: string,
 ): Promise<EstimateSummary[]> {
-  const rows = await db
-    .select()
+  const query: EstimateListQuery = {
+    ...DEFAULT_ESTIMATE_LIST_QUERY,
+    scope: "all",
+  };
+
+  return selectEstimateSummaries(
+    estimateListConditions(userId, query),
+    query.sort,
+  );
+}
+
+/**
+ * One bounded page for the list screen. The count and the page are separate
+ * queries; a page beyond the last one is clamped so a stale link still shows
+ * rows instead of an empty screen.
+ */
+export async function listEstimatePage(
+  userId: string,
+  query: EstimateListQuery,
+): Promise<EstimateListPage> {
+  const conditions = estimateListConditions(userId, query);
+  const [totals] = await db
+    .select({ total: count() })
     .from(estimate)
-    .where(eq(estimate.userId, userId))
-    .orderBy(desc(estimate.createdAt), desc(estimate.id));
-
-  if (rows.length === 0) return [];
-
-  const sectionsByEstimate = await loadSectionsByEstimate(
-    rows.map((row) => row.id),
+    .where(and(...conditions));
+  const total = totals?.total ?? 0;
+  const pageCount = Math.ceil(total / ESTIMATE_PAGE_SIZE);
+  const page = pageCount === 0 ? 1 : Math.min(query.page, pageCount);
+  const items = await selectEstimateSummaries(
+    conditions,
+    query.sort,
+    ESTIMATE_PAGE_SIZE,
+    (page - 1) * ESTIMATE_PAGE_SIZE,
   );
 
-  return rows.map((row) => {
-    const sections = sectionsByEstimate.get(row.id) ?? [];
-    const totals = withTotals(sections, adjustmentFromRow(row));
-
-    return {
-      id: row.id,
-      title: row.title,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-      sectionCount: sections.length,
-      totalMinor: totals.totalMinor,
-    };
-  });
+  return { items, total, page, pageSize: ESTIMATE_PAGE_SIZE, pageCount };
 }
 
 /**
@@ -323,13 +537,21 @@ export async function getEstimateForUser(
     id: row.id,
     title: row.title,
     number: row.number,
+    clientName: row.clientName,
+    objectName: row.objectName,
+    status: normalizeEstimateStatus(row.status),
     documentDate: row.documentDate,
     validUntil: row.validUntil,
-    clientName: row.clientName,
     clientPhone: row.clientPhone,
-    objectName: row.objectName,
     address: row.address,
     note: row.note,
+    sentAt: row.sentAt,
+    viewedAt: row.viewedAt,
+    approvedAt: row.approvedAt,
+    completedAt: row.completedAt,
+    rejectedAt: row.rejectedAt,
+    rejectionReason: row.rejectionReason,
+    archivedAt: row.archivedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     sectionCount: sections.length,
@@ -890,6 +1112,16 @@ export async function duplicateEstimate(
         ...sourceFields,
         id: copyId,
         title: `${source.title} (копия)`,
+        // A copy starts a fresh lifecycle: it has never been sent, approved
+        // or archived, whatever the source row was.
+        status: "draft",
+        sentAt: null,
+        viewedAt: null,
+        approvedAt: null,
+        completedAt: null,
+        rejectedAt: null,
+        rejectionReason: null,
+        archivedAt: null,
       })
       .run();
 
