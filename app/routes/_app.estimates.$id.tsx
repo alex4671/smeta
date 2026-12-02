@@ -864,7 +864,12 @@ export default function EstimateEditor({
             <Stack gap="xs">
               <Group justify="space-between" gap="md" wrap="wrap">
                 <Text fw={600}>Итого для клиента</Text>
-                <Text fw={700} size="xl" style={{ overflowWrap: "anywhere" }}>
+                <Text
+                  fw={700}
+                  size="xl"
+                  style={{ overflowWrap: "anywhere" }}
+                  data-testid="estimate-client-total"
+                >
                   {totalLabel}
                 </Text>
               </Group>

@@ -12,7 +12,9 @@ async function createBlankEstimate(page: Page): Promise<string> {
   await expect(
     page.getByRole("heading", { name: "Новая смета" }),
   ).toBeVisible();
-  await expect(page.getByText("0 ₽")).toBeVisible();
+  // The editor shows the client total, the internal cost and the margin; the
+  // summary's client total is the element under test.
+  await expect(page.getByTestId("estimate-client-total")).toHaveText("0 ₽");
 
   return page.url();
 }
