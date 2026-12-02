@@ -64,7 +64,7 @@ export function ShareLinkPanel({
   };
 
   return (
-    <Paper withBorder p="md" radius="md">
+    <Paper withBorder p="md" radius="md" id="share-link">
       <Stack gap="md">
         <Stack gap={2}>
           <Title order={2} size="h5">

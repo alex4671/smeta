@@ -180,6 +180,29 @@ export async function ownsEstimate(
   return Boolean(row);
 }
 
+/** The row's revision, used by the offline draft's conflict guard. */
+export async function getEstimateUpdatedAt(
+  userId: string,
+  estimateId: string,
+): Promise<Date | null> {
+  const [row] = await db
+    .select({ updatedAt: estimate.updatedAt })
+    .from(estimate)
+    .where(and(eq(estimate.id, estimateId), eq(estimate.userId, userId)))
+    .limit(1);
+
+  return row?.updatedAt ?? null;
+}
+
+/** Bump the document revision after a child-row edit. */
+async function touchEstimate(estimateId: string): Promise<void> {
+  await db
+    .update(estimate)
+    .set({ updatedAt: new Date() })
+    .where(eq(estimate.id, estimateId))
+    .run();
+}
+
 async function findOwnedSection(
   userId: string,
   estimateId: string,
@@ -220,6 +243,25 @@ async function findOwnedItem(
     .limit(1);
 
   return row ?? null;
+}
+
+/** The item fields a draft guard compares against. Null means missing/foreign. */
+export async function readEstimateItemValues(
+  userId: string,
+  estimateId: string,
+  sectionId: string,
+  itemId: string,
+): Promise<EstimateItemInput | null> {
+  const item = await findOwnedItem(userId, estimateId, sectionId, itemId);
+
+  if (!item) return null;
+
+  return {
+    name: item.name,
+    unit: item.unit,
+    quantityMilli: item.quantityMilli,
+    unitPriceMinor: item.unitPriceMinor,
+  };
 }
 
 /**
@@ -480,6 +522,8 @@ export async function addSection(
     })
     .run();
 
+  await touchEstimate(estimateId);
+
   return id;
 }
 
@@ -497,6 +541,8 @@ export async function renameSection(
     .where(eq(estimateSection.id, sectionId))
     .run();
 
+  await touchEstimate(estimateId);
+
   return true;
 }
 
@@ -511,6 +557,8 @@ export async function deleteSection(
     .delete(estimateSection)
     .where(eq(estimateSection.id, sectionId))
     .run();
+
+  await touchEstimate(estimateId);
 
   return true;
 }
@@ -551,6 +599,8 @@ export async function moveSection(
         .run();
     });
   });
+
+  await touchEstimate(estimateId);
 
   return true;
 }
@@ -594,6 +644,8 @@ export async function addItem(
       position: await nextItemPosition(sectionId),
     })
     .run();
+
+  await touchEstimate(estimateId);
 
   return id;
 }
@@ -672,6 +724,8 @@ export async function saveItem(
     .where(eq(estimateItem.id, itemId))
     .run();
 
+  await touchEstimate(estimateId);
+
   return true;
 }
 
@@ -686,6 +740,8 @@ export async function deleteItem(
   }
 
   await db.delete(estimateItem).where(eq(estimateItem.id, itemId)).run();
+
+  await touchEstimate(estimateId);
 
   return true;
 }
@@ -727,6 +783,8 @@ export async function moveItem(
     });
   });
 
+  await touchEstimate(estimateId);
+
   return true;
 }
 
@@ -767,6 +825,8 @@ export async function duplicateItem(
       })
       .run();
   });
+
+  await touchEstimate(estimateId);
 
   return newId;
 }
