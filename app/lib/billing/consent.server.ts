@@ -4,6 +4,10 @@ import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 
 import { db } from "../db/db.server";
 import { consent, subscription, type ConsentKind } from "../db/billing-schema";
+import {
+  AUTOPAYMENT_CONSENT_TEXT,
+  PERSONAL_DATA_CONSENT_TEXT,
+} from "../legal/consent-text";
 import { transitionLog } from "../state-machine";
 import { billingConfig } from "./config.server";
 import { consentPhase } from "./money-state.server";
@@ -29,12 +33,12 @@ export const CONSENT_WORDINGS: Record<ConsentKind, ConsentWording> = {
   autopayment: {
     kind: "autopayment",
     title: "Автоматические регулярные платежи",
-    text: "Я разрешаю регулярные автоматические списания стоимости тарифа с сохраняемой карты в начале каждого периода оплаты до момента отмены. Первое списание происходит сегодня. Я могу отменить подписку в любое время на странице аккаунта; после этого будущие списания прекратятся.",
+    text: AUTOPAYMENT_CONSENT_TEXT,
   },
   "personal-data": {
     kind: "personal-data",
     title: "Обработка персональных данных",
-    text: "Я согласен на обработку моих персональных данных для оформления этой подписки, включая передачу данных, необходимых для проведения платежей и формирования чеков, в ЮKassa, как описано в политике конфиденциальности.",
+    text: PERSONAL_DATA_CONSENT_TEXT,
   },
 };
 
@@ -45,6 +49,11 @@ export const CONSENT_WORDINGS: Record<ConsentKind, ConsentWording> = {
  */
 export function autopaymentConsentLabel(): string {
   return CONSENT_WORDINGS.autopayment.text;
+}
+
+/** The privacy consent shown on signup, before a subscription exists. */
+export function personalDataConsentLabel(): string {
+  return CONSENT_WORDINGS["personal-data"].text;
 }
 
 /** One checkbox label covering both consents, in the order they are recorded. */
@@ -64,12 +73,13 @@ export type ConsentRow = typeof consent.$inferSelect;
 
 export type RecordConsentInput = {
   userId: string;
-  subscriptionId: string;
+  /** Null for a signup consent: it is accepted before a subscription exists. */
+  subscriptionId: string | null;
   kind: ConsentKind;
-  amountMinor: number;
-  currency: string;
+  amountMinor: number | null;
+  currency: string | null;
   /** The billing period the payer agreed to, e.g. "1 month". */
-  period: string;
+  period: string | null;
   ipAddress?: string | null;
   userAgent?: string | null;
   acceptedAt?: Date;
@@ -77,6 +87,14 @@ export type RecordConsentInput = {
 
 function documentVersion(): string {
   return billingConfig().termsVersion;
+}
+
+/**
+ * The version the page is about to show. It is the same value `recordConsent`
+ * writes, so a checkbox cannot display one revision and store another.
+ */
+export function consentDocumentVersion(): string {
+  return documentVersion();
 }
 
 /**

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   addMonthsClamped,
+  annualAmountMinor,
   calculateProRataRefund,
   formatAmountMinor,
   formatInterval,
@@ -17,62 +18,79 @@ import {
 
 // This is the one place that pins the catalogue's prices on purpose. Every
 // other billing test derives its amounts from plans.server.ts.
+// This is the one place that pins the catalogue's prices on purpose. Every
+// other billing test derives its amounts from plans.server.ts.
 describe("plan catalogue", () => {
-  it("prices Смета monthly at 1990.00 RUB", () => {
-    const plan = getPlan("pro-monthly");
-
-    expect(plan).toMatchObject({
-      id: "pro-monthly",
-      name: "Смета",
-      amountMinor: 199_000,
-      currency: "RUB",
-      interval: "month",
-      intervalMonths: 1,
-    });
-    expect(formatRub(plan!.amountMinor)).toBe("1 990 ₽");
-    expect(formatInterval(plan!)).toBe("1 месяц");
-  });
-
-  it("prices Смета annually at 20298.00 RUB for 12 месяцев", () => {
-    const plan = getPlan("pro-annual");
-
-    expect(plan).toMatchObject({
-      id: "pro-annual",
-      name: "Смета, год",
-      amountMinor: 2_029_800,
-      interval: "year",
-      intervalMonths: 12,
-    });
-    expect(formatRub(plan!.amountMinor)).toBe("20 298 ₽");
-    expect(formatInterval(plan!)).toBe("12 месяцев");
-  });
-
-  it("prices Business monthly at 9900.00 RUB", () => {
-    const plan = getPlan("business-monthly");
-
-    expect(plan).toMatchObject({
-      id: "business-monthly",
+  const ladder: Array<{
+    id: string;
+    name: string;
+    monthly: number;
+    annual: number;
+    monthlyLabel: string;
+    annualLabel: string;
+  }> = [
+    {
+      id: "start",
+      name: "Старт",
+      monthly: 69_000,
+      annual: 703_800,
+      monthlyLabel: "690 ₽",
+      annualLabel: "7 038 ₽",
+    },
+    {
+      id: "pro",
+      name: "Про",
+      monthly: 149_000,
+      annual: 1_519_800,
+      monthlyLabel: "1 490 ₽",
+      annualLabel: "15 198 ₽",
+    },
+    {
+      id: "team",
+      name: "Бригада",
+      monthly: 299_000,
+      annual: 3_049_800,
+      monthlyLabel: "2 990 ₽",
+      annualLabel: "30 498 ₽",
+    },
+    {
+      id: "business",
       name: "Бизнес",
-      amountMinor: 990_000,
-      currency: "RUB",
-      interval: "month",
-      intervalMonths: 1,
-    });
-    expect(formatRub(plan!.amountMinor)).toBe("9 900 ₽");
-  });
+      monthly: 699_000,
+      annual: 7_129_800,
+      monthlyLabel: "6 990 ₽",
+      annualLabel: "71 298 ₽",
+    },
+  ];
 
-  it("prices Business annually at 100980.00 RUB for 12 месяцев", () => {
-    const plan = getPlan("business-annual");
+  for (const tier of ladder) {
+    it("prices " + tier.name + " monthly and annually", () => {
+      const monthly = getPlan(tier.id + "-monthly");
+      const annual = getPlan(tier.id + "-annual");
 
-    expect(plan).toMatchObject({
-      id: "business-annual",
-      name: "Бизнес",
-      amountMinor: 10_098_000,
-      interval: "year",
-      intervalMonths: 12,
+      expect(monthly).toMatchObject({
+        id: tier.id + "-monthly",
+        name: tier.name,
+        amountMinor: tier.monthly,
+        currency: "RUB",
+        interval: "month",
+        intervalMonths: 1,
+      });
+      expect(formatRub(monthly!.amountMinor)).toBe(tier.monthlyLabel);
+      expect(formatInterval(monthly!)).toBe("1 месяц");
+
+      expect(annual).toMatchObject({
+        id: tier.id + "-annual",
+        name: tier.name,
+        amountMinor: tier.annual,
+        interval: "year",
+        intervalMonths: 12,
+      });
+      expect(formatRub(annual!.amountMinor)).toBe(tier.annualLabel);
+      expect(formatInterval(annual!)).toBe("12 месяцев");
+      expect(annual!.amountMinor).toBe(annualAmountMinor(monthly!.amountMinor));
     });
-    expect(formatRub(plan!.amountMinor)).toBe("100 980 ₽");
-  });
+  }
 
   it("ignores an unknown plan identifier", () => {
     expect(getPlan("pro-lifetime")).toBeNull();
@@ -80,33 +98,64 @@ describe("plan catalogue", () => {
     expect(getPlan("toString")).toBeNull();
   });
 
-  it("offers only the sellable Смета plans, never Business", () => {
+  it("offers every sellable tier, monthly then annual", () => {
     expect(
       planOffers({ annualEnabled: true }).map((offer) => offer.planId),
-    ).toEqual(["pro-monthly", "pro-annual"]);
+    ).toEqual([
+      "start-monthly",
+      "start-annual",
+      "pro-monthly",
+      "pro-annual",
+      "team-monthly",
+      "team-annual",
+      "business-monthly",
+      "business-annual",
+    ]);
     expect(
       planOffers({ annualEnabled: false }).map((offer) => offer.planId),
-    ).toEqual(["pro-monthly"]);
+    ).toEqual([
+      "start-monthly",
+      "pro-monthly",
+      "team-monthly",
+      "business-monthly",
+    ]);
   });
 
-  it("still resolves Business by identifier and frozen amount", () => {
+  it("still resolves a legacy identifier and every legacy amount", () => {
     expect(getPlan("business-monthly")).toMatchObject({
       id: "business-monthly",
       name: "Бизнес",
+      amountMinor: 699_000,
+    });
+    expect(planForAmount(990_000, "RUB")).toMatchObject({
+      id: "business-monthly",
       amountMinor: 990_000,
     });
-    expect(planForAmount(990_000, "RUB")?.id).toBe("business-monthly");
+    expect(planForAmount(199_000, "RUB")).toMatchObject({
+      id: "pro-monthly",
+      amountMinor: 199_000,
+    });
+    expect(planForAmount(2_029_800, "rub")).toMatchObject({
+      id: "pro-annual",
+      amountMinor: 2_029_800,
+    });
     expect(planForAmount(10_098_000, "rub")?.id).toBe("business-annual");
   });
 
   it("only offers annual when the switch is on", () => {
     expect(listPlans({ annualEnabled: false }).map((plan) => plan.id)).toEqual([
+      "start-monthly",
       "pro-monthly",
+      "team-monthly",
       "business-monthly",
     ]);
     expect(listPlans({ annualEnabled: true }).map((plan) => plan.id)).toEqual([
+      "start-monthly",
+      "start-annual",
       "pro-monthly",
       "pro-annual",
+      "team-monthly",
+      "team-annual",
       "business-monthly",
       "business-annual",
     ]);

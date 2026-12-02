@@ -287,7 +287,16 @@ describe("annual offer visibility", () => {
       planOffers({ annualEnabled: billingConfig().annualEnabled }).map(
         (offer) => offer.planId,
       ),
-    ).toEqual(["pro-monthly", "pro-annual"]);
+    ).toEqual([
+      "start-monthly",
+      "start-annual",
+      "pro-monthly",
+      "pro-annual",
+      "team-monthly",
+      "team-annual",
+      "business-monthly",
+      "business-annual",
+    ]);
 
     process.env.BILLING_ANNUAL_ENABLED = "false";
 
@@ -295,13 +304,22 @@ describe("annual offer visibility", () => {
       planOffers({ annualEnabled: billingConfig().annualEnabled }).map(
         (offer) => offer.planId,
       ),
-    ).toEqual(["pro-monthly"]);
+    ).toEqual([
+      "start-monthly",
+      "pro-monthly",
+      "team-monthly",
+      "business-monthly",
+    ]);
   });
 
   it("passes serialisable price and interval labels from the server catalogue", () => {
     const offers = planOffers({ annualEnabled: true });
+    const proOffers = offers.filter(
+      (offer) =>
+        offer.planId === "pro-monthly" || offer.planId === "pro-annual",
+    );
 
-    expect(offers).toEqual([
+    expect(proOffers).toEqual([
       {
         planId: "pro-monthly",
         name: proMonthly.name,

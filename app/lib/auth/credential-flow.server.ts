@@ -356,6 +356,12 @@ export type SignUpPhase =
 export type SignUpRun = {
   phase: SignUpPhase;
   result: CredentialResult<SignupActionData>;
+  /**
+   * The account the provider just created, when the response named one. The
+   * route records the personal-data consent against it; a body-less legacy
+   * response has no id and records nothing.
+   */
+  user: SignUpUser | null;
 };
 
 type SignUpErrorPhase = Extract<
@@ -381,7 +387,7 @@ function signUpError(phase: SignUpErrorPhase, status: number): SignUpRun {
           email: phase.email,
         };
 
-  return { phase, result: { type: "error", data, status } };
+  return { phase, result: { type: "error", data, status }, user: null };
 }
 
 type SignUpUser = { id: string; name: string; email: string };
@@ -494,6 +500,18 @@ async function signUpTransition(
 
   const payload = await readSignUpPayload(call.response);
   let phase: SignUpPhase;
+  let createdUser: SignUpUser | null = null;
+
+  if (
+    payload !== UNREADABLE &&
+    payload !== null &&
+    typeof payload === "object" &&
+    payload.user &&
+    typeof payload.user === "object"
+  ) {
+    createdUser = payload.user;
+  }
+
   let immediateUser: SignUpUser | null = null;
 
   if (payload === UNREADABLE || payload === null) {
@@ -509,8 +527,7 @@ async function signUpTransition(
       phase = { phase: "verification_required" };
     } else if (typeof token === "string" && token.length > 0) {
       phase = { phase: "active" };
-      immediateUser =
-        payload.user && typeof payload.user === "object" ? payload.user : null;
+      immediateUser = createdUser;
     } else {
       audit("sign-up.failed", { ip, email, status: 500 });
 
@@ -557,6 +574,7 @@ async function signUpTransition(
         call.response,
       ),
     },
+    user: createdUser,
   };
 }
 

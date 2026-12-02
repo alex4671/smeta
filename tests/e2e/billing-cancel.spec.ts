@@ -4,13 +4,13 @@ import Database from "better-sqlite3";
 
 import { PASSWORD, signUp } from "./helpers";
 import { seedSubscription } from "./billing-helpers";
+import { E2E_DATABASE_URL } from "./env";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const DB_PATH = process.env.DATABASE_URL ?? "./data/app.db";
 
 /** Move a seeded subscription's period into the past, as the clock would. */
 function endSubscription(email: string, end: Date, canceled: boolean): void {
-  const db = new Database(DB_PATH);
+  const db = new Database(E2E_DATABASE_URL);
 
   try {
     db.prepare(

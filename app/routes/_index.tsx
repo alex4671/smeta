@@ -19,6 +19,7 @@ import { Link } from "react-router";
 
 import type { Route } from "./+types/_index";
 import { ServiceWorkerRegistration } from "../components/ServiceWorkerRegistration";
+import { SiteFooter } from "../components/SiteFooter";
 import { optionalSession } from "../lib/auth/session.server";
 import { landingMeta } from "../lib/landing/meta";
 import { buildLandingSampleView } from "../lib/landing/sample-view";
@@ -598,22 +599,7 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
         </Box>
       </Box>
 
-      <Box
-        component="footer"
-        py="lg"
-        style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}
-      >
-        <Container size="lg">
-          <Group justify="space-between" gap="sm" wrap="wrap">
-            <Text size="sm" c="dimmed">
-              Смета — сметы и КП для ремонтных бригад.
-            </Text>
-            <Text size="sm" c="dimmed">
-              2026
-            </Text>
-          </Group>
-        </Container>
-      </Box>
+      <SiteFooter />
     </Stack>
   );
 }

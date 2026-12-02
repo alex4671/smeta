@@ -1,14 +1,15 @@
 import { count, eq } from "drizzle-orm";
 
-import { hasProAccess } from "../billing/entitlement.server";
+import { getEntitlements } from "../billing/entitlement.server";
 import { db } from "../db/db.server";
 import { estimate } from "../db/estimates-schema";
 
 /**
  * Сколько смет может быть у бесплатного аккаунта одновременно — не больше
  * трёх. Считаются текущие строки, поэтому удалить смету и создать новую
- * можно. Pro не ограничен. Правило живёт на сервере и используется каждым
- * путём создания, чтобы шаблон и копия не обходили лимит.
+ * можно. Платный тариф не ограничен: лимит приходит из карты возможностей
+ * (`limits.estimates`), а не из названия тарифа. Правило живёт на сервере и
+ * используется каждым путём создания, чтобы шаблон и копия не обходили лимит.
  */
 export const FREE_ESTIMATE_LIMIT = 3;
 
@@ -31,27 +32,32 @@ export async function countUserEstimates(userId: string): Promise<number> {
 
 /**
  * The one answer the list, the editor and a template action read: may this
- * account create another estimate now? Pro bypasses the count; a downgraded
- * account with more than three existing estimates keeps them but cannot add.
+ * account create another estimate now? An unlimited tier bypasses the count;
+ * a downgraded account with more than three existing estimates keeps them but
+ * cannot add.
+ *
+ * `pro` stays as the historic name of "unlimited"; every value comes from the
+ * capability map's `limits.estimates`.
  */
 export async function estimateAccess(
   userId: string,
   now: Date = new Date(),
 ): Promise<EstimateAccess> {
-  const [pro, used] = await Promise.all([
-    hasProAccess(userId, now),
+  const [entitlements, used] = await Promise.all([
+    getEntitlements(userId, now),
     countUserEstimates(userId),
   ]);
+  const limit = entitlements.limits.estimates;
 
-  if (pro) {
+  if (limit === null) {
     return { pro: true, limit: null, used, canCreate: true };
   }
 
   return {
     pro: false,
-    limit: FREE_ESTIMATE_LIMIT,
+    limit,
     used,
-    canCreate: used < FREE_ESTIMATE_LIMIT,
+    canCreate: used < limit,
   };
 }
 
@@ -96,7 +102,7 @@ type CreationTransaction = {
 export function assertEstimateCreationAllowedInTransaction(
   tx: CreationTransaction,
   userId: string,
-  pro: boolean,
+  limit: number | null,
 ): EstimateAccess {
   const [row] = tx
     .select({ value: count() })
@@ -104,14 +110,15 @@ export function assertEstimateCreationAllowedInTransaction(
     .where(eq(estimate.userId, userId))
     .all();
   const used = row?.value ?? 0;
-  const access: EstimateAccess = pro
-    ? { pro: true, limit: null, used, canCreate: true }
-    : {
-        pro: false,
-        limit: FREE_ESTIMATE_LIMIT,
-        used,
-        canCreate: used < FREE_ESTIMATE_LIMIT,
-      };
+  const access: EstimateAccess =
+    limit === null
+      ? { pro: true, limit: null, used, canCreate: true }
+      : {
+          pro: false,
+          limit,
+          used,
+          canCreate: used < limit,
+        };
 
   if (!access.canCreate) throw new EstimateLimitError(access);
 

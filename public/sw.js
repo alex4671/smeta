@@ -14,12 +14,21 @@ const PAGE_CACHE = "smeta-pages-" + VERSION;
 const PAGE_CACHE_LIMIT = 20;
 
 const SHELL_URLS = [
-  "/",
   "/manifest.json",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/favicon.ico",
 ];
+
+function offlineDocument() {
+  return new Response(
+    '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Нет сети — Смета</title><body style="font-family:system-ui;padding:2rem"><h1>Нет сети</h1><p>Откройте смету, когда связь вернётся. Несохранённые правки остались на устройстве.</p></body></html>',
+    {
+      status: 503,
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    },
+  );
+}
 
 function isPrivatePath(pathname) {
   return (
@@ -110,9 +119,7 @@ async function networkFirstDocument(request) {
 
     if (cached) return cached;
 
-    const shell = await caches.match("/");
-
-    return shell || Response.error();
+    return offlineDocument();
   }
 }
 

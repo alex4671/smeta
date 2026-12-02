@@ -1,4 +1,6 @@
 import {
+  Anchor,
+  Box,
   Button,
   Container,
   Group,
@@ -10,6 +12,7 @@ import {
 import { Link, Outlet } from "react-router";
 
 import type { Route } from "./+types/_app";
+import { SiteFooter } from "../components/SiteFooter";
 import { requiredAuth, requireUser } from "../lib/auth/session.server";
 import { ensureBillingScheduler } from "../lib/billing/scheduler.server";
 import { getErrorDetails } from "../lib/utils/errors";
@@ -29,8 +32,57 @@ export function loader({ context }: Route.LoaderArgs) {
   return requireUser(context);
 }
 
+/**
+ * The signed-in shell: a small persistent header, so the price list is one
+ * tap away from every page, and the page itself. The header is deliberately
+ * thin and wraps nothing, so it stays usable on a 360 px screen.
+ */
 export default function AppLayout() {
-  return <Outlet />;
+  return (
+    <Stack gap={0} style={{ minHeight: "100vh" }}>
+      <Box
+        component="header"
+        style={{
+          borderBottom: "1px solid var(--mantine-color-default-border)",
+          background: "var(--mantine-color-body)",
+        }}
+      >
+        <Container size="xl">
+          <Group h={56} justify="space-between" gap="md" wrap="nowrap">
+            <Anchor
+              component={Link}
+              to="/dashboard"
+              fw={700}
+              style={{
+                minHeight: 44,
+                display: "flex",
+                alignItems: "center",
+              }}
+            >
+              Смета
+            </Anchor>
+            <Anchor
+              component={Link}
+              to="/price-list"
+              fw={500}
+              style={{
+                minHeight: 44,
+                display: "flex",
+                alignItems: "center",
+              }}
+            >
+              Прайс-лист
+            </Anchor>
+          </Group>
+        </Container>
+      </Box>
+
+      <Box style={{ flex: 1 }}>
+        <Outlet />
+      </Box>
+      <SiteFooter />
+    </Stack>
+  );
 }
 
 /**

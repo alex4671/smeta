@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import Database from "better-sqlite3";
 
+import { E2E_DATABASE_URL } from "./env";
+
 /**
  * Account and recovery flows against the production build. Emails are not
  * delivered in the test environment, so the assertions cover the browser side:
@@ -12,7 +14,6 @@ import Database from "better-sqlite3";
 
 const PASSWORD = "password123";
 const NEW_PASSWORD = "newpassword123";
-const DB_PATH = process.env.DATABASE_URL ?? "./data/app.db";
 
 /**
  * Better Auth mails the token, which the test environment cannot read. Writing
@@ -23,7 +24,7 @@ function seedResetToken(
   email: string,
   { expired = false }: { expired?: boolean } = {},
 ): string {
-  const db = new Database(DB_PATH);
+  const db = new Database(E2E_DATABASE_URL);
 
   try {
     const user = db
@@ -67,6 +68,7 @@ async function signUp(page: Page): Promise<string> {
   await page
     .getByRole("textbox", { name: "Пароль", exact: true })
     .fill(PASSWORD);
+  await page.locator('input[name="consent"]').check();
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
 
   await expect(page).toHaveURL(/\/dashboard$/);

@@ -23,6 +23,7 @@ import { AddSectionForm } from "../components/estimate/AddSectionForm";
 import { AdjustmentPanel } from "../components/estimate/AdjustmentPanel";
 import { EditorOfflineDraftProvider } from "../components/estimate/EditorOfflineDraft";
 import { OfflineDraftBanner } from "../components/estimate/OfflineDraftBanner";
+import { ServiceWorkerRegistration } from "../components/ServiceWorkerRegistration";
 import { StickyEstimateSummary } from "../components/estimate/StickyEstimateSummary";
 import { UndoButton } from "../components/estimate/UndoButton";
 import {
@@ -31,7 +32,6 @@ import {
 } from "../components/estimate/EstimateItemRow";
 import { EstimateMetaForm } from "../components/estimate/EstimateMetaForm";
 import { EstimateSectionCard } from "../components/estimate/EstimateSectionCard";
-import { ServiceWorkerRegistration } from "../components/ServiceWorkerRegistration";
 import { ShareLinkPanel } from "../components/estimate/ShareLinkPanel";
 import { EstimateDeleteButton } from "../components/EstimateDeleteButton";
 import { EstimatePaywall } from "../components/EstimatePaywall";
@@ -50,6 +50,7 @@ import {
   duplicateItem,
   getEstimateForUser,
   getEstimateUpdatedAt,
+  insertPriceItemLine,
   moveItem,
   readEstimateItemValues,
   moveSection,
@@ -74,6 +75,8 @@ import {
   issueShareLink,
   revokeShareLink,
 } from "../lib/estimates/share-token.server";
+import { priceItemKindLabel } from "../lib/price-list/price-items";
+import { listPriceItems } from "../lib/price-list/price-items.server";
 import {
   computeEstimateDocument,
   type AdjustmentKind,
@@ -195,12 +198,26 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   // Another user's row and a missing row are deliberately the same answer.
   if (!estimate) notFound();
 
-  const [share, history] = await Promise.all([
+  const [share, history, priceList] = await Promise.all([
     getShareLinkStatus(user.id, params.id),
     listHistorySuggestions(user.id),
+    listPriceItems(user.id),
   ]);
 
   return {
+    // Only active positions reach the browser, so an archived one cannot be
+    // inserted even by a hand-written POST.
+    priceItems: priceList.map((item) => ({
+      id: item.id,
+      name: item.name,
+      unit: item.unit,
+      kindLabel: priceItemKindLabel(
+        item.kind === "material" ? "material" : "work",
+      ),
+      category: item.category,
+      priceLabel: formatRub(item.priceMinor),
+      favorite: item.favorite,
+    })),
     // The datalists read plain rows: the count is an internal detail of the
     // selection and never reaches the page.
     itemSuggestions: history.map(({ name, unit, unitPriceMinor }) => ({
@@ -251,6 +268,7 @@ const intentSchema = z.enum([
   "delete-item",
   "move-item",
   "duplicate-item",
+  "insert-price-item",
   "duplicate-estimate",
   "create-share-link",
   "revoke-share-link",
@@ -451,6 +469,21 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       return ok("Позиция продублирована.");
     }
 
+    case "insert-price-item": {
+      const sectionId = requiredId(formData, "sectionId");
+      const priceItemId = requiredId(formData, "priceItemId");
+
+      if (!sectionId) return badRequest("Не выбран раздел.");
+      if (!priceItemId) return badRequest("Не выбрана позиция прайса.");
+      if (
+        !(await insertPriceItemLine(user.id, params.id, sectionId, priceItemId))
+      ) {
+        notFound();
+      }
+
+      return ok("Позиция добавлена из прайса.");
+    }
+
     case "duplicate-estimate": {
       let copyId: string | null;
 
@@ -506,7 +539,8 @@ export default function EstimateEditor({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { estimate, itemSuggestions, unitOptions, share } = loaderData;
+  const { estimate, itemSuggestions, unitOptions, share, priceItems } =
+    loaderData;
   const paywall = estimatePaywallFrom(actionData);
   const navigation = useNavigation();
   const fetchers = useFetchers();
@@ -527,7 +561,8 @@ export default function EstimateEditor({
       (intent === "save-item" ||
         intent === "save-meta" ||
         intent === "rename-section" ||
-        intent === "set-adjustment")
+        intent === "set-adjustment" ||
+        intent === "insert-price-item")
     );
   });
   const [drafts, setDrafts] = useState<Record<string, NumberDraft>>({});
@@ -788,6 +823,7 @@ export default function EstimateEditor({
                     estimateId={estimate.id}
                     section={section}
                     suggestions={itemSuggestions}
+                    priceItems={priceItems}
                     action={actionPath}
                     totalLabel={formatRub(sectionTotals?.totalMinor ?? 0)}
                     itemTotalLabels={(sectionTotals?.lineTotalsMinor ?? []).map(

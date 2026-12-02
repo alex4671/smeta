@@ -30,7 +30,7 @@ export function meta() {
     { title: "Результат оплаты – Смета" },
     {
       name: "description",
-      content: "Результат оплаты подписки Про",
+      content: "Результат оплаты подписки",
     },
   ];
 }

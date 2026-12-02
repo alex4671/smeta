@@ -63,6 +63,30 @@ fingerprint and the fast gate runs again.
 CI uploads `playwright-report/` and `test-results/` when the job fails, so
 the screenshot and trace are available from the run.
 
+## Running E2E in a worktree
+
+Parallel worktrees share the machine, so give each run its own port and its own
+SQLite file:
+
+```bash
+E2E_PORT=3201 E2E_DATABASE_URL=./data/e2e-3201.db npm run test:e2e
+```
+
+| Variable           | Default         | Used by                                             |
+| ------------------ | --------------- | --------------------------------------------------- |
+| `E2E_PORT`         | `3100`          | Playwright `baseURL`, webServer `PORT` and `url`    |
+| `E2E_DATABASE_URL` | `./data/app.db` | migration, server (as `DATABASE_URL`) and SQL seeds |
+
+With no env set the defaults match the previous behaviour. `DATABASE_URL` is
+still honoured as a fallback when `E2E_DATABASE_URL` is not set.
+
+The server records its pid in `node_modules/.cache/smeta-e2e/server-<port>.pid`
+(per checkout, git-ignored). `globalTeardown` stops only that pid, and only if
+it still listens on this run's port; because the record lives in the checkout, a
+run never stops another worktree's server, and a run that reused an already
+running server writes no record and leaves that server alone. Two worktrees on
+the same port still collide, so pick a distinct `E2E_PORT` per worktree.
+
 ## The commit gate
 
 `.verify-gate.json` holds the mode:

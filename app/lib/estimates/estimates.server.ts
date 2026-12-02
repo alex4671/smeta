@@ -1,14 +1,15 @@
 import { randomUUID } from "node:crypto";
 
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 
-import { hasProAccess } from "../billing/entitlement.server";
+import { getEntitlements } from "../billing/entitlement.server";
 import { db } from "../db/db.server";
 import {
   estimate,
   estimateItem,
   estimateSection,
 } from "../db/estimates-schema";
+import { priceItem } from "../db/price-list-schema";
 import { assertEstimateCreationAllowedInTransaction } from "./estimate-access.server";
 import type { EstimateItemInput, EstimateMetaInput } from "./inputs";
 import { findEstimateTemplate } from "./templates";
@@ -349,11 +350,15 @@ export async function createEstimate(
   userId: string,
   title = "Новая смета",
 ): Promise<string> {
-  const pro = await hasProAccess(userId);
+  const entitlements = await getEntitlements(userId);
   const id = randomUUID();
 
   db.transaction((tx) => {
-    assertEstimateCreationAllowedInTransaction(tx, userId, pro);
+    assertEstimateCreationAllowedInTransaction(
+      tx,
+      userId,
+      entitlements.limits.estimates,
+    );
     tx.insert(estimate).values({ id, userId, title }).run();
   });
 
@@ -375,11 +380,15 @@ export async function createEstimateFromTemplate(
 
   if (!template) return null;
 
-  const pro = await hasProAccess(userId);
+  const entitlements = await getEntitlements(userId);
   const estimateId = randomUUID();
 
   db.transaction((tx) => {
-    assertEstimateCreationAllowedInTransaction(tx, userId, pro);
+    assertEstimateCreationAllowedInTransaction(
+      tx,
+      userId,
+      entitlements.limits.estimates,
+    );
     tx.insert(estimate)
       .values({ id: estimateId, userId, title: template.title })
       .run();
@@ -641,6 +650,58 @@ export async function addItem(
   return id;
 }
 
+/**
+ * Append a line from the owner's price list. The line copies the name, unit
+ * and price and keeps only a nullable link to the catalogue position, so a
+ * later price change never rewrites an estimate. Archived positions are not
+ * offered to the editor, and a foreign or missing position is the same 404.
+ */
+export async function insertPriceItemLine(
+  userId: string,
+  estimateId: string,
+  sectionId: string,
+  priceItemId: string,
+): Promise<string | null> {
+  if (!(await findOwnedSection(userId, estimateId, sectionId))) return null;
+
+  const [template] = await db
+    .select({
+      id: priceItem.id,
+      name: priceItem.name,
+      unit: priceItem.unit,
+      priceMinor: priceItem.priceMinor,
+    })
+    .from(priceItem)
+    .where(
+      and(
+        eq(priceItem.id, priceItemId),
+        eq(priceItem.userId, userId),
+        isNull(priceItem.archivedAt),
+      ),
+    )
+    .limit(1);
+
+  if (!template) return null;
+
+  const id = randomUUID();
+
+  await db
+    .insert(estimateItem)
+    .values({
+      id,
+      sectionId,
+      name: template.name,
+      unit: template.unit,
+      quantityMilli: 1_000,
+      unitPriceMinor: template.priceMinor,
+      priceItemId: template.id,
+      position: await nextItemPosition(sectionId),
+    })
+    .run();
+
+  return id;
+}
+
 export async function saveItem(
   userId: string,
   estimateId: string,
@@ -788,9 +849,9 @@ export async function duplicateEstimate(
   if (!source) return null;
 
   // A copy is a new estimate: the free limit applies after ownership passes,
-  // so a foreign or missing id stays an indistinguishable 404. The plan is
+  // so a foreign or missing id stays an indistinguishable 404. The limit is
   // resolved outside the transaction; the count and the copy share one.
-  const pro = await hasProAccess(userId);
+  const entitlements = await getEntitlements(userId);
 
   const sections = await db
     .select()
@@ -819,7 +880,11 @@ export async function duplicateEstimate(
   );
 
   db.transaction((tx) => {
-    assertEstimateCreationAllowedInTransaction(tx, userId, pro);
+    assertEstimateCreationAllowedInTransaction(
+      tx,
+      userId,
+      entitlements.limits.estimates,
+    );
     tx.insert(estimate)
       .values({
         ...sourceFields,
