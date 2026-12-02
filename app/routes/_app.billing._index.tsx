@@ -10,6 +10,7 @@ import {
   List,
   Paper,
   Radio,
+  Select,
   SimpleGrid,
   Stack,
   Text,
@@ -44,7 +45,9 @@ import { formatRuDate } from "../lib/utils/dates";
 import {
   formatRub,
   planOffers,
+  planTiers,
   type PlanOffer,
+  type PlanTierOffer,
 } from "../lib/billing/plans.server";
 import { submissionPhase, type SubmissionPhase } from "../lib/utils/forms";
 
@@ -53,7 +56,8 @@ export function meta() {
     { title: "Оплата – Смета" },
     {
       name: "description",
-      content: "Бесплатный тариф и Про: что входит и сколько стоит",
+      content:
+        "Тарифы Старт, Про, Бригада и Бизнес: что входит и сколько стоит",
     },
   ];
 }
@@ -65,6 +69,9 @@ export async function loader({ context }: Route.LoaderArgs) {
   // The annual plan is offered only while the separate switch allows it. The
   // page receives labels, never the catalogue or the config module itself.
   const config = billingConfig();
+  const tiers = planTiers({
+    annualEnabled: config.annualEnabled,
+  });
   const offers = planOffers({
     annualEnabled: config.annualEnabled,
   });
@@ -84,6 +91,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     view,
     actions,
     notice,
+    tiers,
     offers,
     allowTestPayments: config.allowTestPayments,
     terms: consentLabel(),
@@ -161,42 +169,8 @@ function FreeCard() {
         <Text size="sm" c="dimmed">
           До трёх смет. Редактор, PDF и публичная ссылка работают полностью, но
           документы несут подпись «Сделано в Смете», а логотип недоступен. Уже
-          созданные сметы остаются доступными после отмены Pro.
+          созданные сметы остаются доступными после отмены платного тарифа.
         </Text>
-      </Stack>
-    </Paper>
-  );
-}
-
-function OfferCard({ offer }: { offer: PlanOffer }) {
-  return (
-    <Paper withBorder p="lg" radius="md">
-      <Stack gap="sm">
-        <Group justify="space-between">
-          <Title order={2} size="h5">
-            {offer.name}
-          </Title>
-          <Badge color="blue" variant="light">
-            Платный
-          </Badge>
-        </Group>
-        <Group gap={6} align="baseline">
-          <Text fw={700} size="xl">
-            {offer.priceLabel}
-          </Text>
-          <Text c="dimmed">/ {offer.intervalLabel}</Text>
-        </Group>
-        <Text size="sm" c="dimmed">
-          Оплата в {offer.currency}. Первое списание произойдёт сегодня, затем
-          автоматически в начале каждого периода, пока вы не отмените подписку.
-        </Text>
-        <List size="sm" spacing={4}>
-          <List.Item>Сметы без ограничения</List.Item>
-          <List.Item>PDF и публичная ссылка без подписи сервиса</List.Item>
-          <List.Item>Логотип исполнителя в документах</List.Item>
-          <List.Item>Отмена в любое время на странице аккаунта</List.Item>
-          <List.Item>Платёжные данные хранятся в ЮKassa</List.Item>
-        </List>
       </Stack>
     </Paper>
   );
@@ -279,6 +253,7 @@ function SubscriberPanel({
   actions,
   state,
   notice,
+  offers,
   submission,
   resumeTerms,
 }: {
@@ -286,10 +261,11 @@ function SubscriberPanel({
   actions: BillingViewActions;
   state: BillingPageState;
   notice: BillingCancellationNotice;
+  offers: PlanOffer[];
   submission: (intent: string) => SubmissionPhase;
   resumeTerms: string;
 }) {
-  const planName = state.plan?.name ?? "Смета";
+  const planName = state.plan?.name ?? "Платный тариф";
   const price = state.plan?.priceLabel ?? null;
   const notActive = view.kind === "incomplete" || view.kind === "canceled";
 
@@ -335,30 +311,105 @@ function SubscriberPanel({
         ) : null}
 
         <SubscriptionControls actions={actions} submission={submission} />
+
+        {view.kind === "active" ? (
+          <PlanChangePanel
+            pendingPlanId={state.pendingPlanId ?? null}
+            offers={offers}
+            submission={submission}
+          />
+        ) : null}
+      </Stack>
+    </Paper>
+  );
+}
+
+/** "Про — 1 490 ₽ / 1 месяц": one radio's accessible label. */
+function offerLabel(offer: PlanOffer): string {
+  return offer.name + " — " + offer.priceLabel + " / " + offer.intervalLabel;
+}
+
+/**
+ * One tier card with both periods. The card is the visual unit; the radios
+ * inside it are the form value. Four tiers stay readable at 360 px, where a
+ * radio per offer in a ten-column grid did not.
+ */
+function PlanCard({ tier }: { tier: PlanTierOffer }) {
+  return (
+    <Paper withBorder p="lg" radius="md">
+      <Stack gap="sm" h="100%">
+        <Group justify="space-between" align="flex-start">
+          <Title order={3} size="h5">
+            {tier.name}
+          </Title>
+          {tier.tier === "pro" ? (
+            <Badge color="blue" variant="light">
+              Чаще всего
+            </Badge>
+          ) : null}
+        </Group>
+        <Text size="sm" c="dimmed">
+          {tier.description}
+        </Text>
+        <Group gap={6} align="baseline">
+          <Text fw={700} size="xl">
+            {tier.monthly.priceLabel}
+          </Text>
+          <Text size="sm" c="dimmed">
+            / {tier.monthly.intervalLabel}
+          </Text>
+        </Group>
+        {tier.annual ? (
+          <Group gap={6} align="baseline">
+            <Text size="sm" c="dimmed">
+              Или
+            </Text>
+            <Text size="sm" fw={600}>
+              {tier.annual.priceLabel}
+            </Text>
+            <Text size="sm" c="dimmed">
+              / {tier.annual.intervalLabel}
+            </Text>
+          </Group>
+        ) : null}
+        <List size="sm" spacing={4}>
+          {tier.highlights.map((highlight) => (
+            <List.Item key={highlight}>{highlight}</List.Item>
+          ))}
+        </List>
+        <Stack gap="xs" mt="auto">
+          <Radio value={tier.monthly.planId} label={offerLabel(tier.monthly)} />
+          {tier.annual ? (
+            <Radio value={tier.annual.planId} label={offerLabel(tier.annual)} />
+          ) : null}
+        </Stack>
       </Stack>
     </Paper>
   );
 }
 
 /**
- * One purchase form for every offered period. The chosen plan identifier goes
+ * One purchase form for every offered plan. The chosen plan identifier goes
  * to the server, which reads the price from its own catalogue; the consent box
- * starts unticked. With a single offer the plan is a hidden field so the form
- * stays exactly as before.
+ * starts unticked. The grid is grouped by tier, never one radio per offer in a
+ * flat grid.
  */
 function StartSubscription({
-  offers,
+  tiers,
   terms,
   title,
   submission,
 }: {
-  offers: PlanOffer[];
+  tiers: PlanTierOffer[];
   terms: string;
   title: string;
   submission: (intent: string) => SubmissionPhase;
 }) {
-  const [primary] = offers;
-  const multiple = offers.length > 1;
+  // Pro is the default because it is the tier the copy and the landing lead
+  // with; a missing Pro falls back to the first sellable tier.
+  const defaultPlanId =
+    tiers.find((tier) => tier.tier === "pro")?.monthly.planId ??
+    tiers[0]?.monthly.planId;
 
   return (
     <Paper withBorder p="lg" radius="md" id="start-subscription">
@@ -370,44 +421,27 @@ function StartSubscription({
               {title}
             </Title>
             <Text size="sm" c="dimmed">
-              {multiple
-                ? "За первый период вы заплатите стоимость выбранного тарифа в ЮKassa, затем платежи будут проходить автоматически в начале каждого периода, пока вы не отмените подписку. Указанный там способ оплаты сохраняется, чтобы следующий период можно было списать."
-                : "Вы заплатите " +
-                  primary.priceLabel +
-                  " за первый период (" +
-                  primary.intervalLabel +
-                  ") в ЮKassa. Указанный там способ оплаты сохраняется, чтобы следующий период можно было списать автоматически."}
+              За первый период вы заплатите стоимость выбранного тарифа в
+              ЮKassa, затем платежи будут проходить автоматически в начале
+              каждого периода, пока вы не отмените подписку. Указанный там
+              способ оплаты сохраняется, чтобы следующий период можно было
+              списать.
             </Text>
           </Stack>
 
-          {multiple ? (
-            <>
-              <Divider />
-              <Radio.Group
-                name="planId"
-                defaultValue={primary.planId}
-                label="Тариф"
-              >
-                <Stack gap="xs" mt="xs">
-                  {offers.map((offer) => (
-                    <Radio
-                      key={offer.planId}
-                      value={offer.planId}
-                      label={
-                        offer.name +
-                        " — " +
-                        offer.priceLabel +
-                        " / " +
-                        offer.intervalLabel
-                      }
-                    />
-                  ))}
-                </Stack>
-              </Radio.Group>
-            </>
-          ) : (
-            <input type="hidden" name="planId" value={primary.planId} />
-          )}
+          <Divider />
+
+          <Radio.Group
+            name="planId"
+            defaultValue={defaultPlanId}
+            label="Тариф и период"
+          >
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md" mt="xs">
+              {tiers.map((tier) => (
+                <PlanCard key={tier.tier} tier={tier} />
+              ))}
+            </SimpleGrid>
+          </Radio.Group>
 
           <Divider />
 
@@ -439,6 +473,97 @@ function StartSubscription({
   );
 }
 
+/**
+ * A next-period change, never a mid-cycle charge. The panel writes one plan
+ * identifier; the renewal tick charges its price only when the paid period is
+ * over. The copy names the manual "switch now" path so nobody expects an
+ * immediate upgrade to be free.
+ */
+function PlanChangePanel({
+  pendingPlanId,
+  offers,
+  submission,
+}: {
+  pendingPlanId: string | null;
+  offers: PlanOffer[];
+  submission: (intent: string) => SubmissionPhase;
+}) {
+  const pending =
+    offers.find((offer) => offer.planId === pendingPlanId) ?? null;
+
+  return (
+    <Paper withBorder p="lg" radius="md">
+      <Stack gap="md">
+        <Stack gap={4}>
+          <Title order={3} size="h6">
+            Смена тарифа
+          </Title>
+          <Text size="sm" c="dimmed">
+            Новый тариф начнёт действовать со следующего периода. Сейчас ничего
+            не списывается: текущий период уже оплачен.
+          </Text>
+        </Stack>
+
+        {pending ? (
+          <Alert color="blue" title="Запланирована смена тарифа">
+            <Stack gap="xs">
+              <Text size="sm">
+                Со следующего периода: {pending.name} — {pending.priceLabel} /{" "}
+                {pending.intervalLabel}.
+              </Text>
+              <Form method="post">
+                <input type="hidden" name="intent" value="clear-plan-change" />
+                <Button
+                  type="submit"
+                  variant="default"
+                  size="xs"
+                  loading={
+                    submission("clear-plan-change").phase === "submitting"
+                  }
+                >
+                  Отменить смену
+                </Button>
+              </Form>
+            </Stack>
+          </Alert>
+        ) : null}
+
+        <Form method="post">
+          <input type="hidden" name="intent" value="schedule-plan-change" />
+          <Stack gap="sm">
+            <Select
+              name="planId"
+              label="Тариф на следующий период"
+              placeholder="Выберите тариф"
+              defaultValue={pendingPlanId ?? undefined}
+              data={offers.map((offer) => ({
+                value: offer.planId,
+                label: offerLabel(offer),
+              }))}
+            />
+            <Button
+              type="submit"
+              variant="light"
+              w="fit-content"
+              loading={
+                submission("schedule-plan-change").phase === "submitting"
+              }
+            >
+              Запланировать смену
+            </Button>
+          </Stack>
+        </Form>
+
+        <Text size="xs" c="dimmed">
+          Чтобы перейти на другой тариф сразу, отмените подписку с перерасчётом
+          и оформите новую: неиспользованная часть периода вернётся, скрытых
+          списаний нет.
+        </Text>
+      </Stack>
+    </Paper>
+  );
+}
+
 export default function Billing({
   loaderData,
   actionData,
@@ -448,6 +573,7 @@ export default function Billing({
     view,
     actions,
     notice,
+    tiers,
     offers,
     terms,
     resumeTerms,
@@ -509,6 +635,7 @@ export default function Billing({
             actions={actions}
             state={state}
             notice={notice}
+            offers={offers}
             submission={submission}
             resumeTerms={resumeTerms}
           />
@@ -517,16 +644,8 @@ export default function Billing({
         {actions.canCheckout ? (
           <Stack gap="md">
             {actions.showFreeCard ? <FreeCard /> : null}
-            <SimpleGrid
-              cols={{ base: 1, sm: 2, lg: offers.length }}
-              spacing="md"
-            >
-              {offers.map((offer) => (
-                <OfferCard key={offer.planId} offer={offer} />
-              ))}
-            </SimpleGrid>
             <StartSubscription
-              offers={offers}
+              tiers={tiers}
               terms={terms}
               title={
                 addPaymentMethod

@@ -189,7 +189,7 @@ export function billingConfig(): BillingConfig {
       stringEnv("BILLING_RECEIPT_PAYMENT_SUBJECT") ?? "service",
     receiptPaymentMode:
       stringEnv("BILLING_RECEIPT_PAYMENT_MODE") ?? "full_payment",
-    termsVersion: stringEnv("BILLING_TERMS_VERSION") ?? "2026-12-01",
+    termsVersion: stringEnv("BILLING_TERMS_VERSION") ?? "2026-12-02",
     webhookIps:
       stringEnv("BILLING_WEBHOOK_IPS")
         ?.split(",")

@@ -528,7 +528,7 @@ describe("checkout entitlement", () => {
     );
 
     expect(outcome.status).toBe(400);
-    expect(outcome.data.error).toMatch(/уже есть доступ Про/i);
+    expect(outcome.data.error).toMatch(/уже есть активная подписка/i);
     expect(provider.createInitialPayment).not.toHaveBeenCalled();
   });
 

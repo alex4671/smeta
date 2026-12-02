@@ -199,6 +199,7 @@ async function createRenewalAttempt(
   attempt: number,
   idempotencyKey: string,
   now: Date,
+  charge: { amountMinor: number; currency: string },
 ): Promise<PaymentRow> {
   const attemptRow: PaymentRow = {
     id: randomUUID(),
@@ -210,8 +211,8 @@ async function createRenewalAttempt(
     providerPaymentId: null,
     idempotencyKey,
     status: "pending",
-    amountMinor: row.amountMinor,
-    currency: row.currency,
+    amountMinor: charge.amountMinor,
+    currency: charge.currency,
     confirmationUrl: null,
     isTest: false,
     cancellationParty: null,
@@ -355,7 +356,19 @@ async function renewOne(
   // the period end and the stored method are present.
   if (!periodStart || !row.paymentMethodId) return "skipped";
 
-  const periodEnd = addMonthsClamped(periodStart, row.intervalMonths || 1);
+  // A scheduled plan change is the price and interval of the next period.
+  // Without one, the row's frozen amount wins: an old 1 990 ₽ subscription
+  // renews at 1 990 ₽ until it is explicitly moved, and no migration rewrites
+  // its price. A reused attempt keeps the amount it was created with; the
+  // activation step only applies the pending plan when the charged amount
+  // matches it, so a late provider result cannot silently change terms.
+  const pendingPlan = row.pendingPlanId ? getPlan(row.pendingPlanId) : null;
+  const chargeAmountMinor = pendingPlan?.amountMinor ?? row.amountMinor;
+  const chargeCurrency = pendingPlan?.currency ?? row.currency;
+  const chargeIntervalMonths =
+    pendingPlan?.intervalMonths ?? (row.intervalMonths || 1);
+
+  const periodEnd = addMonthsClamped(periodStart, chargeIntervalMonths);
   const attempt =
     decision.kind === "reuse"
       ? decision.payment
@@ -365,14 +378,16 @@ async function renewOne(
           decision.attempt,
           decision.idempotencyKey,
           now,
+          { amountMinor: chargeAmountMinor, currency: chargeCurrency },
         );
 
   const plan = getPlan(row.planId);
+  const chargePlanName = pendingPlan?.name ?? plan?.name ?? row.planId;
   const receipt = chargeReceipt({
-    amountMinor: row.amountMinor,
-    currency: row.currency,
+    amountMinor: chargeAmountMinor,
+    currency: chargeCurrency,
     customerEmail: await userEmail(row.userId),
-    planName: plan?.name ?? row.planId,
+    planName: chargePlanName,
     periodStart,
     periodEnd,
   });
@@ -424,10 +439,10 @@ async function renewOne(
 
   try {
     providerPayment = await createRenewalPayment({
-      amountMinor: row.amountMinor,
-      currency: row.currency,
+      amountMinor: chargeAmountMinor,
+      currency: chargeCurrency,
       description:
-        (plan?.name ?? row.planId) +
+        chargePlanName +
         ": продление подписки, " +
         periodLabel(periodStart) +
         " — " +
@@ -560,8 +575,8 @@ async function renewOne(
       subscriptionId: row.id,
       paymentId: attempt.id,
       periodIndex: nextPeriodIndex,
-      amountMinor: row.amountMinor,
-      currency: row.currency,
+      amountMinor: chargeAmountMinor,
+      currency: chargeCurrency,
     });
 
     return "charged";

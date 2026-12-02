@@ -478,7 +478,7 @@ export async function createRefund(
   const body: JsonRecord = {
     payment_id: input.providerPaymentId,
     amount: amountPayload(input.amountMinor, input.currency),
-    description: input.description ?? "Возврат по подписке Про",
+    description: input.description ?? "Возврат по подписке",
   };
 
   const receipt = receiptPayload(input.receipt);

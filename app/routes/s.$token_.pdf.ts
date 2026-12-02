@@ -1,7 +1,8 @@
 import type { Route } from "./+types/s.$token_.pdf";
 import { consumeShareRateLimit } from "../lib/auth/rate-limit.server";
-import { hasProAccess } from "../lib/billing/entitlement.server";
+import { getEntitlements } from "../lib/billing/entitlement.server";
 import { getEstimateForUser } from "../lib/estimates/estimates.server";
+import { pdfAccessFromEntitlements } from "../lib/estimates/pdf-access";
 import {
   buildEstimatePdfView,
   estimatePdfFilename,
@@ -68,8 +69,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!estimate) notFound();
 
   const profile = await getProfileForUser(share.userId);
-  const pro = await hasProAccess(share.userId);
-  const view = buildEstimatePdfView(estimate, profile, { pro });
+  const entitlements = await getEntitlements(share.userId);
+  const view = buildEstimatePdfView(
+    estimate,
+    profile,
+    pdfAccessFromEntitlements(entitlements),
+  );
   const buffer = await renderEstimatePdf(view);
   const filename = estimatePdfFilename(estimate);
 
