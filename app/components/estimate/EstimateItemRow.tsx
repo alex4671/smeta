@@ -12,7 +12,7 @@ import IconArrowDown from "@tabler/icons-react/icons/IconArrowDown";
 import IconArrowUp from "@tabler/icons-react/icons/IconArrowUp";
 import IconCopy from "@tabler/icons-react/icons/IconCopy";
 import IconTrash from "@tabler/icons-react/icons/IconTrash";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useFetcher } from "react-router";
 
 import { useAutosave } from "../../hooks/useAutosave";
@@ -36,6 +36,16 @@ const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
  */
 export const ITEM_NAME_LIST_ID = "estimate-item-names";
 export const ITEM_UNIT_LIST_ID = "estimate-item-units";
+
+/**
+ * Write a value into an input the way a person would. Mantine keeps its own
+ * state for an input, so a bare DOM assignment is undone by the next render;
+ * the input event runs the normal onChange path and marks the form dirty.
+ */
+function applyInputValue(field: HTMLInputElement, value: string): void {
+  field.value = value;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+}
 
 /** What a row needs from a history row: the count stays on the server side. */
 export type ItemSuggestion = Pick<
@@ -87,11 +97,6 @@ export function EstimateItemRow({
   const rowAction = useFetcher<EditorActionData>();
   const autosave = useAutosave(fetcher);
   const error = fetcher.data?.error;
-  // Unit and price are filled from history without a keystroke, so they are
-  // controlled: a revalidation or a queued autosave can re-render the row and
-  // must not put the placeholder values back.
-  const [unit, setUnit] = useState(item.unit);
-  const [priceValue, setPriceValue] = useState(item.unitPriceInput);
 
   const reportNumbers = () => {
     const form = autosave.formRef.current;
@@ -124,7 +129,7 @@ export function EstimateItemRow({
    */
   const fillFromHistory = () => {
     const form = autosave.formRef.current;
-    if (!form) return;
+    if (!form) return false;
 
     const nameField = form.elements.namedItem("name");
     const unitField = form.elements.namedItem("unit");
@@ -151,14 +156,11 @@ export function EstimateItemRow({
     const unitIsEmpty = unitField.value.trim().length === 0;
 
     if (unitIsEmpty || priceIsPlaceholder) {
-      unitField.value = suggestion.unit;
-      setUnit(suggestion.unit);
+      applyInputValue(unitField, suggestion.unit);
     }
 
     if (priceIsPlaceholder) {
-      const nextPrice = formatRublesInput(suggestion.unitPriceMinor);
-      priceField.value = nextPrice;
-      setPriceValue(nextPrice);
+      applyInputValue(priceField, formatRublesInput(suggestion.unitPriceMinor));
     }
 
     return true;
@@ -269,12 +271,9 @@ export function EstimateItemRow({
               <TextInput
                 label="Единица"
                 name="unit"
-                value={unit}
+                defaultValue={item.unit}
                 list={ITEM_UNIT_LIST_ID}
-                onChange={(event) => {
-                  setUnit(event.currentTarget.value);
-                  change();
-                }}
+                onChange={change}
                 onBlur={blur}
                 styles={TOUCH_INPUT}
                 required
@@ -297,11 +296,8 @@ export function EstimateItemRow({
                 label="Цена, ₽"
                 name="unitPrice"
                 inputMode="decimal"
-                value={priceValue}
-                onChange={(event) => {
-                  setPriceValue(event.currentTarget.value);
-                  change();
-                }}
+                defaultValue={item.unitPriceInput}
+                onChange={change}
                 onBlur={blur}
                 styles={TOUCH_INPUT}
                 required

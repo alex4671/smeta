@@ -43,9 +43,10 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     // The app's structured state-machine log made one full run ~3 000 lines of
-    // noise in the agent's context. Keep stderr for real failures.
+    // noise in the agent's context; it goes to stderr. Keep both quiet unless
+    // the run is being debugged: E2E_SERVER_LOGS=1 restores the pipes.
     stdout: "ignore",
-    stderr: "pipe",
+    stderr: process.env.E2E_SERVER_LOGS ? "pipe" : "ignore",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });
