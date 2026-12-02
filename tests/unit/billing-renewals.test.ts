@@ -340,6 +340,43 @@ describe("due renewal", () => {
     await expect(hasProAccess(userId, now)).resolves.toBe(true);
   });
 
+  it("prints the period's UTC business date just after local midnight", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+
+    try {
+      // 00:30 on 3 December in Moscow (UTC+3) is still 2 December in UTC.
+      // The period ended two days earlier, so its local date is 1 December
+      // while its UTC date is 30 November: exactly the window that used to
+      // fail when the test compared against toLocaleDateString("ru-RU").
+      const now = new Date("2026-12-02T21:30:00.000Z");
+      vi.setSystemTime(now);
+
+      const oldEnd = new Date(now.getTime() - 2 * DAY_MS);
+      await seedSubscription({ currentPeriodEnd: oldEnd });
+
+      provider.createRenewalPayment.mockResolvedValue(providerRenewalPayment());
+
+      await runRenewalTick(now);
+
+      const input = provider.createRenewalPayment.mock.calls[0][0];
+      const printed = formatRuDate(oldEnd);
+      const local = oldEnd.toLocaleDateString("ru-RU");
+
+      expect(printed).toBe("30.11.2026");
+      expect(input.description).toContain(
+        proMonthly.name + ": продление подписки, 30.11.2026 — 30.12.2026",
+      );
+
+      // Where the local calendar has already rolled over, the local label must
+      // not leak into the provider description.
+      expect(local !== printed && input.description.includes(local)).toBe(
+        false,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("sends no confirmation object with the renewal request", async () => {
     const subscriptionId = await seedSubscription({
       currentPeriodEnd: new Date(Date.now() - DAY_MS),
