@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
  * listener there belongs to this suite. Stop it (and its tree) after every
  * run; a normal run has already stopped it and this is a no-op.
  */
-const PORT = 3100;
+const PORT = Number(process.env.E2E_PORT ?? 3100);
 
 function listeningPids(): number[] {
   try {

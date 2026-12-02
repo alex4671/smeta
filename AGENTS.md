@@ -40,6 +40,12 @@ Commits carry a `Verified:` trailer (or `Verified: none`). Modes live in
 `npm run hooks:install`. See `docs/agents/verification.md` and
 `docs/agents/reliability-checklist.md`.
 
+## Parallel tickets
+
+`npm run worktree:add -- <name>` creates an isolated worktree with linked
+modules, its own E2E port and database. Use it when two unblocked tickets do
+not touch the same modules. See `docs/agents/parallel-work.md`.
+
 ## Working docs
 
 - **Issues and specs** — before implementing a feature, read
