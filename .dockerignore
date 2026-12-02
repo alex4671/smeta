@@ -1,0 +1,28 @@
+# Version control, agent/tooling config, docs, tests: none of it reaches the
+# build, so editing any of it must not invalidate the Dockerfile's COPY layer.
+.git
+.gitignore
+.gitattributes
+.github
+.githooks
+.agents
+.verify
+.editorconfig
+.oxlintrc.json
+.oxfmtrc.json
+.verify-gate.json
+docs
+tests
+playwright.config.ts
+vitest.config.ts
+test-results
+playwright-report
+blob-report
+**/*.md
+
+# Build inputs that must be produced inside the image, plus local state.
+.env*
+.react-router
+/data
+build
+node_modules

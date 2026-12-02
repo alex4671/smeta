@@ -1,0 +1,30 @@
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+
+import Database from "better-sqlite3";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+
+import * as authSchema from "./schema";
+import * as billingSchema from "./billing-schema";
+
+const databaseUrl = process.env.DATABASE_URL ?? "./data/app.db";
+
+if (databaseUrl !== ":memory:") {
+  mkdirSync(dirname(databaseUrl), { recursive: true });
+}
+
+const client = new Database(databaseUrl);
+
+client.pragma("journal_mode = WAL");
+client.pragma("busy_timeout = 5000");
+client.pragma("foreign_keys = ON");
+
+/**
+ * One schema object for Drizzle. The auth tables stay in their own module and
+ * the billing tables in theirs, because the auth generator rewrites
+ * `schema.ts` wholesale; the combined object is what queries and transactions
+ * see.
+ */
+export const schema = { ...authSchema, ...billingSchema };
+
+export const db = drizzle({ client, schema });

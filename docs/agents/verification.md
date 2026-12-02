@@ -1,0 +1,109 @@
+# Verification
+
+How this repo closes the loop on agent-written changes. The short version:
+evidence beats review, cheap checks run first, and checks are out of reach of
+the change they judge.
+
+## The loop
+
+1. Make the change on the smallest surface that proves it works.
+2. Run `npm run verify:fast` while iterating: typegen, `tsc`, oxlint, the
+   oxfmt check, Vitest and fast-check. It takes under a minute and catches most
+   mistakes.
+3. Run `npm run verify` **once, at the end of the task**, before committing:
+   the same checks plus Playwright against the production build on a real
+   server. Don't re-run it after every edit — use `verify:fast` for that.
+4. Fix failures. A failing check gets **three rounds**. If it is still failing,
+   stop and bring in a human with the command, the output, and what was tried.
+5. The gate stamps the commit with
+   `Verified: typecheck, lint, format, unit, build, e2e`. If verification did
+   not run, the commit says `Verified: none`.
+
+Never make a check pass by weakening it. No skipped tests, no sleeps, no
+`--retry`, no `any`, no disabling the rule. If a check is wrong, say so.
+
+## Test types, and when to use each
+
+| Type         | Where                               | Use it for                                                                                                                                  |
+| ------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| End-to-end   | `tests/e2e/*.spec.ts` (Playwright)  | Real user flows: the page renders, the form submits, the 404 path works. Hard to fool.                                                      |
+| Property     | `tests/unit/*.test.ts` (fast-check) | Invariants that must hold for every input: round-trips, never-negative, always non-empty, production never leaks a stack.                   |
+| Example/unit | `tests/unit/*.test.ts` (Vitest)     | One concrete case that is easier to read as an example than as a property.                                                                  |
+| Differential | `tests/unit/*.test.ts`              | Migrations and rewrites: run old and new with the same generated inputs, compare normalised output, keep an allow-list of intended changes. |
+
+Prefer an end-to-end test when only one kind is practical: it either works for
+a user or it does not.
+
+## Ownership
+
+The person who owns a piece of code writes its checks, and tunes them until
+they flag what the owner would flag. When a check pulls in a reviewer, it must
+say why in the failure message, so the reviewer does not have to reconstruct it
+from the diff.
+
+## Where checks run
+
+| Trigger                       | What runs                                                    | Cost    |
+| ----------------------------- | ------------------------------------------------------------ | ------- |
+| `git commit` (local)          | `.githooks/pre-commit` → stamp skip or `npm run verify:fast` | 0–40s   |
+| `git commit` (local)          | `.githooks/commit-msg` → stamp / gate                        | instant |
+| `npm run verify`              | fast checks + build + E2E                                    | ~2 min  |
+| push to `main` / pull request | `.github/workflows/verify.yml` → `npm run verify`            | CI      |
+| save a file                   | nothing                                                      | —       |
+
+The pre-commit hook is the automatic fast gate. It does not run E2E and does
+not write the stamp. Emergency bypass: `SKIP_VERIFY_FAST=1 git commit ...`
+(use it only when the hook itself is broken).
+
+The hook first asks `node scripts/verification.mjs stamp-valid`. A valid stamp
+means a full `npm run verify` already covered this exact tree, so the fast
+checks would repeat work; the hook skips them. Any edit invalidates the
+fingerprint and the fast gate runs again.
+
+CI uploads `playwright-report/` and `test-results/` when the job fails, so
+the screenshot and trace are available from the run.
+
+## The commit gate
+
+`.verify-gate.json` holds the mode:
+
+- `off` — no gate, no trailer.
+- `observe` — logs what would have been blocked and still writes the
+  `Verified:` trailer. **Start here**, for at least a week.
+- `enforce` — blocks the commit until `npm run verify` passes.
+
+Install the hooks once per clone:
+
+```bash
+npm run hooks:install
+```
+
+This enables both `.githooks/pre-commit` and `.githooks/commit-msg`.
+
+A passing run writes `.verify/last-run.json`, fingerprinted against the working
+tree. If anything changes afterwards, the stamp is stale and does not count.
+
+Escape hatches, in order: run `npm run verify`; or add
+`Verification-Skip: <reason>` to the commit message; or, after two blocks in a
+session, the gate lets the next commit through so the agent cannot get stuck.
+
+## GitHub enforcement
+
+Requiring the `Verify` check on `main` and enforcing `.github/CODEOWNERS`
+needs branch protection or repository rulesets. GitHub does **not** offer
+either for private repositories on the Free plan; enable GitHub Pro or make the
+repository public. Until then, the check and CODEOWNERS are advisory: run
+`npm run verify` locally and respect the commit gate.
+
+## Turning misses into rules
+
+When a bug reaches a human, do not just fix it:
+
+1. If the same issue shows up in at least two changes, and it is visible from a
+   diff, propose a rule in `REVIEW.md` or a row in
+   `docs/agents/reliability-checklist.md`.
+2. Replay the bug against the reviewers. If a check should have caught it, add
+   that check to `tests/`; if a human should have, add the trigger and the
+   question to the checklist.
+3. Delete checks that no longer earn their runtime. Suites, skills and markdown
+   only grow unless someone prunes them.

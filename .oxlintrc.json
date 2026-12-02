@@ -1,0 +1,57 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "oxc",
+    "react",
+    "jsx-a11y",
+    "import",
+    "promise",
+    "node",
+    "vitest"
+  ],
+  "env": {
+    "browser": true,
+    "node": true,
+    "builtin": true,
+    "es2024": true
+  },
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "rules": {
+    "react/react-in-jsx-scope": "off",
+    "react/jsx-filename-extension": "off",
+    "unicorn/filename-case": "off",
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "@tabler/icons-react",
+            "message": "Import the icon file instead: import IconUser from \"@tabler/icons-react/icons/IconUser\". The barrel re-exports 6,500+ modules and makes Vite crawl them all."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["tests/**/*.ts"],
+      "rules": {
+        "import/no-named-as-default-member": "off"
+      }
+    }
+  ],
+  "ignorePatterns": [
+    "build/**",
+    ".react-router/**",
+    "test-results/**",
+    "playwright-report/**",
+    "blob-report/**",
+    "drizzle/**"
+  ]
+}

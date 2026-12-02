@@ -1,0 +1,278 @@
+# Glossary
+
+The project's domain language. Entries name concepts, not files; the owning
+module is noted so the same word means the same thing in code and in issues.
+
+## Account flow
+
+The mutations behind `/account`: profile, email change, password change,
+session revocation and account deletion. Owned by
+`app/lib/auth/account.server.ts`; the route parses an `intent` and renders the
+outcome, but does not call Better Auth itself.
+
+## Billing event
+
+One bookkeeping row in `billing_event`, unique on event type plus object id,
+shared by the webhook endpoint and the billing notices. It carries two
+machines. A webhook row is `received` when written, `processed` once the
+provider object has been applied and a repeat delivery of a finished row is a
+`duplicate` that is acknowledged without touching state; a duplicate whose
+earlier attempt died before marking its row may finish the work. A mail row is
+`claimed` before the send, then `sent` or `failed`; an unconfigured mailbox,
+a missing recipient and an already-claimed notice are `skipped` and never
+write or re-send a row. `processedAt` therefore has two meanings: completion
+for a webhook, claim for a notice. The additive `state` column carries the
+phase, and a legacy mail row is backfilled as `claimed` rather than `sent`.
+Owned by `app/lib/billing/webhooks.server.ts` and
+`app/lib/billing/billing-emails.server.ts`.
+
+## Billing view
+
+The one named render state of the billing page and its account-page summary:
+`free`, `incomplete`, `active`, `active_cancelling`, `past_due`,
+`suspended`, `rebind_required`, `canceled` or `test_only`. Each case owns the
+details its phase may show — the next charge, the access end, the stored card,
+the decline sentence, the attempt count and next retry, the refund history —
+and a companion action set says which controls the phase allows. `test_only`
+takes precedence over every other case while the switch is off, and a
+live-looking phase whose Entitlement has run out renders as `canceled` rather
+than claiming access. Owned by `app/lib/billing/billing-view.server.ts`; the
+pages switch on the union instead of combining `status`, `cancelAtPeriodEnd`
+and `hasProAccess` themselves.
+
+## Checkout return view
+
+The one named result the return page renders after the provider sends the
+browser back: `active`, `pending`, `card_not_saved`, `test_mode`, `failed`
+or `unreachable`. It is derived from the Payment attempt row, the activation
+outcome and whether the provider could be reached. `unreachable` is transient
+and never stored, and a missing or another user's payment stays a 404 instead
+of a view. Owned by `app/lib/billing/checkout-return-view.server.ts`.
+
+## Consent
+
+Evidence that a payer agreed to a repeat charge, or to the processing of
+personal data, at a particular moment. A consent is appended, never edited:
+which document version was shown, a hash of the exact wording, the amount,
+currency and period agreed to, the timestamp, address and user agent. Only its
+revocation is added later, with the channel it came through. The autopayment
+consent and the personal-data consent are separate records, and neither is
+pre-ticked. Owned by `app/lib/billing/consent.server.ts`; checkout records
+them, while cancellation and card removal revoke the autopayment one. Its
+named phases are `open` and `revoked`; `currentAutopaymentConsent` returns
+the latest open record, and revoking the current consent clears the
+Subscription's audit pointer so it never refers to a revoked row.
+
+## Credential flow
+
+The shared sequence behind signing in and signing up: parse the submitted form,
+validate it, apply the rate limit, call Better Auth, translate a failed response
+into action data, and on success return a document redirect carrying Better
+Auth's `Set-Cookie` headers. Owned by
+`app/lib/auth/credential-flow.server.ts`. Route modules render the result but do
+not repeat the sequence.
+
+## Dunning
+
+The policy for a renewal that failed, which classifies the decline rather than
+merely counting attempts. A retryable decline — insufficient funds, an
+unavailable issuer, a timeout — moves the subscription to `past_due`, keeps
+access for the configured window and schedules the next attempt on the retry
+ladder. A permanent decline — an expired card, a revoked permission, a
+restricted method, suspected fraud — clears the stored payment method and
+requires a new consent. An exhausted ladder suspends. Owned by
+`app/lib/billing/dunning.server.ts`; the renewal tick asks it what to do, and
+the page only displays the outcome.
+
+## Email verification
+
+Proof that a visitor controls an address. A token is mailed with a link to
+`/verify-email`; opening it marks `emailVerified`. Verification is opt-in:
+by default a visitor can sign in before confirming, and the dashboard and
+account page keep asking. A deployment that sets
+`AUTH_REQUIRE_EMAIL_VERIFICATION=true` creates the account but no session, so
+the visitor confirms first and then signs in; development never gates sign-in
+because it has no mail delivery. A signed-in email change uses the same route to apply the
+new address. Delivery lives in `app/lib/auth/email-events.server.ts`; the route
+consumes the token, then sends the follow-up mail: the welcome after a first
+confirmation, and a notice to the previous address after a change.
+
+## Entitlement
+
+The server-side answer to whether a user has Pro access now, derived from the
+subscription's status and the clock: active while the period runs,
+cancelled-at-period-end until the period ends, past due through the dunning
+window, and refused otherwise. It is never read from client state. Owned by
+`app/lib/billing/entitlement.server.ts`; gated loaders and actions ask it
+instead of reading subscription rows themselves. A payment the provider flags
+as test-mode grants no real access.
+
+## Fiscal mode
+
+The one setting that decides how receipts are produced, because the legal form
+is chosen at launch rather than during the build. `none` is self-employed
+status: the product issues no receipt and the per-charge receipt is an explicit
+manual routine. `provider` is a sole proprietor or company: every charge and
+partial refund carries a provider-issued receipt whose item total equals the
+amount. Owned by `app/lib/billing/receipts.server.ts`, selected by
+`BILLING_FISCAL_MODE` in `app/lib/billing/config.server.ts`. It changes the
+payload the gateway sends, not the schema, the states or the tick. Both a
+payment attempt and a refund carry the same receipt phase: `not_required`,
+`pending`, `sent` or `failed`. In the self-employed mode `not_required` is
+the only reachable phase; in the provider mode the stored state is the phase,
+and a blocked receipt leaves the operation in its existing state instead of
+sending without one.
+
+## Initial payment
+
+The first charge of a subscription, and the payment that creates the stored
+method. It sends an amount from the server catalogue, capture enabled, a
+redirect confirmation with a same-origin return URL, and save-payment-method
+enabled; the browser reaches the provider's page through a real link, never by
+posting or redirecting a form off-origin. A succeeded initial payment activates
+nothing unless the provider reports the method as saved with an identifier.
+Owned by `app/lib/billing/checkout.server.ts`; it is one kind of payment row,
+the other being a renewal.
+
+## Password reset
+
+The recovery flow behind `/forgot-password` and `/reset-password`: a generic
+request response that does not reveal whether an address exists, a one-use
+30 minute token, and a reset that revokes every other session. Owned by
+`app/lib/auth/password-reset.server.ts`. Its named phases are `requested`,
+`link_opened`, `submitted`, `succeeded` and `invalid` (with a missing,
+unknown or expired token); opening a link reads the stored token without
+consuming it. The pages sit outside the guest-only guard: being signed in does
+not mean the visitor remembers the password, and the link from their inbox
+must still open.
+
+## Payment attempt
+
+One row per charge, and one named provider-facing phase derived from it:
+`created` before the provider has an identifier, `submitted` once the provider
+has the payment but returned no page, `awaiting_provider` while a confirmation
+page is open, and `succeeded`, `canceled` or `failed` once settled. The phase is
+read by
+`app/lib/billing/subscription.server.ts` from the existing columns, so no
+migration is needed and the stored status keeps its old spelling. A stored
+failure string also maps to a typed payment failure code; an unrecognised
+provider reason stays readable as `unknown` rather than being discarded.
+
+## Payment method
+
+The saved card the provider will charge again: an identifier scoped to the shop
+plus a masked summary — last four digits, brand and expiry — kept for display.
+It is obtained during the initial payment and stored on the subscription, so a
+renewal can present the identifier instead of asking the payer again. Clearing
+the stored identifier is how autopayments are disabled, because the provider
+has no cancellation call. The identifier and summary are owned by
+`app/lib/billing/subscription.server.ts`; only
+`app/lib/billing/gateway.server.ts` obtains them from the provider, and neither
+is written to a log.
+
+## Phase
+
+One named case of a machine's state union, derived from the stored rows plus
+the clock and config. A phase is finer grained than a status column: a
+Subscription with `status = active` and `cancelAtPeriodEnd = true` is the
+`active_cancelling` phase, and a past-due Subscription with no stored method is
+`past_due_no_payment_method`. Pages and guards read the phase rather than
+re-deriving it from flags. Owned by the module that owns the machine.
+
+## Plan
+
+A purchasable price and interval in the server-owned catalogue: identifier,
+amount in minor units, currency, number of months and whether it may be sold.
+The client names a plan; the server reads its price and ignores any amount the
+client sends. Owned by `app/lib/billing/plans.server.ts`, which also owns UTC
+period arithmetic — adding one interval clamps the day of month so a 31st never
+rolls into the next month.
+
+## Rate limit
+
+A fixed-window counter that slows repeated credential attempts. Keyed by IP,
+email or user depending on the flow, and owned by
+`app/lib/auth/rate-limit.server.ts`. It exists because Better Auth's own
+limiter only covers its HTTP handler, which this app mounts only for the OAuth
+callback.
+
+## Refund attempt
+
+One row per refunded payment, written before the provider call and keyed
+`refund:<paymentId>`; the unique payment identifier enforces one refund per
+payment. Its named phases are `none`, `pending_unsent` (no provider
+identifier, so a retry must create it), `pending_sent` (the provider has it,
+so a retry must fetch it), `succeeded`, `canceled` and `mismatch`. A
+mismatch is the provider disagreeing about the refund identifier or amount: it
+is reported and logged, but never persisted, so the row stays pending. Owned
+by `app/lib/billing/refunds.server.ts`; the provider minimum-remainder rule
+rounds a near-full refund up to the whole remaining charge.
+
+## Rejected transition
+
+The outcome of an event a machine refuses: `{ applied: false; reason }`. The
+reason is a named case, never a silent boolean, and a rejected transition writes
+nothing. Its counterpart, an applied transition (`{ applied: true; next }`),
+carries the next phase. The shared shape lives in `app/lib/state-machine.ts`;
+the owning module names the reasons.
+
+## Renewal
+
+A charge for a period after the first, made with the stored payment method and
+no payer present. Due selection, the conditional claim, the charge request and
+the advance of exactly one period belong to
+`app/lib/billing/renewals.server.ts`; a decline is handed to Dunning. Renewals
+are on by default; `BILLING_RENEWALS_ENABLED=false` stops repeat charges.
+
+## Scheduler
+
+The in-process billing clock behind `ensureBillingScheduler`. Its named
+phases are `stopped` (no start time), `fresh` (ticking, and the last attempt
+did not throw), `failing` (the last tick threw after the last successful one)
+and `stale` (no tick for longer than two intervals, measured from the last
+successful tick or the start). Precedence is
+`stopped > stale > failing > fresh`. `/api/health` reports `phase` beside
+the existing heartbeat fields and never fails readiness from it. Owned by
+`app/lib/billing/scheduler.server.ts`.
+
+## Session
+
+The visitor's signed-in state for one request: Better Auth's session and user,
+plus the redirect policy around it. Server ownership lives in
+`app/lib/auth/session.server.ts` (lookup, signed-in and guest-only guards,
+request context); the client read is the `useUser` hook in
+`app/hooks/useUser.ts`, which returns the typed `_app` loader data. Routes ask the session module rather than calling
+Better Auth or reading another route's loader data by id.
+
+## Social sign-in
+
+Signing in through an external identity provider instead of a password. The
+flow is a link to `/auth/yandex`, where Better Auth creates the OAuth state
+and the provider URL; the browser visits Yandex, and the provider returns to
+`/api/auth/callback/yandex`, where Better Auth verifies state, links or creates
+the account and sets the session cookie. The provider config lives in
+`app/lib/auth/auth.server.ts`, the start of the flow in
+`app/lib/auth/social-flow.server.ts`, and the callback route only delegates to
+Better Auth. The login and signup pages render the button, not the flow.
+
+## Subscription
+
+The record of one user's paid access: plan, status, the amount, currency and
+interval frozen at purchase, the current period and its index, the stored
+payment method, the consent reference and the renewal and retry bookkeeping.
+Its named phases are `incomplete`, `active`, `active_cancelling`, `past_due`,
+`past_due_cancelling`, `past_due_no_payment_method`, `suspended`,
+`rebind_required` and `canceled`; they move with payments and the clock, not
+with intent alone. The selector in `app/lib/billing/subscription.server.ts`
+turns the row and the clock into one of those phases, and settlement remains the
+only writer of a clock-driven status.
+
+## Transition
+
+A named move from one phase to another in response to an event that already
+happened, such as `payment_succeeded` or `period_ended`. Each transition has one
+owning entry point; it returns an applied outcome with the next phase or a
+rejected outcome with a named reason. Persistence stays in the flow module,
+which also keeps the conditional SQL guard that protects against races. Every
+applied and rejected transition emits one structured log line carrying machine,
+from, event, to and outcome, with no card data or payment-method identifier.

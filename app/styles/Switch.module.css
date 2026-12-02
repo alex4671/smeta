@@ -1,0 +1,26 @@
+/* Wired into `theme.components.Switch.classNames` in ./theme.ts. */
+
+.track {
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+
+  input:checked + & > .thumb {
+    background-color: light-dark(
+      var(--mantine-color-white),
+      var(--mantine-color-black)
+    );
+  }
+
+  /* Fade the thumb in step with the track so toggling does not flash. */
+  .thumb {
+    transition:
+      inset-inline-start 150ms ease,
+      background-color 150ms ease;
+  }
+}
+
+/* The color-scheme toggle's track is dark in both schemes, so its thumb stays white. */
+:global(.color-scheme-switch) input:checked + .track > .thumb {
+  background-color: var(--mantine-color-white);
+}

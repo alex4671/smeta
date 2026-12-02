@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1795805676663,
+      "tag": "0000_acoustic_queen_noir",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796016969248,
+      "tag": "0001_awesome_talos",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796062436288,
+      "tag": "0002_lovely_the_santerians",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796112273498,
+      "tag": "0003_parallel_stellaris",
+      "breakpoints": true
+    }
+  ]
+}

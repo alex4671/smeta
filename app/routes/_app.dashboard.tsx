@@ -1,0 +1,100 @@
+import { Button, Container, Paper, Stack, Text, Title } from "@mantine/core";
+import { Form, Link, useNavigation } from "react-router";
+
+import type { Route } from "./+types/_app.dashboard";
+import { Notification } from "~/components/Notification";
+import { useUser } from "~/hooks/useUser";
+import { requireUser } from "~/lib/auth/session.server";
+import { accountVerificationPhase } from "~/lib/auth/verification-phase";
+import { emailVerificationRequired } from "~/lib/auth/verification-policy.server";
+import { hasProAccess } from "~/lib/billing/entitlement.server";
+import { isSubmittingTo } from "~/lib/utils/forms";
+
+export function meta() {
+  return [
+    { title: "Панель управления – Starter" },
+    { name: "description", content: "Ваша панель управления" },
+  ];
+}
+
+/**
+ * Entitlement is decided on the server, so the Pro link is rendered only when
+ * the user is actually entitled. A free user gets the upgrade call to action
+ * instead.
+ */
+export async function loader({ context }: Route.LoaderArgs) {
+  const user = requireUser(context);
+
+  return {
+    pro: await hasProAccess(user.id),
+    verification: accountVerificationPhase(user, {
+      verificationRequired: emailVerificationRequired,
+    }),
+  };
+}
+
+export default function Dashboard({ loaderData }: Route.ComponentProps) {
+  const user = useUser();
+  const navigation = useNavigation();
+  const isSigningOut = isSubmittingTo(navigation, "/api/logout");
+
+  return (
+    <Container size="xl">
+      <Paper p="xl" radius="md" w={420} maw="100%">
+        <Stack gap="md">
+          <Stack gap={4}>
+            <Title order={1} size="h3">
+              Добро пожаловать, {user.name || "Аноним"}
+            </Title>
+            <Text c="dimmed">Вы вошли в панель управления.</Text>
+          </Stack>
+
+          {loaderData.verification !== "verified" ? (
+            <Notification
+              type="warning"
+              title="Почта не подтверждена"
+              message="Подтвердите адрес электронной почты, чтобы сохранить возможность восстановления аккаунта."
+              link={{ to: "/account", label: "Подтвердить почту" }}
+            />
+          ) : null}
+
+          <Stack gap={2}>
+            <Text size="sm" c="dimmed">
+              Электронная почта
+            </Text>
+            <Text fw={500}>{user.email}</Text>
+          </Stack>
+
+          <Stack gap="sm">
+            <Button component={Link} to="/billing" variant="default" fullWidth>
+              Оплата
+            </Button>
+            {loaderData.pro ? (
+              <Button component={Link} to="/pro" variant="light" fullWidth>
+                Рабочее пространство Про
+              </Button>
+            ) : (
+              <Button component={Link} to="/billing" fullWidth>
+                Перейти на Про
+              </Button>
+            )}
+            <Button component={Link} to="/account" variant="default" fullWidth>
+              Настройки аккаунта
+            </Button>
+            <Form action="/api/logout" method="post">
+              <Button
+                type="submit"
+                variant="light"
+                color="red"
+                fullWidth
+                loading={isSigningOut}
+              >
+                Выйти
+              </Button>
+            </Form>
+          </Stack>
+        </Stack>
+      </Paper>
+    </Container>
+  );
+}

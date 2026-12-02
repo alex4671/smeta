@@ -1,0 +1,142 @@
+import { render } from "react-email";
+import { createElement, type ReactElement } from "react";
+
+import ChargeFailedEmail, {
+  type ChargeFailedEmailProps,
+} from "@emails/charge-failed";
+import ChargeSucceededEmail, {
+  type ChargeSucceededEmailProps,
+} from "@emails/charge-succeeded";
+import ConfirmEmailChangeEmail, {
+  type ConfirmEmailChangeEmailProps,
+} from "@emails/confirm-email-change";
+import EmailChangedEmail, {
+  type EmailChangedEmailProps,
+} from "@emails/email-changed";
+import PasswordChangedEmail, {
+  type PasswordChangedEmailProps,
+} from "@emails/password-changed";
+import PasswordResetEmail, {
+  type PasswordResetEmailProps,
+} from "@emails/password-reset";
+import SubscriptionCancelledEmail, {
+  type SubscriptionCancelledEmailProps,
+} from "@emails/subscription-cancelled";
+import SubscriptionStartedEmail, {
+  type SubscriptionStartedEmailProps,
+} from "@emails/subscription-started";
+import SubscriptionSuspendedEmail, {
+  type SubscriptionSuspendedEmailProps,
+} from "@emails/subscription-suspended";
+import UpcomingChargeEmail, {
+  type UpcomingChargeEmailProps,
+} from "@emails/upcoming-charge";
+import VerifyEmailEmail, {
+  type VerifyEmailEmailProps,
+} from "@emails/verify-email";
+import WelcomeEmail, { type WelcomeEmailProps } from "@emails/welcome";
+
+type TemplateDefinition<Props> = {
+  component: (props: Props) => ReactElement;
+  subject: (props: Props) => string;
+};
+
+type TemplatePropsMap = {
+  welcome: WelcomeEmailProps;
+  "password-reset": PasswordResetEmailProps;
+  "verify-email": VerifyEmailEmailProps;
+  "confirm-email-change": ConfirmEmailChangeEmailProps;
+  "email-changed": EmailChangedEmailProps;
+  "password-changed": PasswordChangedEmailProps;
+  "subscription-started": SubscriptionStartedEmailProps;
+  "charge-succeeded": ChargeSucceededEmailProps;
+  "charge-failed": ChargeFailedEmailProps;
+  "upcoming-charge": UpcomingChargeEmailProps;
+  "subscription-cancelled": SubscriptionCancelledEmailProps;
+  "subscription-suspended": SubscriptionSuspendedEmailProps;
+};
+
+export type TemplateName = keyof TemplatePropsMap;
+export type TemplateProps<T extends TemplateName> = TemplatePropsMap[T];
+
+const templates: {
+  [T in TemplateName]: TemplateDefinition<TemplatePropsMap[T]>;
+} = {
+  welcome: {
+    component: WelcomeEmail,
+    subject: ({ appName = "Starter" }) => `Добро пожаловать в ${appName}`,
+  },
+  "password-reset": {
+    component: PasswordResetEmail,
+    subject: () => "Сброс пароля",
+  },
+  "verify-email": {
+    component: VerifyEmailEmail,
+    subject: () => "Подтверждение адреса электронной почты",
+  },
+  "confirm-email-change": {
+    component: ConfirmEmailChangeEmail,
+    subject: () => "Подтверждение нового адреса электронной почты",
+  },
+  "email-changed": {
+    component: EmailChangedEmail,
+    subject: () => "Адрес электронной почты изменён",
+  },
+  "password-changed": {
+    component: PasswordChangedEmail,
+    subject: () => "Пароль изменён",
+  },
+  "subscription-started": {
+    component: SubscriptionStartedEmail,
+    subject: ({ planName }) => `Подписка ${planName} активна`,
+  },
+  "charge-succeeded": {
+    component: ChargeSucceededEmail,
+    subject: ({ amountLabel }) => `Платёж ${amountLabel} получен`,
+  },
+  "charge-failed": {
+    component: ChargeFailedEmail,
+    subject: ({ amountLabel }) => `Не удалось списать ${amountLabel}`,
+  },
+  "upcoming-charge": {
+    component: UpcomingChargeEmail,
+    subject: ({ amountLabel, chargeDate }) =>
+      `${amountLabel} будет списано ${chargeDate}`,
+  },
+  "subscription-cancelled": {
+    component: SubscriptionCancelledEmail,
+    subject: ({ planName, endsAt }) =>
+      `Доступ ${planName} закончится ${endsAt}`,
+  },
+  "subscription-suspended": {
+    component: SubscriptionSuspendedEmail,
+    subject: ({ planName }) => `Подписка ${planName} приостановлена`,
+  },
+};
+
+/**
+ * Render one of the React Email templates to HTML and plain text. Server only:
+ * rendering pulls in react-dom/server.
+ */
+export async function renderTemplate<T extends TemplateName>(
+  name: T,
+  props: TemplateProps<T>,
+) {
+  const template = templates[name];
+  const element = createElement(template.component, props);
+  const [html, text] = await Promise.all([
+    render(element),
+    render(element, {
+      plainText: true,
+      htmlToTextOptions: {
+        selectors: [
+          { selector: "h1", options: { uppercase: false } },
+          { selector: "h2", options: { uppercase: false } },
+          { selector: "h3", options: { uppercase: false } },
+        ],
+      },
+    }),
+  ]);
+
+  return { html, text, subject: template.subject(props) };
+}

@@ -1,0 +1,23 @@
+.DS_Store
+.env*
+!.env.example
+/node_modules/
+
+# React Router
+/.react-router/
+/build/
+
+# SQLite
+/data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Verification
+/.verify/
+/test-results/
+/playwright-report/
+/blob-report/

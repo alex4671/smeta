@@ -1,0 +1,126 @@
+import "@mantine/core/styles.css";
+import "@mantine/notifications/styles.css";
+import "./styles/fonts.css";
+import "./styles/app.css";
+
+// The same hashed file the font stylesheet references. Preloading it from the
+// head starts the download before the stylesheet is parsed, which is what keeps
+// Figtree from arriving after the first paint on a cold load.
+import figtreeLatin from "@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2?url";
+
+import {
+  ColorSchemeScript,
+  Container,
+  MantineProvider,
+  mantineHtmlProps,
+  Text,
+  Title,
+  v8CssVariablesResolver,
+} from "@mantine/core";
+import { Notifications } from "@mantine/notifications";
+import {
+  Links,
+  Meta,
+  Outlet,
+  Scripts,
+  ScrollRestoration,
+  useRouteLoaderData,
+} from "react-router";
+
+import type { Route } from "./+types/root";
+import { applySecurityHeaders } from "./lib/security/headers";
+import { createNonce, nonceContext } from "./lib/security/nonce";
+import { getErrorDetails } from "./lib/utils/errors";
+import { theme } from "./styles/theme";
+
+/**
+ * One nonce per request. The middleware puts it in the request context so the
+ * root loader can hand it to Mantine's inline script, and the server entry
+ * reads it from the same context for the policy and React Router's scripts.
+ */
+export function loader({ context }: Route.LoaderArgs) {
+  return { nonce: context.get(nonceContext) };
+}
+
+/**
+ * Server middleware runs for document requests and for server data requests.
+ * The response headers are set on the way out so every route, including the
+ * health probe, carries them.
+ */
+export const middleware: Route.MiddlewareFunction[] = [
+  async ({ context, request }, next) => {
+    context.set(nonceContext, createNonce());
+
+    const response = await next();
+
+    applySecurityHeaders(response.headers, {
+      https: new URL(request.url).protocol === "https:",
+    });
+
+    return response;
+  },
+];
+
+export function Layout({ children }: { children: React.ReactNode }) {
+  const data = useRouteLoaderData<typeof loader>("root");
+  const nonce = data?.nonce ?? undefined;
+
+  return (
+    <html lang="ru" {...mantineHtmlProps}>
+      <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link
+          rel="preload"
+          href={figtreeLatin}
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+          fetchPriority="high"
+        />
+        <script
+          nonce={nonce}
+          dangerouslySetInnerHTML={{
+            __html: 'document.documentElement.classList.add("js")',
+          }}
+        />
+        <ColorSchemeScript nonce={nonce} />
+        <Meta />
+        <Links />
+      </head>
+      <body>
+        <MantineProvider
+          theme={theme}
+          cssVariablesResolver={v8CssVariablesResolver}
+        >
+          {children}
+          <Notifications position="top-center" />
+        </MantineProvider>
+        <ScrollRestoration />
+        <Scripts nonce={nonce} />
+      </body>
+    </html>
+  );
+}
+
+export default function App() {
+  return <Outlet />;
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  const { message, details, stack } = getErrorDetails(error, {
+    dev: import.meta.env.DEV,
+  });
+
+  return (
+    <Container size="xl" py="xl">
+      <Title order={1}>{message}</Title>
+      <Text>{details}</Text>
+      {stack && (
+        <pre style={{ overflowX: "auto" }}>
+          <code>{stack}</code>
+        </pre>
+      )}
+    </Container>
+  );
+}

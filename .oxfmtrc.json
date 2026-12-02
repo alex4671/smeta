@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "ignorePatterns": [
+    "package-lock.json",
+    "build/**",
+    ".react-router/**",
+    "test-results/**",
+    "playwright-report/**",
+    "blob-report/**",
+    "drizzle/**"
+  ]
+}

@@ -1,0 +1,70 @@
+# One base image reference for every stage, so all layers share the same base.
+ARG NODE_IMAGE=public.ecr.aws/docker/library/node:24-slim
+
+# ---------------------------------------------------------------------------
+# Full dependencies (for the build)
+# The only inputs are package.json + the lockfile, so app-code edits keep this
+# layer cached.
+# ---------------------------------------------------------------------------
+FROM ${NODE_IMAGE} AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+# better-sqlite3 13 ships prebuilt binaries for this platform, but npm's
+# implicit node-gyp fallback would still demand Python and a C++ toolchain
+# (absent from the -slim image). esbuild resolves its binary from its
+# platform package, so its postinstall is not needed either.
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --ignore-scripts --no-audit --no-fund
+
+# ---------------------------------------------------------------------------
+# Build
+# node_modules comes from the deps stage as a plain COPY, so a source change
+# never triggers a reinstall.
+# ---------------------------------------------------------------------------
+FROM ${NODE_IMAGE} AS build
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN npm run build
+
+# ---------------------------------------------------------------------------
+# Production dependencies only
+# Kept separate so the runtime stage gets node_modules as a deterministic COPY
+# keyed on the lockfile instead of running npm again.
+# ---------------------------------------------------------------------------
+FROM ${NODE_IMAGE} AS prod-deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+# ---------------------------------------------------------------------------
+# Runtime
+# ---------------------------------------------------------------------------
+FROM ${NODE_IMAGE} AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+# Ownership is set once, before anything is copied in, so it can never be
+# invalidated by a code change (it used to sit after the COPYs and re-chown on
+# every build). /app/data is the volume mount.
+RUN chown node:node /app \
+  && mkdir -p /app/data \
+  && chown node:node /app/data
+# server.js is ESM: Node reads `"type": "module"` from this file to load it.
+COPY package.json ./
+COPY --from=prod-deps /app/node_modules ./node_modules
+# Rarely changing app artifacts first...
+COPY --chown=node:node server.js ./
+COPY --chown=node:node server ./server
+COPY --chown=node:node drizzle ./drizzle
+COPY --chown=node:node scripts ./scripts
+# ...then the build output, which changes on every code edit, last.
+COPY --chown=node:node --from=build /app/build ./build
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+# /app/data is the volume mount. Migrations run before the server so a new
+# container is only healthy once its schema is ready. `exec` keeps node as PID 1
+# so srvx receives SIGTERM and drains in-flight requests during a rolling update.
+CMD ["sh", "-c", "node scripts/migrate.mjs && exec node server.js"]

@@ -1,0 +1,9 @@
+# A change must not be able to weaken the checks that judge it.
+# Enforcement needs branch protection / rulesets (GitHub Pro or a public repo).
+/.github/workflows/ @alex4671
+/.githooks/ @alex4671
+/REVIEW.md @alex4671
+/scripts/verification.mjs @alex4671
+/.verify-gate.json @alex4671
+/.oxlintrc.json @alex4671
+/.oxfmtrc.json @alex4671
