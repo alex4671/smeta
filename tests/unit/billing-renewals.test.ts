@@ -46,6 +46,7 @@ vi.mock("../../app/lib/billing/gateway.server", async (importOriginal) => {
 import { proMonthly } from "./billing-fixtures";
 import { GatewayError } from "../../app/lib/billing/gateway.server";
 import type { ProviderPayment } from "../../app/lib/billing/gateway.server";
+import { formatRuDate } from "../../app/lib/utils/dates";
 
 type Db = (typeof import("../../app/lib/db/db.server"))["db"];
 
@@ -310,7 +311,10 @@ describe("due renewal", () => {
     expect(input.paymentMethodId).toBe("method-1");
     expect(input.idempotencyKey).toBe(renewalIdempotencyKey(subscriptionId, 1));
     expect(input.description).toContain(proMonthly.name);
-    expect(input.description).toContain(oldEnd.toLocaleDateString("ru-RU"));
+    // The description uses the product's UTC date formatter; the test must not
+    // compare it with a local-time string that differs between 00:00 and 03:00
+    // Moscow time.
+    expect(input.description).toContain(formatRuDate(oldEnd));
     expect(input.metadata?.paymentId).toBeTruthy();
 
     const row = await subscriptionRow(subscriptionId);
