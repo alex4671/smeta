@@ -1,0 +1,97 @@
+/**
+ * Contractor logo validation. A logo is accepted only when the bytes start
+ * with a PNG or JPEG signature and the decoded file is at most 200 KB. The
+ * image is then stored as a data URL in the profile row, never on disk.
+ */
+
+export const LOGO_MAX_BYTES = 200 * 1024;
+
+/**
+ * The whole multipart body is buffered before the logo bytes are checked, so
+ * the profile route refuses a declared body above this cap before parsing it.
+ * The cap leaves room for the form chrome around a 200 KB image.
+ */
+export const PROFILE_REQUEST_MAX_BYTES = 1024 * 1024;
+
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const JPEG_SIGNATURE = [0xff, 0xd8, 0xff];
+
+export type LogoMimeType = "image/png" | "image/jpeg";
+
+export type LogoValidation =
+  | { ok: true; mimeType: LogoMimeType; dataUrl: string }
+  | { ok: false; error: string };
+
+function startsWith(bytes: Uint8Array, signature: readonly number[]): boolean {
+  if (bytes.length < signature.length) return false;
+
+  return signature.every((byte, index) => bytes[index] === byte);
+}
+
+/**
+ * Base64 for a browser and a Node process alike. btoa is a global in both;
+ * chunking keeps the argument count of fromCharCode bounded.
+ */
+function toBase64(bytes: Uint8Array): string {
+  const chunks: string[] = [];
+  const chunkSize = 0x8000;
+
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    chunks.push(
+      String.fromCharCode(...bytes.subarray(index, index + chunkSize)),
+    );
+  }
+
+  return btoa(chunks.join(""));
+}
+
+function toDataUrl(bytes: Uint8Array, mimeType: LogoMimeType): string {
+  return `data:${mimeType};base64,${toBase64(bytes)}`;
+}
+
+/**
+ * True when the request declares a body larger than the profile cap. A missing
+ * or malformed Content-Length is not a pass by itself: the byte-level logo
+ * check still decides what is stored.
+ */
+export function exceedsProfileRequestLimit(
+  request: Request,
+  limit = PROFILE_REQUEST_MAX_BYTES,
+): boolean {
+  const header = request.headers.get("content-length");
+
+  if (header === null) return false;
+
+  const length = Number(header);
+
+  return Number.isFinite(length) && length > limit;
+}
+
+/** Validate the uploaded bytes and turn them into the stored data URL. */
+export function validateLogo(bytes: Uint8Array): LogoValidation {
+  if (bytes.length === 0) {
+    return { ok: false, error: "Выберите файл логотипа." };
+  }
+
+  if (bytes.length > LOGO_MAX_BYTES) {
+    return { ok: false, error: "Логотип не больше 200 КБ." };
+  }
+
+  if (startsWith(bytes, PNG_SIGNATURE)) {
+    return {
+      ok: true,
+      mimeType: "image/png",
+      dataUrl: toDataUrl(bytes, "image/png"),
+    };
+  }
+
+  if (startsWith(bytes, JPEG_SIGNATURE)) {
+    return {
+      ok: true,
+      mimeType: "image/jpeg",
+      dataUrl: toDataUrl(bytes, "image/jpeg"),
+    };
+  }
+
+  return { ok: false, error: "Логотип должен быть PNG или JPEG." };
+}

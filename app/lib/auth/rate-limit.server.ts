@@ -47,6 +47,46 @@ export const AUTH_RATE_LIMITS = {
   accountEmailByUser: { limit: 5, windowMs: 60 * 60_000 },
 } satisfies Record<string, RateLimitRule>;
 
+/**
+ * Public share pages are not credential flows, so they live in their own set.
+ * The page and the PDF get separate buckets: a link may be read often but the
+ * PDF is the expensive render a hostile visitor must not turn into a CPU
+ * generator. Keys also include the token, so one busy link cannot exhaust the
+ * budget of another for the same visitor.
+ */
+export const SHARE_RATE_LIMITS = {
+  pageByViewer: { limit: 120, windowMs: 10 * 60_000 },
+  pdfByViewer: { limit: 30, windowMs: 10 * 60_000 },
+} satisfies Record<string, RateLimitRule>;
+
+export type ShareRateLimitScope = "page" | "pdf";
+
+/** Keep a hostile oversized token from becoming a huge bucket key. */
+const MAX_SHARE_KEY_TOKEN_LENGTH = 64;
+
+/**
+ * Consume the public-link budget for one visitor and one token. A blocked
+ * result is rendered as 429 with `retryAfterSeconds` in `Retry-After`.
+ */
+export function consumeShareRateLimit(
+  scope: ShareRateLimitScope,
+  request: Request,
+  token: string,
+  now = Date.now(),
+): RateLimitResult {
+  const rule =
+    scope === "page"
+      ? SHARE_RATE_LIMITS.pageByViewer
+      : SHARE_RATE_LIMITS.pdfByViewer;
+  const boundedToken = token.slice(0, MAX_SHARE_KEY_TOKEN_LENGTH);
+
+  return consumeRateLimit(
+    `share:${scope}:${clientIp(request)}:${boundedToken}`,
+    rule,
+    now,
+  );
+}
+
 function prune(now: number) {
   for (const [key, bucket] of buckets) {
     if (bucket.resetAt <= now) buckets.delete(key);

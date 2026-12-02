@@ -5,14 +5,21 @@ import { expect, test } from "@playwright/test";
  * either the real server renders the page or it does not.
  */
 
-test("home page renders server-side", async ({ page }) => {
+test("landing page renders server-side", async ({ page }) => {
   const response = await page.goto("/");
 
   expect(response?.status()).toBe(200);
-  await expect(page).toHaveTitle("Starter");
-  await expect(page.getByRole("heading", { name: "Starter" })).toBeVisible();
+  await expect(page).toHaveTitle(/Смета/);
   await expect(
-    page.getByText("React Router с файловыми маршрутами и Mantine."),
+    page.getByRole("heading", {
+      level: 1,
+      name: /Смета за 5 минут/,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Смета и КП для бригады за 5 минут — с телефона, без обучения и нормативных баз.",
+    ),
   ).toBeVisible();
 });
 
@@ -26,7 +33,7 @@ test("unknown routes return a real 404", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("the home page hydrates without console errors", async ({ page }) => {
+test("the landing hydrates without console errors", async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
@@ -34,7 +41,7 @@ test("the home page hydrates without console errors", async ({ page }) => {
   page.on("pageerror", (error) => errors.push(error.message));
 
   await page.goto("/");
-  await page.getByRole("heading", { name: "Starter" }).waitFor();
+  await page.getByRole("heading", { level: 1 }).waitFor();
 
   // Hydration mismatches surface here, not in a unit test.
   expect(errors).toEqual([]);

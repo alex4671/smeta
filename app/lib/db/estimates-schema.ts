@@ -1,0 +1,153 @@
+import { sql } from "drizzle-orm";
+import {
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
+
+import { user } from "./schema";
+
+/**
+ * Estimate tables. Like the billing schema, they live beside the auth-owned
+ * schema.ts because the auth generator rewrites that file wholesale.
+ *
+ * Totals are never stored: a line is quantity (thousandths) times unit price
+ * (kopeck), and the route computes it from the rows with the pure totals
+ * module. Timestamps are epoch milliseconds, matching the rest of the database.
+ */
+
+const timestamp = (name: string) => integer(name, { mode: "timestamp_ms" });
+
+const createdAt = () =>
+  timestamp("created_at")
+    .default(sql.raw("(cast(unixepoch('subsecond') * 1000 as integer))"))
+    .notNull();
+
+const updatedAt = () =>
+  timestamp("updated_at")
+    .default(sql.raw("(cast(unixepoch('subsecond') * 1000 as integer))"))
+    .$onUpdate(() => new Date())
+    .notNull();
+
+/**
+ * One contractor profile per user. It is stored apart from an estimate so a
+ * change of phone or logo applies to every document at once. The logo lives in
+ * the row as a data URL: no file is written to the filesystem or to public/.
+ */
+export const contractorProfile = sqliteTable(
+  "contractor_profile",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    displayName: text("display_name").default("").notNull(),
+    phone: text("phone"),
+    email: text("email"),
+    address: text("address"),
+    /** A validated PNG or JPEG data URL, at most 200 KB of decoded bytes. */
+    logoDataUrl: text("logo_data_url"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [uniqueIndex("contractor_profile_userId_unique").on(table.userId)],
+);
+
+export const estimate = sqliteTable(
+  "estimate",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    /** Document number as the contractor prints it, e.g. "12/2026". */
+    number: text("number"),
+    /** The document date; the UI edits a YYYY-MM-DD input and stores UTC. */
+    documentDate: timestamp("document_date"),
+    /** The date the offer stops being valid. */
+    validUntil: timestamp("valid_until"),
+    clientName: text("client_name"),
+    clientPhone: text("client_phone"),
+    objectName: text("object_name"),
+    address: text("address"),
+    note: text("note"),
+    /** One document-level adjustment: none | discount | markup. */
+    adjustmentKind: text("adjustment_kind").default("none").notNull(),
+    /** Integer basis points: 10% is 1000, 12.5% is 1250. */
+    adjustmentBasisPoints: integer("adjustment_basis_points")
+      .default(0)
+      .notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    index("estimate_userId_createdAt_idx").on(table.userId, table.createdAt),
+  ],
+);
+
+export const estimateSection = sqliteTable(
+  "estimate_section",
+  {
+    id: text("id").primaryKey(),
+    estimateId: text("estimate_id")
+      .notNull()
+      .references(() => estimate.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    position: integer("position").default(0).notNull(),
+  },
+  (table) => [
+    index("estimate_section_estimateId_idx").on(
+      table.estimateId,
+      table.position,
+    ),
+  ],
+);
+
+export const estimateItem = sqliteTable(
+  "estimate_item",
+  {
+    id: text("id").primaryKey(),
+    sectionId: text("section_id")
+      .notNull()
+      .references(() => estimateSection.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    unit: text("unit").notNull(),
+    /** Integer thousandths: 12.5 units are stored as 12500. */
+    quantityMilli: integer("quantity_milli").default(0).notNull(),
+    /** Integer kopeck: 100 rubles is stored as 10000. */
+    unitPriceMinor: integer("unit_price_minor").default(0).notNull(),
+    position: integer("position").default(0).notNull(),
+  },
+  (table) => [
+    index("estimate_item_sectionId_idx").on(table.sectionId, table.position),
+  ],
+);
+
+/**
+ * One public link to an estimate. Only the SHA-256 hash of the token is
+ * stored, so the full URL is shown once when the link is issued. Revoking sets
+ * `revokedAt`; the partial unique index allows one active link per estimate
+ * while keeping the revoked rows as history.
+ */
+export const shareLink = sqliteTable(
+  "share_link",
+  {
+    id: text("id").primaryKey(),
+    estimateId: text("estimate_id")
+      .notNull()
+      .references(() => estimate.id, { onDelete: "cascade" }),
+    /** Lowercase hex SHA-256 of the base64url token. */
+    tokenHash: text("token_hash").notNull(),
+    createdAt: createdAt(),
+    revokedAt: timestamp("revoked_at"),
+  },
+  (table) => [
+    uniqueIndex("share_link_tokenHash_unique").on(table.tokenHash),
+    uniqueIndex("share_link_estimateId_active_unique")
+      .on(table.estimateId)
+      .where(sql`${table.revokedAt} is null`),
+  ],
+);

@@ -31,7 +31,7 @@ import { submissionPhase } from "../lib/utils/forms";
 
 export function meta() {
   return [
-    { title: "Аккаунт – Starter" },
+    { title: "Аккаунт – Смета" },
     { name: "description", content: "Управляйте аккаунтом и сессиями" },
   ];
 }

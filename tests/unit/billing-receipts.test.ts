@@ -515,7 +515,7 @@ describe("checkout receipts", () => {
 
     expect(start.getTime()).toBeGreaterThanOrEqual(before);
     expect(start.getTime()).toBeLessThanOrEqual(after);
-    expect(receipt?.description).toContain("Про");
+    expect(receipt?.description).toContain(proMonthly.name);
     expect(receipt?.description).toContain(dateLabel(start));
     expect(receipt?.description).toContain(dateLabel(end));
     expect(row.receiptState).toBe("pending");
@@ -608,7 +608,7 @@ describe("renewal receipts", () => {
       currency: "RUB",
       vatCode: 1,
     });
-    expect(receipt?.description).toContain("Про");
+    expect(receipt?.description).toContain(proMonthly.name);
     expect(receipt?.description).toContain(dateLabel(oldEnd));
     expect(receipt?.description).toContain(dateLabel(nextEnd));
 
@@ -740,7 +740,7 @@ describe("refund receipts", () => {
       currency: "RUB",
       vatCode: 1,
     });
-    expect(receipt?.description).toContain("Про");
+    expect(receipt?.description).toContain(proMonthly.name);
     expect(receipt?.description).toContain(dateLabel(periodStart));
     expect(receipt?.description).toContain(dateLabel(periodEnd));
     expect(outcome.refund.amountMinor).toBeLessThan(paid.amountMinor);

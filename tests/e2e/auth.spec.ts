@@ -5,12 +5,12 @@ import { expect, test } from "@playwright/test";
  * gated, sign-up creates a session, sign-out clears it, and login restores it.
  */
 
-test("the dashboard link sends signed-out visitors to login", async ({
-  page,
-}) => {
+test("the landing sends signed-out visitors to login", async ({ page }) => {
   await page.goto("/");
 
-  await page.getByRole("link", { name: "Перейти в панель управления" }).click();
+  // The landing's header now offers "Войти" / "Создать смету"; the old
+  // "Перейти в панель управления" link disappeared with the landing rewrite.
+  await page.getByRole("link", { name: "Войти" }).click();
 
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "Вход" })).toBeVisible();

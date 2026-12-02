@@ -107,6 +107,27 @@ window, and refused otherwise. It is never read from client state. Owned by
 instead of reading subscription rows themselves. A payment the provider flags
 as test-mode grants no real access.
 
+## Estimate
+
+One priced document for a customer: the document details, the client and the
+object, ordered sections and items, and at most one discount or markup. Money
+is integer kopecks, quantity is integer thousandths, and totals are never
+stored — the editor, the PDF and the public page all recompute them from the
+rows with `computeEstimateDocument`. Sections and items carry an integer
+`position`, so order is data rather than presentation. Ownership lives in
+`app/lib/estimates/estimates.server.ts`; a missing estimate and another user's
+estimate are the same 404.
+
+## Estimate template
+
+A fixed set of sections and sample lines — «Ремонт квартиры», «Санузел»,
+«Электромонтаж» — copied into a new estimate at creation. A template is data,
+not a row: it has no identifiers, cannot be edited and carries deliberately
+approximate prices. The copy runs in one transaction after the free-limit
+check, so a refused creation writes nothing. Owned by
+`app/lib/estimates/templates.ts`; `createEstimateFromTemplate` performs the
+copy.
+
 ## Fiscal mode
 
 The one setting that decides how receipts are produced, because the legal form
@@ -122,6 +143,16 @@ payment attempt and a refund carry the same receipt phase: `not_required`,
 the only reachable phase; in the provider mode the stored state is the phase,
 and a blocked receipt leaves the operation in its existing state instead of
 sending without one.
+
+## Free estimate limit
+
+The server-side rule that a free account may own at most three estimates. It is
+enforced by `assertEstimateCreationAllowed` in
+`app/lib/estimates/estimate-access.server.ts`, which blank creation, template
+creation and duplication all call. A refusal is a 402 with the paywall figures,
+never a client-side flag. Estimates that already exist stay readable, editable,
+exportable and shareable after a downgrade or cancellation; only creating a new
+one beyond the limit is refused.
 
 ## Initial payment
 
@@ -235,6 +266,15 @@ successful tick or the start). Precedence is
 the existing heartbeat fields and never fails readiness from it. Owned by
 `app/lib/billing/scheduler.server.ts`.
 
+## Service attribution
+
+The line «Сделано в Смете» that marks a document produced on the free plan. It
+lives in `SERVICE_ATTRIBUTION` in `app/lib/estimates/pdf-view.ts` and is the
+only wording the PDF and the public share page use. `buildEstimatePdfView`
+sets `watermark` from the server-side Pro entitlement, so the same estimate
+loses the line and regains the contractor logo on the next request after a
+subscription starts.
+
 ## Session
 
 The visitor's signed-in state for one request: Better Auth's session and user,
@@ -243,6 +283,17 @@ plus the redirect policy around it. Server ownership lives in
 request context); the client read is the `useUser` hook in
 `app/hooks/useUser.ts`, which returns the typed `_app` loader data. Routes ask the session module rather than calling
 Better Auth or reading another route's loader data by id.
+
+## Share link
+
+A revocable, unguessable address (`/s/<token>`) that lets a customer read one
+estimate without signing in. The token is 32 random bytes in base64url; only
+its SHA-256 hash is stored, and the full address is shown once at issue time.
+There is one active link per estimate: reissuing replaces the token and
+revoking sets `revokedAt`, while an unknown or revoked token is the same 404.
+The page is `noindex, nofollow` and `no-store`, and its PDF is a separate
+route. Owned by `app/lib/estimates/share-token.server.ts`; the page and the
+file reuse the PDF view model so they cannot disagree.
 
 ## Social sign-in
 

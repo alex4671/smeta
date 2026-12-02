@@ -50,10 +50,10 @@ import { submissionPhase, type SubmissionPhase } from "../lib/utils/forms";
 
 export function meta() {
   return [
-    { title: "Оплата – Starter" },
+    { title: "Оплата – Смета" },
     {
       name: "description",
-      content: "Сравните бесплатный тариф, Про и Бизнес и оформите подписку",
+      content: "Бесплатный тариф и Про: что входит и сколько стоит",
     },
   ];
 }
@@ -159,7 +159,9 @@ function FreeCard() {
         </Group>
         <Text fw={600}>0 ₽</Text>
         <Text size="sm" c="dimmed">
-          Продукт остаётся доступным: всё, что у вас есть сейчас, без подписки.
+          До трёх смет. Редактор, PDF и публичная ссылка работают полностью, но
+          документы несут подпись «Сделано в Смете», а логотип недоступен. Уже
+          созданные сметы остаются доступными после отмены Pro.
         </Text>
       </Stack>
     </Paper>
@@ -189,7 +191,9 @@ function OfferCard({ offer }: { offer: PlanOffer }) {
           автоматически в начале каждого периода, пока вы не отмените подписку.
         </Text>
         <List size="sm" spacing={4}>
-          <List.Item>Рабочее пространство Про</List.Item>
+          <List.Item>Сметы без ограничения</List.Item>
+          <List.Item>PDF и публичная ссылка без подписи сервиса</List.Item>
+          <List.Item>Логотип исполнителя в документах</List.Item>
           <List.Item>Отмена в любое время на странице аккаунта</List.Item>
           <List.Item>Платёжные данные хранятся в ЮKassa</List.Item>
         </List>
@@ -239,7 +243,7 @@ function SubscriberAlerts({ view }: { view: SubscriberView }) {
             ) : null}
             <Text size="sm">
               Автоматические платежи остановлены. Добавьте новый способ оплаты и
-              примите условия автоплатежа, чтобы возобновить Про.
+              примите условия автоплатежа, чтобы возобновить подписку.
             </Text>
             <Anchor href="#start-subscription">
               Добавить новый способ оплаты
@@ -285,7 +289,7 @@ function SubscriberPanel({
   submission: (intent: string) => SubmissionPhase;
   resumeTerms: string;
 }) {
-  const planName = state.plan?.name ?? "Про";
+  const planName = state.plan?.name ?? "Смета";
   const price = state.plan?.priceLabel ?? null;
   const notActive = view.kind === "incomplete" || view.kind === "canceled";
 
@@ -534,25 +538,30 @@ export default function Billing({
           </Stack>
         ) : null}
 
-        {history.length > 0 ? (
-          <Stack gap="sm">
-            <Title order={2} size="h5">
-              История платежей
-            </Title>
-            {history.map((entry) => (
-              <Group key={entry.id} justify="space-between" wrap="nowrap">
-                <Text size="sm">
+        <Stack gap="sm">
+          <Title order={2} size="h5">
+            История платежей
+          </Title>
+          {history.length > 0 ? (
+            history.map((entry) => (
+              <Group key={entry.id} justify="space-between" wrap="wrap" gap={4}>
+                <Text size="sm" style={{ minWidth: 0 }}>
                   {formatRuDate(entry.createdAt)} ·{" "}
                   {paymentKindLabel(entry.kind)}
                   {entry.isTest && !allowTestPayments ? " · тест" : ""}
                 </Text>
-                <Text size="sm" c="dimmed">
+                <Text size="sm" c="dimmed" style={{ minWidth: 0 }}>
                   {entry.amountLabel} · {paymentStatusLabel(entry.status)}
                 </Text>
               </Group>
-            ))}
-          </Stack>
-        ) : null}
+            ))
+          ) : (
+            <Text size="sm" c="dimmed">
+              Платежей пока нет. После первой оплаты здесь появятся дата, сумма
+              и статус.
+            </Text>
+          )}
+        </Stack>
 
         {refundHistory.length > 0 ? (
           <Stack gap="sm">
@@ -566,9 +575,11 @@ export default function Billing({
               </Text>
             ) : null}
             {refundHistory.map((entry) => (
-              <Group key={entry.id} justify="space-between" wrap="nowrap">
-                <Text size="sm">{formatRuDate(entry.createdAt)} · возврат</Text>
-                <Text size="sm" c="dimmed">
+              <Group key={entry.id} justify="space-between" wrap="wrap" gap={4}>
+                <Text size="sm" style={{ minWidth: 0 }}>
+                  {formatRuDate(entry.createdAt)} · возврат
+                </Text>
+                <Text size="sm" c="dimmed" style={{ minWidth: 0 }}>
                   {entry.amountLabel} · {refundStatusLabel(entry.status)}
                 </Text>
               </Group>

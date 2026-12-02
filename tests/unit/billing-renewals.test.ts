@@ -43,6 +43,7 @@ vi.mock("../../app/lib/billing/gateway.server", async (importOriginal) => {
   return { ...actual, ...provider };
 });
 
+import { proMonthly } from "./billing-fixtures";
 import { GatewayError } from "../../app/lib/billing/gateway.server";
 import type { ProviderPayment } from "../../app/lib/billing/gateway.server";
 
@@ -308,7 +309,7 @@ describe("due renewal", () => {
     expect(input.currency).toBe("RUB");
     expect(input.paymentMethodId).toBe("method-1");
     expect(input.idempotencyKey).toBe(renewalIdempotencyKey(subscriptionId, 1));
-    expect(input.description).toContain("Про");
+    expect(input.description).toContain(proMonthly.name);
     expect(input.description).toContain(oldEnd.toLocaleDateString("ru-RU"));
     expect(input.metadata?.paymentId).toBeTruthy();
 

@@ -27,7 +27,7 @@ import { getPaymentForUser } from "../lib/billing/subscription.server";
 
 export function meta() {
   return [
-    { title: "Результат оплаты – Starter" },
+    { title: "Результат оплаты – Смета" },
     {
       name: "description",
       content: "Результат оплаты подписки Про",

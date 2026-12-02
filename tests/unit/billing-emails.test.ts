@@ -37,6 +37,7 @@ vi.mock("../../app/lib/billing/gateway.server", async (importOriginal) => {
 import type { Session } from "../../app/lib/auth/auth.server";
 import type { ProviderPayment } from "../../app/lib/billing/gateway.server";
 import { formatRuDate } from "../../app/lib/utils/dates";
+import { proMonthly } from "./billing-fixtures";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const userId = "user-1";
@@ -376,7 +377,7 @@ describe("subscription started", () => {
     expect(started[0].to).toBe("ada@example.com");
     expect(started[0].idempotencyKey).toMatch(/^billing-started-[0-9a-f]{64}$/);
     expect(started[0].props).toMatchObject({
-      planName: "Про",
+      planName: proMonthly.name,
       priceLabel: "490 ₽",
       intervalLabel: "1 месяц",
       cancellationUrl: appUrl + "/billing",
@@ -468,7 +469,7 @@ describe("upcoming charge", () => {
     expect(first).toEqual({ considered: 1, sent: 1, skipped: 0 });
     expect(sent("upcoming-charge")).toHaveLength(1);
     expect(sent("upcoming-charge")[0].props).toMatchObject({
-      planName: "Про",
+      planName: proMonthly.name,
       amountLabel: "490 ₽",
       chargeDate: iso(dueSoon.currentPeriodEnd),
       cardLast4: "4242",
@@ -566,7 +567,7 @@ describe("cancellation", () => {
 
     expect(cancellation).toHaveLength(1);
     expect(cancellation[0].props).toMatchObject({
-      planName: "Про",
+      planName: proMonthly.name,
       endsAt: iso(row.currentPeriodEnd),
       manageUrl: appUrl + "/billing",
     });
@@ -598,7 +599,7 @@ describe("cancellation", () => {
 
     expect(cancellation).toHaveLength(1);
     expect(cancellation[0].props).toMatchObject({
-      planName: "Про",
+      planName: proMonthly.name,
       endsAt: iso(row.currentPeriodEnd),
       manageUrl: appUrl + "/billing",
     });
@@ -622,7 +623,7 @@ describe("suspension", () => {
 
     expect(suspended).toHaveLength(1);
     expect(suspended[0].props).toMatchObject({
-      planName: "Про",
+      planName: proMonthly.name,
       reason: "Платёж отклонён из-за недостатка средств.",
       endedAt: iso(row.currentPeriodEnd),
       restartUrl: appUrl + "/billing",

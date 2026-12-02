@@ -1,0 +1,671 @@
+import {
+  Button,
+  Container,
+  Group,
+  Paper,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
+import { useCallback, useState } from "react";
+import {
+  data,
+  Form,
+  Link,
+  redirect,
+  useFetchers,
+  useNavigation,
+} from "react-router";
+import { z } from "zod";
+
+import type { Route } from "./+types/_app.estimates.$id";
+import { AddSectionForm } from "../components/estimate/AddSectionForm";
+import { AdjustmentPanel } from "../components/estimate/AdjustmentPanel";
+import {
+  ITEM_NAME_LIST_ID,
+  ITEM_UNIT_LIST_ID,
+} from "../components/estimate/EstimateItemRow";
+import { EstimateMetaForm } from "../components/estimate/EstimateMetaForm";
+import { EstimateSectionCard } from "../components/estimate/EstimateSectionCard";
+import { ShareLinkPanel } from "../components/estimate/ShareLinkPanel";
+import { EstimateDeleteButton } from "../components/EstimateDeleteButton";
+import { EstimatePaywall } from "../components/EstimatePaywall";
+import { Notification } from "../components/Notification";
+import { requireUser } from "../lib/auth/session.server";
+import { appLink } from "../lib/auth/urls";
+import { estimatePaywallFrom } from "../lib/estimates/access-view";
+import { EstimateLimitError } from "../lib/estimates/estimate-access.server";
+import {
+  addItem,
+  addSection,
+  deleteEstimate,
+  deleteItem,
+  deleteSection,
+  duplicateEstimate,
+  duplicateItem,
+  getEstimateForUser,
+  moveItem,
+  moveSection,
+  renameSection,
+  saveItem,
+  setEstimateAdjustment,
+  updateEstimateMeta,
+} from "../lib/estimates/estimates.server";
+import { collectUnitOptions } from "../lib/estimates/history";
+import { listHistorySuggestions } from "../lib/estimates/history.server";
+import {
+  COMMON_UNITS,
+  formatDateInput,
+  parseAdjustmentInput,
+  parseEstimateMeta,
+  parseItemInput,
+  parseReorderDirection,
+  parseSectionTitle,
+} from "../lib/estimates/inputs";
+import {
+  getShareLinkStatus,
+  issueShareLink,
+  revokeShareLink,
+} from "../lib/estimates/share-token.server";
+import {
+  computeEstimateDocument,
+  type AdjustmentKind,
+} from "../lib/estimates/totals";
+import { formatRuDate } from "../lib/utils/dates";
+import { submissionPhase } from "../lib/utils/forms";
+import { formatRub, formatRublesInput } from "../lib/utils/money";
+import { formatPercentBp } from "../lib/utils/percent";
+import { formatQuantityMilli } from "../lib/utils/quantity";
+
+export function meta({ loaderData }: Route.MetaArgs) {
+  return [
+    { title: loaderData.estimate.title + " – Смета" },
+    {
+      name: "description",
+      content: "Редактор сметы: разделы, позиции и итог",
+    },
+  ];
+}
+
+function notFound(): never {
+  throw new Response("Смета не найдена", {
+    status: 404,
+    statusText: "Not Found",
+  });
+}
+
+function badRequest(error: string) {
+  return data({ error }, { status: 400 });
+}
+
+function ok(message: string) {
+  return data({ ok: message });
+}
+
+function requiredId(formData: FormData, name: string): string | null {
+  const value = formData.get(name);
+
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+export async function loader({ params, context }: Route.LoaderArgs) {
+  const user = requireUser(context);
+  const estimate = await getEstimateForUser(user.id, params.id);
+
+  // Another user's row and a missing row are deliberately the same answer.
+  if (!estimate) notFound();
+
+  const [share, history] = await Promise.all([
+    getShareLinkStatus(user.id, params.id),
+    listHistorySuggestions(user.id),
+  ]);
+
+  return {
+    // The datalists read plain rows: the count is an internal detail of the
+    // selection and never reaches the page.
+    itemSuggestions: history.map(({ name, unit, unitPriceMinor }) => ({
+      name,
+      unit,
+      unitPriceMinor,
+    })),
+    unitOptions: collectUnitOptions(history, COMMON_UNITS),
+    share: {
+      active: share?.active ?? false,
+      createdAt: share?.createdAt ?? null,
+    },
+    estimate: {
+      ...estimate,
+      documentDateInput: formatDateInput(estimate.documentDate),
+      validUntilInput: formatDateInput(estimate.validUntil),
+      subtotalLabel: formatRub(estimate.subtotalMinor),
+      adjustmentLabel:
+        estimate.adjustment.kind === "none"
+          ? null
+          : `${estimate.adjustment.kind === "discount" ? "Скидка" : "Наценка"} ${formatPercentBp(estimate.adjustment.basisPoints)}%`,
+      adjustmentTotalLabel: formatRub(estimate.adjustmentMinor),
+      totalLabel: formatRub(estimate.totalMinor),
+      sections: estimate.sections.map((section) => ({
+        ...section,
+        totalLabel: formatRub(section.totalMinor),
+        items: section.items.map((item) => ({
+          ...item,
+          quantityInput: formatQuantityMilli(item.quantityMilli),
+          unitPriceInput: formatRublesInput(item.unitPriceMinor),
+          totalLabel: formatRub(item.totalMinor),
+        })),
+      })),
+    },
+  };
+}
+
+const intentSchema = z.enum([
+  "delete",
+  "save-meta",
+  "set-adjustment",
+  "add-section",
+  "rename-section",
+  "delete-section",
+  "move-section",
+  "add-item",
+  "save-item",
+  "delete-item",
+  "move-item",
+  "duplicate-item",
+  "duplicate-estimate",
+  "create-share-link",
+  "revoke-share-link",
+]);
+
+export async function action({ request, params, context }: Route.ActionArgs) {
+  const user = requireUser(context);
+  const formData = await request.formData();
+  const intent = intentSchema.safeParse(formData.get("intent"));
+
+  if (!intent.success) {
+    return badRequest("Неизвестное действие.");
+  }
+
+  switch (intent.data) {
+    case "delete": {
+      if (!(await deleteEstimate(user.id, params.id))) notFound();
+
+      throw redirect("/estimates");
+    }
+
+    case "save-meta": {
+      const parsed = parseEstimateMeta(formData);
+
+      if (!parsed.ok) return badRequest(parsed.error);
+      if (!(await updateEstimateMeta(user.id, params.id, parsed.value))) {
+        notFound();
+      }
+
+      return ok("Реквизиты сохранены.");
+    }
+
+    case "set-adjustment": {
+      const parsed = parseAdjustmentInput(formData);
+
+      if (!parsed.ok) return badRequest(parsed.error);
+      if (!(await setEstimateAdjustment(user.id, params.id, parsed.value))) {
+        notFound();
+      }
+
+      return ok("Скидка сохранена.");
+    }
+
+    case "add-section": {
+      const rawTitle = formData.get("title");
+      let title = "Новый раздел";
+
+      if (typeof rawTitle === "string" && rawTitle.trim().length > 0) {
+        const parsed = parseSectionTitle(formData);
+
+        if (!parsed.ok) return badRequest(parsed.error);
+        title = parsed.value;
+      }
+
+      if (!(await addSection(user.id, params.id, title))) notFound();
+
+      return ok("Раздел добавлен.");
+    }
+
+    case "rename-section": {
+      const parsed = parseSectionTitle(formData);
+      const sectionId = requiredId(formData, "sectionId");
+
+      if (!parsed.ok) return badRequest(parsed.error);
+      if (!sectionId) return badRequest("Не выбран раздел.");
+      if (!(await renameSection(user.id, params.id, sectionId, parsed.value))) {
+        notFound();
+      }
+
+      return ok("Название раздела сохранено.");
+    }
+
+    case "delete-section": {
+      const sectionId = requiredId(formData, "sectionId");
+
+      if (!sectionId) return badRequest("Не выбран раздел.");
+      if (!(await deleteSection(user.id, params.id, sectionId))) notFound();
+
+      return ok("Раздел удалён.");
+    }
+
+    case "move-section": {
+      const sectionId = requiredId(formData, "sectionId");
+      const direction = parseReorderDirection(formData.get("direction"));
+
+      if (!sectionId) return badRequest("Не выбран раздел.");
+      if (!direction) return badRequest("Неизвестное направление.");
+      if (!(await moveSection(user.id, params.id, sectionId, direction))) {
+        notFound();
+      }
+
+      return ok("Раздел перемещён.");
+    }
+
+    case "add-item": {
+      const sectionId = requiredId(formData, "sectionId");
+
+      if (!sectionId) return badRequest("Не выбран раздел.");
+      if (!(await addItem(user.id, params.id, sectionId))) notFound();
+
+      return ok("Позиция добавлена.");
+    }
+
+    case "save-item": {
+      const parsed = parseItemInput(formData);
+      const sectionId = requiredId(formData, "sectionId");
+      const itemId = requiredId(formData, "itemId");
+
+      if (!parsed.ok) return badRequest(parsed.error);
+      if (!sectionId) return badRequest("Не выбран раздел.");
+      if (!itemId) return badRequest("Не выбрана позиция.");
+      if (
+        !(await saveItem(user.id, params.id, sectionId, itemId, parsed.value))
+      ) {
+        notFound();
+      }
+
+      return ok("Позиция сохранена.");
+    }
+
+    case "delete-item": {
+      const sectionId = requiredId(formData, "sectionId");
+      const itemId = requiredId(formData, "itemId");
+
+      if (!sectionId) return badRequest("Не выбран раздел.");
+      if (!itemId) return badRequest("Не выбрана позиция.");
+      if (!(await deleteItem(user.id, params.id, sectionId, itemId))) {
+        notFound();
+      }
+
+      return ok("Позиция удалена.");
+    }
+
+    case "move-item": {
+      const sectionId = requiredId(formData, "sectionId");
+      const itemId = requiredId(formData, "itemId");
+      const direction = parseReorderDirection(formData.get("direction"));
+
+      if (!sectionId) return badRequest("Не выбран раздел.");
+      if (!itemId) return badRequest("Не выбрана позиция.");
+      if (!direction) return badRequest("Неизвестное направление.");
+      if (!(await moveItem(user.id, params.id, sectionId, itemId, direction))) {
+        notFound();
+      }
+
+      return ok("Позиция перемещена.");
+    }
+
+    case "duplicate-item": {
+      const sectionId = requiredId(formData, "sectionId");
+      const itemId = requiredId(formData, "itemId");
+
+      if (!sectionId) return badRequest("Не выбран раздел.");
+      if (!itemId) return badRequest("Не выбрана позиция.");
+      if (!(await duplicateItem(user.id, params.id, sectionId, itemId))) {
+        notFound();
+      }
+
+      return ok("Позиция продублирована.");
+    }
+
+    case "duplicate-estimate": {
+      let copyId: string | null;
+
+      try {
+        copyId = await duplicateEstimate(user.id, params.id);
+      } catch (error) {
+        if (error instanceof EstimateLimitError) {
+          return data(
+            {
+              error: "На бесплатном тарифе можно создать до трёх смет.",
+              paywallLimit: error.access.limit ?? 0,
+              paywallUsed: error.access.used,
+            },
+            { status: 402 },
+          );
+        }
+
+        throw error;
+      }
+
+      if (!copyId) notFound();
+
+      throw redirect("/estimates/" + copyId);
+    }
+
+    case "create-share-link": {
+      const issued = await issueShareLink(user.id, params.id);
+
+      if (!issued) notFound();
+
+      // The full URL is returned once: only the token hash is stored, so the
+      // editor cannot reconstruct it after this response.
+      return data({
+        ok: "Ссылка создана.",
+        shareUrl: appLink("/s/" + issued.token),
+      });
+    }
+
+    case "revoke-share-link": {
+      if (!(await revokeShareLink(user.id, params.id))) notFound();
+
+      return ok("Ссылка отозвана.");
+    }
+  }
+}
+
+type NumberDraft = {
+  quantityMilli: number | null;
+  unitPriceMinor: number | null;
+};
+
+export default function EstimateEditor({
+  loaderData,
+  actionData,
+}: Route.ComponentProps) {
+  const { estimate, itemSuggestions, unitOptions, share } = loaderData;
+  const paywall = estimatePaywallFrom(actionData);
+  const navigation = useNavigation();
+  const fetchers = useFetchers();
+  const actionPath = "/estimates/" + estimate.id;
+  const pdfHref = actionPath + "/pdf";
+
+  // A blur save and the next click are separate requests. Reading the estimate
+  // (PDF) or copying it before the save commits would use the previous row, so
+  // both actions wait for every in-flight editor save to settle.
+  const savingEstimate = fetchers.some((fetcher) => {
+    if (fetcher.state === "idle" || !fetcher.formAction) return false;
+
+    const path = new URL(fetcher.formAction, "http://localhost").pathname;
+    const intent = fetcher.formData?.get("intent");
+
+    return (
+      path === actionPath &&
+      (intent === "save-item" ||
+        intent === "save-meta" ||
+        intent === "rename-section" ||
+        intent === "set-adjustment")
+    );
+  });
+  const [drafts, setDrafts] = useState<Record<string, NumberDraft>>({});
+  const [adjustmentDraft, setAdjustmentDraft] = useState<{
+    kind: AdjustmentKind;
+    basisPoints: number;
+  } | null>(null);
+
+  const onNumbersChange = useCallback(
+    (
+      itemId: string,
+      quantityMilli: number | null,
+      unitPriceMinor: number | null,
+    ) => {
+      setDrafts((current) => ({
+        ...current,
+        [itemId]: { quantityMilli, unitPriceMinor },
+      }));
+    },
+    [],
+  );
+
+  const adjustment = adjustmentDraft ?? estimate.adjustment;
+  const helperSections = estimate.sections.map((section) => ({
+    items: section.items.map((item) => {
+      const draft = drafts[item.id];
+
+      return {
+        quantityMilli: draft?.quantityMilli ?? item.quantityMilli,
+        unitPriceMinor: draft?.unitPriceMinor ?? item.unitPriceMinor,
+      };
+    }),
+  }));
+
+  let totals;
+
+  try {
+    totals = computeEstimateDocument(helperSections, adjustment);
+  } catch {
+    // A draft that overflows the safe range falls back to the server's last
+    // accepted numbers instead of taking the whole page down.
+    totals = computeEstimateDocument(
+      estimate.sections.map((section) => ({
+        items: section.items.map((item) => ({
+          quantityMilli: item.quantityMilli,
+          unitPriceMinor: item.unitPriceMinor,
+        })),
+      })),
+      estimate.adjustment,
+    );
+  }
+
+  const totalLabel = formatRub(totals.totalMinor);
+  const duplicating =
+    submissionPhase(navigation, {
+      path: actionPath,
+      intent: "duplicate-estimate",
+    }).phase === "submitting";
+
+  return (
+    <Container size="xl" py={{ base: "xl", sm: 80 }}>
+      <Stack gap="lg">
+        <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
+          <Stack gap={2} style={{ minWidth: 0 }}>
+            <Title order={1} size="h3" style={{ overflowWrap: "anywhere" }}>
+              {estimate.title}
+            </Title>
+            <Text c="dimmed" size="sm">
+              {estimate.number ? `№ ${estimate.number} · ` : null}
+              {estimate.documentDate
+                ? `Дата ${formatRuDate(estimate.documentDate)}`
+                : `Создана ${formatRuDate(estimate.createdAt)}`}
+            </Text>
+          </Stack>
+
+          <Group gap="sm" wrap="wrap">
+            <Button
+              component={Link}
+              to="/estimates"
+              variant="default"
+              style={{ minHeight: 44 }}
+            >
+              К списку
+            </Button>
+            <Button
+              component="a"
+              href={pdfHref}
+              variant="default"
+              aria-disabled={savingEstimate || undefined}
+              aria-describedby={
+                savingEstimate ? "estimate-save-wait" : undefined
+              }
+              tabIndex={savingEstimate ? -1 : undefined}
+              title={
+                savingEstimate ? "Дождитесь сохранения изменений" : undefined
+              }
+              onClick={(event) => {
+                if (savingEstimate) event.preventDefault();
+              }}
+              style={{
+                minHeight: 44,
+                opacity: savingEstimate ? 0.55 : undefined,
+                cursor: savingEstimate ? "not-allowed" : undefined,
+              }}
+            >
+              Скачать PDF
+            </Button>
+            <Form
+              method="post"
+              onSubmit={(event) => {
+                if (savingEstimate) event.preventDefault();
+              }}
+            >
+              <input type="hidden" name="intent" value="duplicate-estimate" />
+              <Button
+                type="submit"
+                variant="default"
+                loading={duplicating}
+                disabled={savingEstimate}
+                style={{ minHeight: 44 }}
+              >
+                Дублировать смету
+              </Button>
+            </Form>
+            {savingEstimate ? (
+              <Text
+                id="estimate-save-wait"
+                component="output"
+                size="xs"
+                c="dimmed"
+              >
+                Сохраняем изменения — подождите немного.
+              </Text>
+            ) : null}
+            <EstimateDeleteButton
+              estimateId={estimate.id}
+              title={estimate.title}
+              action={actionPath}
+            />
+          </Group>
+        </Group>
+
+        {paywall ? (
+          <EstimatePaywall limit={paywall.limit} used={paywall.used} />
+        ) : null}
+
+        {actionData && "error" in actionData && !paywall ? (
+          <Notification
+            type="error"
+            message={actionData.error}
+            resetKey={actionData}
+          />
+        ) : null}
+
+        <Paper withBorder p="md" radius="md">
+          <Group justify="space-between" gap="md" wrap="wrap">
+            <Text fw={600}>Итого</Text>
+            <Text fw={700} size="xl" style={{ overflowWrap: "anywhere" }}>
+              {totalLabel}
+            </Text>
+          </Group>
+        </Paper>
+
+        <EstimateMetaForm estimate={estimate} action={actionPath} />
+
+        {/* One list per page serves every row, and stays useful without JS. */}
+        <datalist id={ITEM_NAME_LIST_ID}>
+          {itemSuggestions.map((suggestion) => (
+            <option key={suggestion.name} value={suggestion.name}>
+              {suggestion.name}
+            </option>
+          ))}
+        </datalist>
+        <datalist id={ITEM_UNIT_LIST_ID}>
+          {unitOptions.map((unit) => (
+            <option key={unit} value={unit}>
+              {unit}
+            </option>
+          ))}
+        </datalist>
+
+        {estimate.sections.length === 0 ? (
+          <Paper withBorder p="xl" radius="md">
+            <Stack align="flex-start" gap="sm">
+              <Title order={2} size="h5">
+                В смете пока нет разделов и позиций
+              </Title>
+              <Text size="sm" c="dimmed">
+                Пока итог нулевой. Добавьте раздел, затем позиции с количеством
+                и ценой — итог пересчитается сразу.
+              </Text>
+            </Stack>
+          </Paper>
+        ) : (
+          <Stack gap="md">
+            {estimate.sections.map((section, sectionIndex) => {
+              const sectionTotals = totals.sections[sectionIndex];
+
+              return (
+                <EstimateSectionCard
+                  key={section.id}
+                  estimateId={estimate.id}
+                  section={section}
+                  suggestions={itemSuggestions}
+                  action={actionPath}
+                  totalLabel={formatRub(sectionTotals?.totalMinor ?? 0)}
+                  itemTotalLabels={(sectionTotals?.lineTotalsMinor ?? []).map(
+                    formatRub,
+                  )}
+                  onNumbersChange={onNumbersChange}
+                />
+              );
+            })}
+          </Stack>
+        )}
+
+        <AddSectionForm action={actionPath} />
+
+        <ShareLinkPanel
+          action={actionPath}
+          active={share.active}
+          actionData={actionData}
+        />
+
+        <AdjustmentPanel
+          action={actionPath}
+          kind={estimate.adjustment.kind}
+          basisPoints={estimate.adjustment.basisPoints}
+          onDraftChange={(kind, basisPoints) =>
+            setAdjustmentDraft({ kind, basisPoints })
+          }
+        />
+
+        {adjustment.kind === "none" ? null : (
+          <Paper withBorder p="md" radius="md">
+            <Stack gap="xs">
+              <Group justify="space-between" gap="md" wrap="wrap">
+                <Text c="dimmed">Подытог</Text>
+                <Text fw={600}>{formatRub(totals.subtotalMinor)}</Text>
+              </Group>
+              <Group justify="space-between" gap="md" wrap="wrap">
+                <Text c="dimmed">
+                  {adjustment.kind === "discount" ? "Скидка" : "Наценка"}{" "}
+                  {formatPercentBp(adjustment.basisPoints)}%
+                </Text>
+                <Text fw={600}>{formatRub(totals.adjustmentMinor)}</Text>
+              </Group>
+              <Group justify="space-between" gap="md" wrap="wrap">
+                <Text fw={600}>Итого</Text>
+                <Text fw={700} size="xl">
+                  {totalLabel}
+                </Text>
+              </Group>
+            </Stack>
+          </Paper>
+        )}
+      </Stack>
+    </Container>
+  );
+}

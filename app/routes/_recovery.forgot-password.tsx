@@ -11,7 +11,7 @@ import { isSubmittingTo } from "../lib/utils/forms";
 
 export function meta() {
   return [
-    { title: "Забыли пароль – Starter" },
+    { title: "Забыли пароль – Смета" },
     {
       name: "description",
       content: "Запросите ссылку для сброса пароля",
