@@ -28,6 +28,7 @@
 - [Спека MVP](../../../.scratch/smeta-mvp/spec.md)
 - [Тикет 01](../../../.scratch/smeta-mvp/issues/01-domain-and-estimate-list.md)
 - [Карта стартера](repo-map.md)
+
 ## На 2026-12-02, коммит 1e4542f
 
 - Редактор `/estimates/:id` умеет реквизиты документа, заказчика, объект,
@@ -44,3 +45,18 @@
 - Ввод и вывод количества, рублей и процентов обратимы:
   `formatQuantityMilli`, `formatRublesInput`, `formatPercentBp`.
 - Миграция `0005` аддитивная.
+
+## На 2026-12-02, коммит aa3f586
+
+- PDF разделён на чистую view-модель `pdf-view.ts` и единственный модуль с
+  `@react-pdf/renderer` — `pdf.server.tsx`. Шрифты Noto Sans Regular/Bold
+  (OFL) лежат в `assets/fonts`, каталог берётся из `PDF_FONT_DIR` с
+  дефолтом `assets/fonts` и копируется в Docker отдельным `COPY`.
+- `contractor_profile` — одна строка на пользователя; логотип PNG/JPEG до
+  200 КБ проверяется по сигнатуре и хранится data URL в SQLite, файловая
+  система и `public/` не используются.
+- Скачивание — resource route с id `_app.estimates_.$id.pdf`: подчёркивание
+  после `estimates` выводит маршрут из layout редактора, но оставляет
+  middleware авторизации `_app`. Владелец — 200, чужая/неизвестная смета —
+  404, есть HEAD без тела.
+- Миграция `0006` аддитивная; добавлена зависимость `@react-pdf/renderer`.
