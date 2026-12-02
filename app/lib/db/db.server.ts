@@ -7,6 +7,7 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as authSchema from "./schema";
 import * as billingSchema from "./billing-schema";
 import * as estimatesSchema from "./estimates-schema";
+import * as priceListSchema from "./price-list-schema";
 
 const databaseUrl = process.env.DATABASE_URL ?? "./data/app.db";
 
@@ -26,6 +27,11 @@ client.pragma("foreign_keys = ON");
  * `schema.ts` wholesale; the combined object is what queries and transactions
  * see.
  */
-export const schema = { ...authSchema, ...billingSchema, ...estimatesSchema };
+export const schema = {
+  ...authSchema,
+  ...billingSchema,
+  ...estimatesSchema,
+  ...priceListSchema,
+};
 
 export const db = drizzle({ client, schema });
