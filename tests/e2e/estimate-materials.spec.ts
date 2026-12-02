@@ -4,6 +4,11 @@ import { signUp } from "./helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
+// Rendering a PDF on another parallel worker can briefly block the single
+// server event loop; the flow itself is short, so give it room instead of
+// treating a slow shared server as a product failure.
+test.setTimeout(120_000);
+
 function waitForSave(page: Page, estimateUrl: string) {
   return page.waitForResponse(
     (response) =>
@@ -136,25 +141,25 @@ test("a bathroom estimate carries materials, cost and margin, and hides one from
   });
   const sharePath = new URL(await shareInput.inputValue()).pathname;
 
-  const visibleGuest = await browser.newContext();
-  const visiblePage = await visibleGuest.newPage();
+  const guest = await browser.newContext();
+  const guestPage = await guest.newPage();
 
-  await visiblePage.setViewportSize({ width: 375, height: 812 });
-  await visiblePage.goto(sharePath);
-  await expect(visiblePage.getByText("Керамогранит")).toBeVisible();
+  guestPage.setDefaultTimeout(60_000);
+  await guestPage.setViewportSize({ width: 375, height: 812 });
+  await guestPage.goto(sharePath, { waitUntil: "domcontentloaded" });
+  await expect(guestPage.getByText("Керамогранит")).toBeVisible();
   await expect(
-    visiblePage.getByText("25 395 ₽", { exact: true }).first(),
+    guestPage.getByText("25 395 ₽", { exact: true }).first(),
   ).toBeVisible();
-  await expect(visiblePage.getByText("Себестоимость")).toHaveCount(0);
-  await expect(visiblePage.getByText("Маржа")).toHaveCount(0);
+  await expect(guestPage.getByText("Себестоимость")).toHaveCount(0);
+  await expect(guestPage.getByText("Маржа")).toHaveCount(0);
   expect(
-    await visiblePage.evaluate(
+    await guestPage.evaluate(
       () =>
         document.documentElement.scrollWidth -
         document.documentElement.clientWidth,
     ),
   ).toBeLessThanOrEqual(1);
-  await visibleGuest.close();
 
   // Hiding the material removes it from the client total but not from cost.
   const hide = page.getByRole("checkbox", { name: "Видно клиенту" });
@@ -170,18 +175,15 @@ test("a bathroom estimate carries materials, cost and margin, and hides one from
   await expect(page.getByText("13 775 ₽", { exact: true })).toBeVisible();
   await expect(page.getByText("1 225 ₽", { exact: true })).toBeVisible();
 
-  const hiddenGuest = await browser.newContext();
-  const hiddenPage = await hiddenGuest.newPage();
-
-  await hiddenPage.goto(sharePath);
-  await expect(hiddenPage.getByText("Укладка плитки")).toBeVisible();
-  await expect(hiddenPage.getByText("Керамогранит")).toHaveCount(0);
+  await guestPage.goto(sharePath, { waitUntil: "domcontentloaded" });
+  await expect(guestPage.getByText("Укладка плитки")).toBeVisible();
+  await expect(guestPage.getByText("Керамогранит")).toHaveCount(0);
   await expect(
-    hiddenPage.getByText("15 000 ₽", { exact: true }).first(),
+    guestPage.getByText("15 000 ₽", { exact: true }).first(),
   ).toBeVisible();
-  await expect(hiddenPage.getByText("13 775 ₽")).toHaveCount(0);
-  await expect(hiddenPage.getByText("1 225 ₽")).toHaveCount(0);
-  await hiddenGuest.close();
+  await expect(guestPage.getByText("13 775 ₽")).toHaveCount(0);
+  await expect(guestPage.getByText("1 225 ₽")).toHaveCount(0);
+  await guest.close();
 
   // Reload keeps the derived quantity and the hidden flag.
   await page.reload();

@@ -15,6 +15,8 @@ import type { Route } from "./+types/_app";
 import { SiteFooter } from "../components/SiteFooter";
 import { requiredAuth, requireUser } from "../lib/auth/session.server";
 import { ensureBillingScheduler } from "../lib/billing/scheduler.server";
+import { ensureNotificationScheduler } from "../lib/notifications/scheduler.server";
+import { ensurePriceImportScheduler } from "../lib/price-list/import-scheduler.server";
 import { getErrorDetails } from "../lib/utils/errors";
 
 /**
@@ -28,6 +30,11 @@ export function loader({ context }: Route.LoaderArgs) {
   // The first authenticated request starts the in-process billing clock. The
   // module-level latch makes every later call a no-op.
   ensureBillingScheduler();
+  // The product outbox has its own clock, independent of billing.
+  ensureNotificationScheduler();
+  // The same lazy start for the import clock: a large price list is parsed and
+  // written by the tick, never by the request that uploaded it.
+  ensurePriceImportScheduler();
 
   return requireUser(context);
 }

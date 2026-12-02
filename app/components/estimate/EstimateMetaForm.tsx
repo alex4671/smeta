@@ -81,6 +81,7 @@ export function EstimateMetaForm({
           ref={autosave.formRef}
           method="post"
           action={action}
+          data-draft-key="meta"
           onSubmit={(event) => {
             event.preventDefault();
             autosave.submitNow();

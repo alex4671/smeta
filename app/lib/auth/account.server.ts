@@ -5,6 +5,7 @@ import { z } from "zod";
 import { runBillingAction } from "../billing/checkout.server";
 import { prepareAccountDeletion } from "../billing/subscription.server";
 import { db } from "../db/db.server";
+import { saveNotificationPreferences } from "../notifications/preferences.server";
 import * as schema from "../db/schema";
 import { auth, type Session } from "./auth.server";
 import { callAuthApi, type AuthFailure } from "./auth-error.server";
@@ -37,6 +38,7 @@ const intents = z.enum([
   "revoke-session",
   "revoke-others",
   "resend-verification",
+  "notifications",
   "delete",
   // The billing page's "stop paying" controls also work from here; the cases
   // below delegate to the one billing flow.
@@ -448,6 +450,19 @@ export async function runAccountAction(
       audit("email.verification-resent", { userId, ip });
 
       return result({ ok: "Письмо для подтверждения отправлено." });
+    }
+
+    case "notifications": {
+      await saveNotificationPreferences(userId, {
+        emailEnabled: formData.get("email") === "on",
+        telegramEnabled: formData.get("telegram") === "on",
+        pushEnabled: formData.get("push") === "on",
+        digestEnabled: formData.get("digest") === "on",
+      });
+
+      audit("account.notifications-updated", { userId, ip });
+
+      return result({ ok: "Настройки уведомлений сохранены." });
     }
 
     case "cancel-at-period-end":

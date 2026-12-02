@@ -3,9 +3,10 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import Database from "better-sqlite3";
 
+import { E2E_DATABASE_URL } from "./env";
+
 /** Shared credential and database helpers for the auth e2e suites. */
 export const PASSWORD = "password123";
-const DB_PATH = process.env.DATABASE_URL ?? "./data/app.db";
 
 /**
  * The sign-up limiter is deliberately 50 per hour per client address. The
@@ -63,7 +64,7 @@ export async function signOut(page: Page): Promise<void> {
 }
 
 function withDatabase<T>(run: (db: Database.Database) => T): T {
-  const db = new Database(DB_PATH);
+  const db = new Database(E2E_DATABASE_URL);
 
   try {
     return run(db);

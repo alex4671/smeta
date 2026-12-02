@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "98c74162-8f97-4f99-8a6d-25f5924c9bd8",
+  "id": "7302f628-5191-4a66-a75e-ed77ff566efc",
   "prevId": "3c753ec0-35de-46c8-9226-14942fef5d5d",
   "tables": {
     "account": {
@@ -1557,60 +1557,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'work'"
-        },
-        "parent_item_id": {
-          "name": "parent_item_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "material_price_item_id": {
-          "name": "material_price_item_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "norm_quantity_milli": {
-          "name": "norm_quantity_milli",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "waste_basis_points": {
-          "name": "waste_basis_points",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "cost_price_minor": {
-          "name": "cost_price_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "client_visible": {
-          "name": "client_visible",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": true
-        },
         "position": {
           "name": "position",
           "type": "integer",
@@ -1626,13 +1572,6 @@
           "columns": [
             "section_id",
             "position"
-          ],
-          "isUnique": false
-        },
-        "estimate_item_parentItemId_idx": {
-          "name": "estimate_item_parentItemId_idx",
-          "columns": [
-            "parent_item_id"
           ],
           "isUnique": false
         }
@@ -1657,32 +1596,6 @@
           "tableTo": "price_item",
           "columnsFrom": [
             "price_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "estimate_item_parent_item_id_estimate_item_id_fk": {
-          "name": "estimate_item_parent_item_id_estimate_item_id_fk",
-          "tableFrom": "estimate_item",
-          "tableTo": "estimate_item",
-          "columnsFrom": [
-            "parent_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "estimate_item_material_price_item_id_price_item_id_fk": {
-          "name": "estimate_item_material_price_item_id_price_item_id_fk",
-          "tableFrom": "estimate_item",
-          "tableTo": "price_item",
-          "columnsFrom": [
-            "material_price_item_id"
           ],
           "columnsTo": [
             "id"
@@ -1995,8 +1908,8 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "work_material": {
-      "name": "work_material",
+    "notification_delivery": {
+      "name": "notification_delivery",
       "columns": {
         "id": {
           "name": "id",
@@ -2005,57 +1918,205 @@
           "notNull": true,
           "autoincrement": false
         },
-        "work_price_item_id": {
-          "name": "work_price_item_id",
+        "event_id": {
+          "name": "event_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "material_price_item_id": {
-          "name": "material_price_item_id",
+        "user_id": {
+          "name": "user_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "norm_quantity_milli": {
-          "name": "norm_quantity_milli",
-          "type": "integer",
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": 1000
+          "default": "'pending'"
         },
-        "waste_basis_points": {
-          "name": "waste_basis_points",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "cost_minor": {
-          "name": "cost_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "supplier": {
-          "name": "supplier",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "position": {
-          "name": "position",
+        "attempts": {
+          "name": "attempts",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
           "default": 0
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "claimed_at": {
+          "name": "claimed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "lease_until": {
+          "name": "lease_until",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "claim_token": {
+          "name": "claim_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "digest_id": {
+          "name": "digest_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "notification_delivery_event_channel_unique": {
+          "name": "notification_delivery_event_channel_unique",
+          "columns": [
+            "event_id",
+            "channel"
+          ],
+          "isUnique": true
+        },
+        "notification_delivery_due_idx": {
+          "name": "notification_delivery_due_idx",
+          "columns": [
+            "state",
+            "next_attempt_at"
+          ],
+          "isUnique": false
+        },
+        "notification_delivery_user_channel_created_idx": {
+          "name": "notification_delivery_user_channel_created_idx",
+          "columns": [
+            "user_id",
+            "channel",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "notification_delivery_event_id_notification_event_id_fk": {
+          "name": "notification_delivery_event_id_notification_event_id_fk",
+          "tableFrom": "notification_delivery",
+          "tableTo": "notification_event",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "notification_delivery_user_id_user_id_fk": {
+          "name": "notification_delivery_user_id_user_id_fk",
+          "tableFrom": "notification_delivery",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "notification_event": {
+      "name": "notification_event",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "event_type": {
+          "name": "event_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "object_id": {
+          "name": "object_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "payload": {
+          "name": "payload",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
         },
         "created_at": {
           "name": "created_at",
@@ -2067,43 +2128,139 @@
         }
       },
       "indexes": {
-        "work_material_pair_unique": {
-          "name": "work_material_pair_unique",
+        "notification_event_type_object_unique": {
+          "name": "notification_event_type_object_unique",
           "columns": [
-            "work_price_item_id",
-            "material_price_item_id"
+            "event_type",
+            "object_id"
           ],
           "isUnique": true
         },
-        "work_material_workId_idx": {
-          "name": "work_material_workId_idx",
+        "notification_event_userId_createdAt_idx": {
+          "name": "notification_event_userId_createdAt_idx",
           "columns": [
-            "work_price_item_id",
-            "position"
+            "user_id",
+            "created_at"
           ],
           "isUnique": false
         }
       },
       "foreignKeys": {
-        "work_material_work_price_item_id_price_item_id_fk": {
-          "name": "work_material_work_price_item_id_price_item_id_fk",
-          "tableFrom": "work_material",
-          "tableTo": "price_item",
+        "notification_event_user_id_user_id_fk": {
+          "name": "notification_event_user_id_user_id_fk",
+          "tableFrom": "notification_event",
+          "tableTo": "user",
           "columnsFrom": [
-            "work_price_item_id"
+            "user_id"
           ],
           "columnsTo": [
             "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "notification_preference": {
+      "name": "notification_preference",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
         },
-        "work_material_material_price_item_id_price_item_id_fk": {
-          "name": "work_material_material_price_item_id_price_item_id_fk",
-          "tableFrom": "work_material",
-          "tableTo": "price_item",
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email_enabled": {
+          "name": "email_enabled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "telegram_enabled": {
+          "name": "telegram_enabled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "push_enabled": {
+          "name": "push_enabled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "digest_enabled": {
+          "name": "digest_enabled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "digest_last_sent_at": {
+          "name": "digest_last_sent_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "notification_preference_userId_unique": {
+          "name": "notification_preference_userId_unique",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": true
+        },
+        "notification_preference_digest_idx": {
+          "name": "notification_preference_digest_idx",
+          "columns": [
+            "digest_enabled",
+            "email_enabled"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "notification_preference_user_id_user_id_fk": {
+          "name": "notification_preference_user_id_user_id_fk",
+          "tableFrom": "notification_preference",
+          "tableTo": "user",
           "columnsFrom": [
-            "material_price_item_id"
+            "user_id"
           ],
           "columnsTo": [
             "id"
