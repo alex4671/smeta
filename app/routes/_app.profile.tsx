@@ -234,7 +234,7 @@ export default function Profile({
               <Text size="sm" c="dimmed">
                 PNG или JPEG до {logoMaxKb} КБ. Логотип хранится в базе и
                 появляется в PDF и на публичной странице
-                {pro ? "." : " на тарифе «Смета»."}
+                {pro ? "." : " на платном тарифе."}
               </Text>
             </Stack>
 

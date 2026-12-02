@@ -7,7 +7,7 @@ export const PRODUCT_NAME = "Смета";
 export const LANDING_TITLE = "Смета — КП и сметы для бригады за 5 минут";
 
 export const LANDING_DESCRIPTION =
-  "Смета и КП для бригады за 5 минут: считайте с телефона, отправляйте аккуратный PDF и ссылку заказчику. Без обучения и нормативных баз. 1 990 ₽/мес.";
+  "Смета и КП для бригады за 5 минут: считайте с телефона, отправляйте аккуратный PDF и ссылку заказчику. Без обучения и нормативных баз. 1 490 ₽/мес.";
 
 type LandingMetaInput = {
   /** Absolute landing URL, when the request origin is known. */

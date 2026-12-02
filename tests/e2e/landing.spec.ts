@@ -19,7 +19,7 @@ test("landing sells the offer without auth", async ({ page }) => {
       name: /Смета за 5 минут/,
     }),
   ).toBeVisible();
-  await expect(page.getByText("1 990 ₽/мес").first()).toBeVisible();
+  await expect(page.getByText("1 490 ₽/мес").first()).toBeVisible();
   await expect(
     page.getByRole("link", { name: /Посмотреть пример PDF/ }),
   ).toHaveAttribute("href", "/smeta-sample.pdf");
@@ -69,5 +69,5 @@ test("the landing has no horizontal overflow at 360 px", async ({ page }) => {
   );
 
   expect(overflow).toBeLessThanOrEqual(0);
-  await expect(page.getByText("1 990 ₽/мес").first()).toBeVisible();
+  await expect(page.getByText("1 490 ₽/мес").first()).toBeVisible();
 });

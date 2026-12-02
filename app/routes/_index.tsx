@@ -66,7 +66,7 @@ const CAPABILITIES = [
   },
   {
     title: "PDF с логотипом",
-    text: "Разделы, количество, цена, итог и контакты. На тарифе «Смета» — ваш логотип и без подписи сервиса.",
+    text: "Разделы, количество, цена, итог и контакты. На платных тарифах — ваш логотип и без подписи сервиса.",
   },
   {
     title: "Ссылка заказчику",
@@ -510,7 +510,7 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
                 <Stack gap="md" h="100%">
                   <Group justify="space-between" gap="sm" wrap="wrap">
                     <Text fw={600} c="dimmed">
-                      Смета
+                      Про
                     </Text>
                     <Badge variant="light" color="gray">
                       Для постоянной работы
@@ -519,10 +519,10 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
 
                   <Stack gap={2}>
                     <Title order={3} size="h2">
-                      1 990 ₽/мес
+                      1 490 ₽/мес
                     </Title>
                     <Text size="sm" c="dimmed">
-                      Или 20 298 ₽ за год — выгода 15%.
+                      Или 15 198 ₽ за год — выгода 15%.
                     </Text>
                   </Stack>
 
