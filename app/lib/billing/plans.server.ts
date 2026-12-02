@@ -32,13 +32,15 @@ export type Plan = {
 };
 
 /**
- * Annual prices are twelve monthly payments less 15%:
- * 990 x 12 x 0.85 = 10 098, and 9 900 x 12 x 0.85 = 100 980.
+ * Annual prices are twelve monthly payments less 15%. Amounts are integer
+ * kopeck, so 1 990 ₽ is 199 000: 199 000 x 12 x 0.85 = 2 029 800 (20 298 ₽).
+ * Business keeps its old price in the catalogue and history even though it is
+ * no longer offered.
  */
 const PRO_MONTHLY: Plan = {
   id: "pro-monthly",
-  name: "Про",
-  amountMinor: 99_000,
+  name: "Смета",
+  amountMinor: 199_000,
   currency: "RUB",
   interval: "month",
   intervalMonths: 1,
@@ -47,8 +49,8 @@ const PRO_MONTHLY: Plan = {
 
 const PRO_ANNUAL: Plan = {
   id: "pro-annual",
-  name: "Про",
-  amountMinor: 1_009_800,
+  name: "Смета, год",
+  amountMinor: 2_029_800,
   currency: "RUB",
   interval: "year",
   intervalMonths: 12,
@@ -145,6 +147,14 @@ export function monthWord(months: number): string {
 }
 
 /**
+ * The sellable plans, in the order the page shows them. Business stays in the
+ * catalogue so existing subscriptions, payments and refunds keep resolving,
+ * but it is not offered to anybody. Keeping this list explicit means a plan
+ * cannot become sellable by accident.
+ */
+const SELLABLE_PLAN_IDS: readonly PlanId[] = ["pro-monthly", "pro-annual"];
+
+/**
  * The serialisable offer list a loader hands to the page. Prices and labels
  * are formatted here, on the server, so the component never imports a
  * server-only module or recomputes money. Annual is present unless its switch
@@ -166,16 +176,18 @@ export function planOffers({
 }: {
   annualEnabled: boolean;
 }): PlanOffer[] {
-  return listPlans({ annualEnabled }).map((plan) => ({
-    planId: plan.id,
-    name: plan.name,
-    amountMinor: plan.amountMinor,
-    currency: plan.currency,
-    interval: plan.interval,
-    intervalMonths: plan.intervalMonths,
-    priceLabel: formatRub(plan.amountMinor),
-    intervalLabel: formatInterval(plan),
-  }));
+  return listPlans({ annualEnabled })
+    .filter((plan) => SELLABLE_PLAN_IDS.includes(plan.id))
+    .map((plan) => ({
+      planId: plan.id,
+      name: plan.name,
+      amountMinor: plan.amountMinor,
+      currency: plan.currency,
+      interval: plan.interval,
+      intervalMonths: plan.intervalMonths,
+      priceLabel: formatRub(plan.amountMinor),
+      intervalLabel: formatInterval(plan),
+    }));
 }
 
 /**

@@ -11,34 +11,39 @@ import {
   isPlanEnabled,
   listPlans,
   parseAmountMinor,
+  planForAmount,
+  planOffers,
 } from "../../app/lib/billing/plans.server";
 
 // This is the one place that pins the catalogue's prices on purpose. Every
 // other billing test derives its amounts from plans.server.ts.
 describe("plan catalogue", () => {
-  it("prices Pro monthly at 990.00 RUB", () => {
+  it("prices Смета monthly at 1990.00 RUB", () => {
     const plan = getPlan("pro-monthly");
 
     expect(plan).toMatchObject({
       id: "pro-monthly",
-      amountMinor: 99_000,
+      name: "Смета",
+      amountMinor: 199_000,
       currency: "RUB",
       interval: "month",
       intervalMonths: 1,
     });
-    expect(formatRub(plan!.amountMinor)).toBe("990 ₽");
+    expect(formatRub(plan!.amountMinor)).toBe("1 990 ₽");
     expect(formatInterval(plan!)).toBe("1 месяц");
   });
 
-  it("prices Pro annually at 10098.00 RUB for 12 месяцев", () => {
+  it("prices Смета annually at 20298.00 RUB for 12 месяцев", () => {
     const plan = getPlan("pro-annual");
 
     expect(plan).toMatchObject({
-      amountMinor: 1_009_800,
+      id: "pro-annual",
+      name: "Смета, год",
+      amountMinor: 2_029_800,
       interval: "year",
       intervalMonths: 12,
     });
-    expect(formatRub(plan!.amountMinor)).toBe("10 098 ₽");
+    expect(formatRub(plan!.amountMinor)).toBe("20 298 ₽");
     expect(formatInterval(plan!)).toBe("12 месяцев");
   });
 
@@ -73,6 +78,25 @@ describe("plan catalogue", () => {
     expect(getPlan("pro-lifetime")).toBeNull();
     expect(getPlan(undefined)).toBeNull();
     expect(getPlan("toString")).toBeNull();
+  });
+
+  it("offers only the sellable Смета plans, never Business", () => {
+    expect(
+      planOffers({ annualEnabled: true }).map((offer) => offer.planId),
+    ).toEqual(["pro-monthly", "pro-annual"]);
+    expect(
+      planOffers({ annualEnabled: false }).map((offer) => offer.planId),
+    ).toEqual(["pro-monthly"]);
+  });
+
+  it("still resolves Business by identifier and frozen amount", () => {
+    expect(getPlan("business-monthly")).toMatchObject({
+      id: "business-monthly",
+      name: "Бизнес",
+      amountMinor: 990_000,
+    });
+    expect(planForAmount(990_000, "RUB")?.id).toBe("business-monthly");
+    expect(planForAmount(10_098_000, "rub")?.id).toBe("business-annual");
   });
 
   it("only offers annual when the switch is on", () => {

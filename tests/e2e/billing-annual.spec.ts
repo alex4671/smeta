@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test";
 
 import {
-  businessAnnual,
-  businessMonthly,
   formatPlanPrice,
   offerLabel,
   proAnnual,
@@ -13,10 +11,13 @@ import { signUp } from "./helpers";
 /**
  * Annual billing. The suite runs with the default configuration, where annual
  * sales are on, so the yearly plan must appear next to the monthly one and the
- * server must still refuse a plan name that is not in its catalogue.
+ * server must still refuse a plan name that is not in its catalogue. Business
+ * stays in the catalogue for old rows but is never offered.
  */
 
-test("offers the monthly and annual plans by default", async ({ page }) => {
+test("offers only the monthly and annual Смета plans by default", async ({
+  page,
+}) => {
   await signUp(page);
   await page.goto("/billing");
 
@@ -26,15 +27,12 @@ test("offers the monthly and annual plans by default", async ({ page }) => {
   await expect(
     page.getByText(formatPlanPrice(proAnnual), { exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByText(formatPlanPrice(businessMonthly), { exact: true }).first(),
-  ).toBeVisible();
-  await expect(
-    page.getByText(formatPlanPrice(businessAnnual), { exact: true }),
-  ).toBeVisible();
+
+  // Business remains resolvable in history but has no offer and no radio.
+  await expect(page.getByText("Бизнес", { exact: true })).toHaveCount(0);
 
   // More than one plan, so the choice is a radio group rather than a hidden field.
-  await expect(page.getByRole("radio")).toHaveCount(4);
+  await expect(page.getByRole("radio")).toHaveCount(2);
   await expect(
     page.getByRole("radio", { name: offerLabel(proMonthly) }),
   ).toBeChecked();

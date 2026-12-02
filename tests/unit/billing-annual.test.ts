@@ -34,8 +34,6 @@ import type { Session } from "../../app/lib/auth/auth.server";
 import type { ProviderPayment } from "../../app/lib/billing/gateway.server";
 
 import {
-  businessAnnual,
-  businessMonthly,
   formatPlanPrice,
   proAnnual,
   proMonthly,
@@ -289,12 +287,7 @@ describe("annual offer visibility", () => {
       planOffers({ annualEnabled: billingConfig().annualEnabled }).map(
         (offer) => offer.planId,
       ),
-    ).toEqual([
-      "pro-monthly",
-      "pro-annual",
-      "business-monthly",
-      "business-annual",
-    ]);
+    ).toEqual(["pro-monthly", "pro-annual"]);
 
     process.env.BILLING_ANNUAL_ENABLED = "false";
 
@@ -302,7 +295,7 @@ describe("annual offer visibility", () => {
       planOffers({ annualEnabled: billingConfig().annualEnabled }).map(
         (offer) => offer.planId,
       ),
-    ).toEqual(["pro-monthly", "business-monthly"]);
+    ).toEqual(["pro-monthly"]);
   });
 
   it("passes serialisable price and interval labels from the server catalogue", () => {
@@ -311,7 +304,7 @@ describe("annual offer visibility", () => {
     expect(offers).toEqual([
       {
         planId: "pro-monthly",
-        name: "Про",
+        name: proMonthly.name,
         amountMinor: proMonthly.amountMinor,
         currency: "RUB",
         interval: "month",
@@ -321,32 +314,12 @@ describe("annual offer visibility", () => {
       },
       {
         planId: "pro-annual",
-        name: "Про",
+        name: proAnnual.name,
         amountMinor: proAnnual.amountMinor,
         currency: "RUB",
         interval: "year",
         intervalMonths: 12,
         priceLabel: formatPlanPrice(proAnnual),
-        intervalLabel: "12 месяцев",
-      },
-      {
-        planId: "business-monthly",
-        name: "Бизнес",
-        amountMinor: businessMonthly.amountMinor,
-        currency: "RUB",
-        interval: "month",
-        intervalMonths: 1,
-        priceLabel: formatPlanPrice(businessMonthly),
-        intervalLabel: "1 месяц",
-      },
-      {
-        planId: "business-annual",
-        name: "Бизнес",
-        amountMinor: businessAnnual.amountMinor,
-        currency: "RUB",
-        interval: "year",
-        intervalMonths: 12,
-        priceLabel: formatPlanPrice(businessAnnual),
         intervalLabel: "12 месяцев",
       },
     ]);

@@ -53,7 +53,7 @@ export function meta() {
     { title: "Оплата – Смета" },
     {
       name: "description",
-      content: "Сравните бесплатный тариф, Про и Бизнес и оформите подписку",
+      content: "Сравните бесплатный тариф и «Смету» и оформите подписку",
     },
   ];
 }
@@ -239,7 +239,7 @@ function SubscriberAlerts({ view }: { view: SubscriberView }) {
             ) : null}
             <Text size="sm">
               Автоматические платежи остановлены. Добавьте новый способ оплаты и
-              примите условия автоплатежа, чтобы возобновить Про.
+              примите условия автоплатежа, чтобы возобновить подписку.
             </Text>
             <Anchor href="#start-subscription">
               Добавить новый способ оплаты
@@ -285,7 +285,7 @@ function SubscriberPanel({
   submission: (intent: string) => SubmissionPhase;
   resumeTerms: string;
 }) {
-  const planName = state.plan?.name ?? "Про";
+  const planName = state.plan?.name ?? "Смета";
   const price = state.plan?.priceLabel ?? null;
   const notActive = view.kind === "incomplete" || view.kind === "canceled";
 
