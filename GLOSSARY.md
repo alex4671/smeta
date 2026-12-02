@@ -120,6 +120,17 @@ rows with `computeEstimateDocument`. Sections and items carry an integer
 `app/lib/estimates/estimates.server.ts`; a missing estimate and another user's
 estimate are the same 404.
 
+## Estimate list
+
+The server-side view of the owner's estimates: search over title, number,
+client, object and address, filters by status, archive scope and creation
+date, sort by newest, oldest, amount or workflow status, and one bounded page
+of twenty rows. The total is summed in SQL from the stored lines with the same
+half-up arithmetic as `computeEstimateDocument`, so the list never loads every
+section and line just to show a number. Owned by
+`app/lib/estimates/estimates.server.ts` (`listEstimatePage`); the URL contract
+and defaults live in `app/lib/estimates/list-query.ts`.
+
 ## Estimate money
 
 Three views of one estimate, all derived and never stored: the client total
@@ -144,6 +155,21 @@ so a comparison follows the same line through edits and restores. Restoring
 applies the snapshot in one transaction and appends a new revision instead of
 rewriting history. Owned by `app/lib/estimates/revisions.ts` (pure snapshot,
 comparison and PDF source) and `revisions.server.ts` (storage and restore).
+
+## Estimate status
+
+The explicit lifecycle of an estimate: `draft → sent → viewed → approved →
+in_progress → completed`, plus `rejected` with a required reason and
+`archived` set aside. A rejected estimate returns to `draft` before it is sent
+again, a repeated view is an allowed no-op that keeps the first open time, and
+archiving is reversible — it is not deletion. The policy is pure in
+`app/lib/estimates/status.ts`; `status.server.ts` applies it with an ownership
+check and a conditional write, so an invalid transition is rejected and writes
+nothing. The owner flow may send, start, complete, archive and reopen; a public
+action may only view, approve or reject through `applyPublicEstimateStatus`.
+Legacy rows and unknown stored values read as `draft`. The phase travels with
+`sentAt`, `viewedAt`, `approvedAt`, `completedAt`, `rejectedAt`,
+`archivedAt` and `rejectionReason`.
 
 ## Material of a work
 

@@ -12,6 +12,7 @@ import {
   type PdfEstimateSource,
 } from "../lib/estimates/pdf-view";
 import { renderEstimatePdf } from "../lib/estimates/pdf.server";
+import { markPdfDownloaded } from "../lib/onboarding/onboarding.server";
 import { getProfileForUser } from "../lib/profile/profile.server";
 
 /**
@@ -74,6 +75,10 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   );
   const buffer = await renderEstimatePdf(view);
   const filename = estimatePdfFilename(document);
+
+  if (method !== "HEAD") {
+    await markPdfDownloaded(user.id);
+  }
 
   const headers = {
     "Content-Type": "application/pdf",

@@ -76,6 +76,21 @@ export const estimate = sqliteTable(
     objectName: text("object_name"),
     address: text("address"),
     note: text("note"),
+    /** The lifecycle phase; a legacy or unknown value reads as `draft`. */
+    status: text("status").default("draft").notNull(),
+    /** Set when the estimate is first sent to the customer. */
+    sentAt: timestamp("sent_at"),
+    /** Set on the first recorded open of the public page. */
+    viewedAt: timestamp("viewed_at"),
+    /** Set when the customer approves the estimate. */
+    approvedAt: timestamp("approved_at"),
+    /** Set when the work is marked complete. */
+    completedAt: timestamp("completed_at"),
+    /** Set when the customer rejects the estimate; the reason sits beside it. */
+    rejectedAt: timestamp("rejected_at"),
+    rejectionReason: text("rejection_reason"),
+    /** Archiving hides the estimate from the live list without deleting it. */
+    archivedAt: timestamp("archived_at"),
     /** One document-level adjustment: none | discount | markup. */
     adjustmentKind: text("adjustment_kind").default("none").notNull(),
     /** Integer basis points: 10% is 1000, 12.5% is 1250. */
@@ -87,6 +102,11 @@ export const estimate = sqliteTable(
   },
   (table) => [
     index("estimate_userId_createdAt_idx").on(table.userId, table.createdAt),
+    index("estimate_userId_status_createdAt_idx").on(
+      table.userId,
+      table.status,
+      table.createdAt,
+    ),
   ],
 );
 
