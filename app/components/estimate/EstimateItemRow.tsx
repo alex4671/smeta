@@ -12,7 +12,7 @@ import IconArrowDown from "@tabler/icons-react/icons/IconArrowDown";
 import IconArrowUp from "@tabler/icons-react/icons/IconArrowUp";
 import IconCopy from "@tabler/icons-react/icons/IconCopy";
 import IconTrash from "@tabler/icons-react/icons/IconTrash";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 
 import { useAutosave } from "../../hooks/useAutosave";
@@ -87,6 +87,11 @@ export function EstimateItemRow({
   const rowAction = useFetcher<EditorActionData>();
   const autosave = useAutosave(fetcher);
   const error = fetcher.data?.error;
+  // Unit and price are filled from history without a keystroke, so they are
+  // controlled: a revalidation or a queued autosave can re-render the row and
+  // must not put the placeholder values back.
+  const [unit, setUnit] = useState(item.unit);
+  const [priceValue, setPriceValue] = useState(item.unitPriceInput);
 
   const reportNumbers = () => {
     const form = autosave.formRef.current;
@@ -121,37 +126,42 @@ export function EstimateItemRow({
     const form = autosave.formRef.current;
     if (!form) return;
 
-    const nameInput = form.elements.namedItem("name");
-    const unitInput = form.elements.namedItem("unit");
-    const priceInput = form.elements.namedItem("unitPrice");
+    const nameField = form.elements.namedItem("name");
+    const unitField = form.elements.namedItem("unit");
+    const priceField = form.elements.namedItem("unitPrice");
 
     if (
-      !(nameInput instanceof HTMLInputElement) ||
-      !(unitInput instanceof HTMLInputElement) ||
-      !(priceInput instanceof HTMLInputElement)
+      !(nameField instanceof HTMLInputElement) ||
+      !(unitField instanceof HTMLInputElement) ||
+      !(priceField instanceof HTMLInputElement)
     ) {
-      return;
+      return false;
     }
 
-    const typed = nameInput.value.trim().toLowerCase();
+    const typed = nameField.value.trim().toLowerCase();
     const suggestion = suggestions.find(
       (entry) => entry.name.trim().toLowerCase() === typed,
     );
 
-    if (!suggestion) return;
+    if (!suggestion) return false;
 
-    const priceTyped = priceInput.value.trim();
+    const priceTyped = priceField.value.trim();
     const priceIsPlaceholder =
       priceTyped.length === 0 || parseRubMinor(priceTyped) === 0;
-    const unitIsEmpty = unitInput.value.trim().length === 0;
+    const unitIsEmpty = unitField.value.trim().length === 0;
 
     if (unitIsEmpty || priceIsPlaceholder) {
-      unitInput.value = suggestion.unit;
+      unitField.value = suggestion.unit;
+      setUnit(suggestion.unit);
     }
 
     if (priceIsPlaceholder) {
-      priceInput.value = formatRublesInput(suggestion.unitPriceMinor);
+      const nextPrice = formatRublesInput(suggestion.unitPriceMinor);
+      priceField.value = nextPrice;
+      setPriceValue(nextPrice);
     }
+
+    return true;
   };
 
   const changeName = () => {
@@ -259,9 +269,12 @@ export function EstimateItemRow({
               <TextInput
                 label="Единица"
                 name="unit"
-                defaultValue={item.unit}
+                value={unit}
                 list={ITEM_UNIT_LIST_ID}
-                onChange={change}
+                onChange={(event) => {
+                  setUnit(event.currentTarget.value);
+                  change();
+                }}
                 onBlur={blur}
                 styles={TOUCH_INPUT}
                 required
@@ -284,8 +297,11 @@ export function EstimateItemRow({
                 label="Цена, ₽"
                 name="unitPrice"
                 inputMode="decimal"
-                defaultValue={item.unitPriceInput}
-                onChange={change}
+                value={priceValue}
+                onChange={(event) => {
+                  setPriceValue(event.currentTarget.value);
+                  change();
+                }}
                 onBlur={blur}
                 styles={TOUCH_INPUT}
                 required
