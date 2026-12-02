@@ -4,6 +4,12 @@ import { subscription } from "../db/billing-schema";
 import { db } from "../db/db.server";
 import { transitionLog } from "../state-machine";
 import { billingConfig } from "./config.server";
+import {
+  entitlementsForTier,
+  freeEntitlements,
+  type Entitlements,
+} from "./entitlements";
+import { planTier } from "./plans.server";
 
 /**
  * Entitlement: the one question "does this user have Pro now?".
@@ -133,6 +139,24 @@ export function subscriptionGrantsAccess(
  * One structured decision line per read that a gate or a page renders from.
  * It carries names only: never card data, a payment method id or a secret.
  */
+/**
+ * Turn a granting phase plus the stored plan identifier into the capability
+ * map. A denied phase is the free tier regardless of the plan the row names:
+ * a canceled Про row keeps its history but grants nothing until it is active
+ * again. An unknown identifier falls back to the Про tier so a legacy row
+ * that predates this catalogue never loses access it already paid for.
+ */
+export function entitlementsForAccess(
+  planId: string | null,
+  phase: EntitlementPhase,
+): Entitlements {
+  if (!entitlementGrantsAccess(phase)) return freeEntitlements();
+
+  const tier = planTier(planId) ?? "pro";
+
+  return entitlementsForTier(tier, planId ?? "pro-monthly");
+}
+
 export function logEntitlementDecision(
   from: string,
   phase: EntitlementPhase,
@@ -156,12 +180,18 @@ function policyFromConfig(): EntitlementPolicy {
   };
 }
 
-export async function hasProAccess(
+/**
+ * The capability map for one user right now. Every gate reads this, not the
+ * plan's name: the estimate limit is `limits.estimates`, the PDF decisions
+ * are the two document features and /pro asks for `proWorkspace`.
+ */
+export async function getEntitlements(
   userId: string,
   now: Date = new Date(),
-): Promise<boolean> {
+): Promise<Entitlements> {
   const [row] = await db
     .select({
+      planId: subscription.planId,
       status: subscription.status,
       isTest: subscription.isTest,
       cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
@@ -175,5 +205,18 @@ export async function hasProAccess(
 
   logEntitlementDecision(row?.status ?? "none", phase);
 
-  return entitlementGrantsAccess(phase);
+  return entitlementsForAccess(row?.planId ?? null, phase);
+}
+
+/**
+ * Compatibility helper for callers that only ask "is this a paid account?".
+ * It is derived from the map, so the two answers can never disagree.
+ */
+export async function hasProAccess(
+  userId: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const entitlements = await getEntitlements(userId, now);
+
+  return entitlements.tier !== "free";
 }

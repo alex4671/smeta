@@ -16,7 +16,7 @@ import { z } from "zod";
 import type { Route } from "./+types/_app.profile";
 import { Notification } from "../components/Notification";
 import { requireUser } from "../lib/auth/session.server";
-import { hasProAccess } from "../lib/billing/entitlement.server";
+import { getEntitlements } from "../lib/billing/entitlement.server";
 import { parseProfileInput } from "../lib/profile/inputs";
 import {
   exceedsProfileRequestLimit,
@@ -43,14 +43,14 @@ export function meta() {
 
 export async function loader({ context }: Route.LoaderArgs) {
   const user = requireUser(context);
-  const [profile, pro] = await Promise.all([
+  const [profile, entitlements] = await Promise.all([
     getProfileForUser(user.id),
-    hasProAccess(user.id),
+    getEntitlements(user.id),
   ]);
 
   return {
     profile,
-    pro,
+    pro: entitlements.features.contractorLogo,
     logoMaxKb: Math.round(LOGO_MAX_BYTES / 1024),
   };
 }

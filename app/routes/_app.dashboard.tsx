@@ -7,7 +7,7 @@ import { useUser } from "~/hooks/useUser";
 import { requireUser } from "~/lib/auth/session.server";
 import { accountVerificationPhase } from "~/lib/auth/verification-phase";
 import { emailVerificationRequired } from "~/lib/auth/verification-policy.server";
-import { hasProAccess } from "~/lib/billing/entitlement.server";
+import { getEntitlements } from "~/lib/billing/entitlement.server";
 import { isSubmittingTo } from "~/lib/utils/forms";
 
 export function meta() {
@@ -24,9 +24,10 @@ export function meta() {
  */
 export async function loader({ context }: Route.LoaderArgs) {
   const user = requireUser(context);
+  const entitlements = await getEntitlements(user.id);
 
   return {
-    pro: await hasProAccess(user.id),
+    pro: entitlements.features.proWorkspace,
     verification: accountVerificationPhase(user, {
       verificationRequired: emailVerificationRequired,
     }),

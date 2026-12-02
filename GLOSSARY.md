@@ -99,13 +99,15 @@ confirmation, and a notice to the previous address after a change.
 
 ## Entitlement
 
-The server-side answer to whether a user has Pro access now, derived from the
-subscription's status and the clock: active while the period runs,
-cancelled-at-period-end until the period ends, past due through the dunning
-window, and refused otherwise. It is never read from client state. Owned by
-`app/lib/billing/entitlement.server.ts`; gated loaders and actions ask it
-instead of reading subscription rows themselves. A payment the provider flags
-as test-mode grants no real access.
+The capability map a user has right now: a tier, a set of feature flags and
+numeric limits (estimates, users, AI drafts), derived from the subscription's
+stored plan and the clock. Access follows the subscription phase — active while
+the period runs, cancelled-at-period-end until the period ends, past due
+through the dunning window — and every other case is the free tier, which has no
+plan row. Gates read `features` and `limits`, never a plan name. Owned by
+`app/lib/billing/entitlements.ts` (the map) and
+`app/lib/billing/entitlement.server.ts` (the selector); a payment the provider
+flags as test-mode grants no real access.
 
 ## Estimate
 
@@ -146,7 +148,9 @@ sending without one.
 
 ## Free estimate limit
 
-The server-side rule that a free account may own at most three estimates. It is
+The server-side rule that a free account may own at most three estimates; the
+limit is the free tier's `limits.estimates` in the Entitlements map, so a paid
+tier simply reports `null` instead of the gate knowing a plan name. It is
 enforced by `assertEstimateCreationAllowed` in
 `app/lib/estimates/estimate-access.server.ts`, which blank creation, template
 creation and duplication all call. A refusal is a 402 with the paywall figures,
@@ -239,11 +243,16 @@ re-deriving it from flags. Owned by the module that owns the machine.
 ## Plan
 
 A purchasable price and interval in the server-owned catalogue: identifier,
-amount in minor units, currency, number of months and whether it may be sold.
-The client names a plan; the server reads its price and ignores any amount the
-client sends. Owned by `app/lib/billing/plans.server.ts`, which also owns UTC
-period arithmetic — adding one interval clamps the day of month so a 31st never
-rolls into the next month.
+capability tier, name, amount in minor units, currency, number of months and
+whether it may be sold. The ladder is Старт 690, Про 1 490, Бригада 2 990 and
+Бизнес 6 990 ₽ a month; every annual price is twelve months less 15%. Legacy
+identifiers (`pro-*`, `business-*`) and their old amounts stay resolvable so
+a payment or subscription does not break, and the old amount keeps its frozen
+price rather than being re-priced. The client names a plan; the server reads
+its price and ignores any amount the client sends. Owned by
+`app/lib/billing/plans.server.ts`, which also owns UTC period arithmetic —
+adding one interval clamps the day of month so a 31st never rolls into the next
+month.
 
 ## Rate limit
 

@@ -28,6 +28,7 @@ import { describeDecline } from "./dunning.server";
 import {
   entitlementGrantsAccess,
   entitlementPhase,
+  entitlementsForAccess,
   logEntitlementDecision,
   type EntitlementPhase,
 } from "./entitlement.server";
@@ -43,7 +44,16 @@ import {
 
 export type { PaymentKind, PaymentStatus, ReceiptState, SubscriptionStatus };
 
-export type SubscriptionRow = typeof subscription.$inferSelect;
+type SubscriptionRowBase = typeof subscription.$inferSelect;
+
+/**
+ * A Subscription row. `pendingPlanId` is optional in the type because test
+ * fixtures and pre-migration snapshots predate it; the database column itself
+ * is nullable and every real row has the property.
+ */
+export type SubscriptionRow = Omit<SubscriptionRowBase, "pendingPlanId"> & {
+  pendingPlanId?: string | null;
+};
 export type PaymentRow = typeof payment.$inferSelect;
 export type RefundRow = typeof refund.$inferSelect;
 
@@ -550,6 +560,7 @@ export type SubscriptionIncompletePatch = {
   cardExpiryMonth: null;
   cardExpiryYear: null;
   consentId: null;
+  pendingPlanId: null;
   retryCount: number;
   nextRetryAt: null;
   lastFailureReason: null;
@@ -587,6 +598,7 @@ export type SubscriptionActivationPatch = {
   cardExpiryYear: number | null;
   isTest: boolean;
   canceledAt: Date | null;
+  pendingPlanId: null;
   retryCount: number;
   nextRetryAt: null;
   lastFailureReason: null;
@@ -800,6 +812,7 @@ function incompleteSubscriptionPatch(
     cardExpiryMonth: null,
     cardExpiryYear: null,
     consentId: null,
+    pendingPlanId: null,
     retryCount: 0,
     nextRetryAt: null,
     lastFailureReason: null,
@@ -913,6 +926,7 @@ export function transitionSubscription({
           cardExpiryYear: card?.expiryYear ?? null,
           isTest: event.isTest,
           canceledAt: keepCancellation ? (row.canceledAt ?? event.now) : null,
+          pendingPlanId: null,
           retryCount: 0,
           nextRetryAt: null,
           lastFailureReason: null,
@@ -1115,6 +1129,59 @@ export async function getSubscriptionForUser(
     .limit(1);
 
   return row ?? null;
+}
+
+/**
+ * Record the payer's choice for the next period. Nothing is charged and the
+ * current plan, amount and period stay exactly as they are: the renewal pass
+ * charges the pending plan only when the next period actually starts. The
+ * conditional update refuses a row that is not active or is already
+ * cancelling, so a scheduled downgrade cannot revive a stopped subscription.
+ */
+export async function schedulePlanChange(
+  userId: string,
+  planId: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const updated = await db
+    .update(subscription)
+    .set({ pendingPlanId: planId, updatedAt: now })
+    .where(
+      and(
+        eq(subscription.userId, userId),
+        eq(subscription.status, "active"),
+        eq(subscription.cancelAtPeriodEnd, false),
+      ),
+    )
+    .run();
+
+  return updated.changes > 0;
+}
+
+/** Forget a scheduled change; the current plan keeps renewing. */
+export async function clearPendingPlanChange(
+  userId: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const [existing] = await db
+    .select({ pendingPlanId: subscription.pendingPlanId })
+    .from(subscription)
+    .where(
+      and(eq(subscription.userId, userId), eq(subscription.status, "active")),
+    )
+    .limit(1);
+
+  if (!existing?.pendingPlanId) return false;
+
+  await db
+    .update(subscription)
+    .set({ pendingPlanId: null, updatedAt: now })
+    .where(
+      and(eq(subscription.userId, userId), eq(subscription.status, "active")),
+    )
+    .run();
+
+  return true;
 }
 
 export async function getSubscriptionById(
@@ -2029,7 +2096,13 @@ export type BillingPageState = {
   cancelAtPeriodEnd: boolean;
   card: BillingCardView | null;
   isTest: boolean;
+  /**
+   * Paid access now. Derived from the Entitlements map, so the page's "paid vs
+   * free" decision and the feature gates cannot disagree.
+   */
   hasProAccess: boolean;
+  /** The plan chosen for the next period, if the payer scheduled a change. */
+  pendingPlanId?: string | null;
   /** The provider's stored decline reason, verbatim, for support. */
   failureReason: string | null;
   /** The same reason as a sentence the page can render. */
@@ -2109,6 +2182,7 @@ export async function getBillingState(
       card: null,
       isTest: false,
       hasProAccess: false,
+      pendingPlanId: null,
       failureReason: null,
       failureMessage: null,
       attemptCount: 0,
@@ -2129,6 +2203,7 @@ export async function getBillingState(
     dunningDays: config.dunningDays,
     graceMs: config.entitlementGraceMinutes * 60_000,
   });
+  const entitlements = entitlementsForAccess(row.planId, entitlement);
 
   logEntitlementDecision(phase.name, entitlement);
 
@@ -2157,7 +2232,8 @@ export async function getBillingState(
           }
         : null,
     isTest: phase.isTest,
-    hasProAccess: entitlementGrantsAccess(entitlement),
+    hasProAccess: entitlements.tier !== "free",
+    pendingPlanId: row.pendingPlanId ?? null,
     failureReason: phase.failureReason,
     failureMessage: describeDecline(phase.failureReason),
     attemptCount: row.retryCount,

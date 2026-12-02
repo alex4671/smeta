@@ -85,6 +85,12 @@ export const subscription = sqliteTable(
     cardExpiryMonth: integer("card_expiry_month"),
     cardExpiryYear: integer("card_expiry_year"),
     consentId: text("consent_id"),
+    /**
+     * The plan the payer chose for the period after this one. Null means the
+     * current plan renews. The column is additive: a row written before it
+     * existed simply has no scheduled change.
+     */
+    pendingPlanId: text("pending_plan_id"),
     retryCount: integer("retry_count").default(0).notNull(),
     nextRetryAt: timestamp("next_retry_at"),
     lastFailureReason: text("last_failure_reason"),

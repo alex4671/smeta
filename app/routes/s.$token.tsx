@@ -16,8 +16,9 @@ import IconPhone from "@tabler/icons-react/icons/IconPhone";
 
 import type { Route } from "./+types/s.$token";
 import { consumeShareRateLimit } from "../lib/auth/rate-limit.server";
-import { hasProAccess } from "../lib/billing/entitlement.server";
+import { getEntitlements } from "../lib/billing/entitlement.server";
 import { getEstimateForUser } from "../lib/estimates/estimates.server";
+import { pdfAccessFromEntitlements } from "../lib/estimates/pdf-access";
 import {
   buildEstimatePdfView,
   SERVICE_ATTRIBUTION,
@@ -107,11 +108,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!estimate) notFound();
 
   const profile = await getProfileForUser(share.userId);
-  const pro = await hasProAccess(share.userId);
+  const entitlements = await getEntitlements(share.userId);
 
   return {
     token: params.token,
-    estimate: buildEstimatePdfView(estimate, profile, { pro }),
+    estimate: buildEstimatePdfView(
+      estimate,
+      profile,
+      pdfAccessFromEntitlements(entitlements),
+    ),
   };
 }
 

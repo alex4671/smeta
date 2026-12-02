@@ -38,12 +38,14 @@ import {
 import { cancelNowWithRefund, type CancelNowOutcome } from "./refunds.server";
 import {
   cancelAtPeriodEnd,
+  clearPendingPlanChange,
   getSubscriptionForUser,
   prepareIncompleteSubscription,
   prepareRecoverySubscription,
   removePaymentMethod,
   resumeSubscription,
   resumeSubscriptionCheck,
+  schedulePlanChange,
   updateSubscription,
   type BillingTransaction,
   type PaymentRow,
@@ -75,6 +77,8 @@ export type BillingOutcome =
  */
 const intents = z.enum([
   "checkout",
+  "schedule-plan-change",
+  "clear-plan-change",
   "cancel-at-period-end",
   "cancel-now",
   "remove-card",
@@ -476,6 +480,68 @@ export async function runBillingAction(
   const config = billingConfig();
 
   switch (parsedIntent.data) {
+    // Scheduling is deliberately not a checkout: it writes one identifier and
+    // returns, so a planned next period cannot charge the card today.
+    case "schedule-plan-change": {
+      const plan = getPlan(formString(formData, "planId"));
+
+      if (!plan) {
+        return result({ error: "Выберите тариф." }, 400);
+      }
+
+      if (!isPlanEnabled(plan, config)) {
+        return result({ error: "Этот тариф недоступен." }, 400);
+      }
+
+      const existing = await getSubscriptionForUser(userId);
+
+      if (
+        !existing ||
+        existing.status !== "active" ||
+        existing.cancelAtPeriodEnd
+      ) {
+        return result(
+          {
+            error:
+              "Смена тарифа доступна только для активной подписки без отмены.",
+          },
+          400,
+        );
+      }
+
+      if (
+        existing.planId === plan.id &&
+        existing.amountMinor === plan.amountMinor
+      ) {
+        return result({ error: "Этот тариф уже действует." }, 400);
+      }
+
+      const scheduled = await schedulePlanChange(userId, plan.id);
+
+      if (!scheduled) {
+        return result(
+          { error: "Смена тарифа недоступна. Обновите страницу." },
+          409,
+        );
+      }
+
+      return result({
+        ok:
+          plan.name +
+          " начнёт действовать со следующего периода. Сейчас ничего не списывается.",
+      });
+    }
+
+    case "clear-plan-change": {
+      const cleared = await clearPendingPlanChange(userId);
+
+      return result({
+        ok: cleared
+          ? "Запланированная смена тарифа отменена. Продлится текущий тариф."
+          : "Запланированной смены тарифа нет.",
+      });
+    }
+
     case "checkout": {
       const plan = getPlan(formString(formData, "planId") || "pro-monthly");
 
@@ -510,7 +576,8 @@ export async function runBillingAction(
       if (existing && existing.status === "active") {
         return result(
           {
-            error: "У вас уже есть доступ Про. Управляйте им на этой странице.",
+            error:
+              "У вас уже есть активная подписка. Управляйте ею на этой странице.",
           },
           400,
         );
@@ -569,7 +636,8 @@ export async function runBillingAction(
       if (prepared.kind === "active") {
         return result(
           {
-            error: "У вас уже есть доступ Про. Управляйте им на этой странице.",
+            error:
+              "У вас уже есть активная подписка. Управляйте ею на этой странице.",
           },
           400,
         );
@@ -619,7 +687,7 @@ export async function runBillingAction(
 
         switch (settled.status) {
           case "active":
-            return result({ ok: "Про активирован." });
+            return result({ ok: plan.name + " активирован." });
 
           case "pending":
             billingLog("checkout.reused", {
@@ -700,7 +768,8 @@ export async function runBillingAction(
       if (prepared.kind === "active") {
         return result(
           {
-            error: "У вас уже есть доступ Про. Управляйте им на этой странице.",
+            error:
+              "У вас уже есть активная подписка. Управляйте ею на этой странице.",
           },
           400,
         );
@@ -821,7 +890,7 @@ export async function runBillingAction(
         );
 
         if (outcome.status === "active") {
-          return result({ ok: "Про активирован." });
+          return result({ ok: plan.name + " активирован." });
         }
 
         if (outcome.status === "card_not_saved") {
