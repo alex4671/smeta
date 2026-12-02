@@ -6,6 +6,7 @@ import { AccountBillingSection } from "../components/AccountBillingSection";
 import { AccountDataSection } from "../components/AccountDataSection";
 import { AccountDeleteSection } from "../components/AccountDeleteSection";
 import { AccountEmailSection } from "../components/AccountEmailSection";
+import { AccountNotificationsSection } from "../components/AccountNotificationsSection";
 import { AccountPasswordSection } from "../components/AccountPasswordSection";
 import { AccountProfileSection } from "../components/AccountProfileSection";
 import { AccountSessionsSection } from "../components/AccountSessionsSection";
@@ -28,6 +29,7 @@ import { billingConfig } from "../lib/billing/config.server";
 import { autopaymentConsentLabel } from "../lib/billing/consent.server";
 import { formatRub } from "../lib/billing/plans.server";
 import { getBillingState } from "../lib/billing/subscription.server";
+import { getNotificationPreferences } from "../lib/notifications/preferences.server";
 import { submissionPhase } from "../lib/utils/forms";
 
 export function meta() {
@@ -39,11 +41,13 @@ export function meta() {
 
 export async function loader({ context }: Route.LoaderArgs) {
   const session = requireSession(context);
-  const [sessions, hasPassword, billing] = await Promise.all([
-    listSessionsForUser(session.user.id, session.session.token),
-    userHasPassword(session.user.id),
-    getBillingState(session.user.id),
-  ]);
+  const [sessions, hasPassword, billing, notificationPreferences] =
+    await Promise.all([
+      listSessionsForUser(session.user.id, session.session.token),
+      userHasPassword(session.user.id),
+      getBillingState(session.user.id),
+      getNotificationPreferences(session.user.id),
+    ]);
 
   // The page renders these two machines, not the booleans behind them. The
   // deletion phase is the same rule prepareAccountDeletion applies on submit.
@@ -78,6 +82,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     actions,
     notice,
     resumeTerms: autopaymentConsentLabel(),
+    notificationPreferences,
     // Formatted in the loader: the .server module stays out of the client
     // bundle, exactly like the billing page's price labels.
     refundHistory: ownedRefunds.map((entry) => ({
@@ -126,6 +131,7 @@ export default function Account({
     actions,
     notice,
     resumeTerms,
+    notificationPreferences,
     refundHistory,
   } = loaderData;
   const changesPassword = password.phase === "change";
@@ -178,6 +184,11 @@ export default function Account({
         <AccountEmailSection
           email={user.email}
           verification={verification}
+          submission={submission}
+        />
+
+        <AccountNotificationsSection
+          preferences={notificationPreferences}
           submission={submission}
         />
 

@@ -165,6 +165,32 @@ nothing unless the provider reports the method as saved with an identifier.
 Owned by `app/lib/billing/checkout.server.ts`; it is one kind of payment row,
 the other being a renewal.
 
+## Notification
+
+One product event and its per-channel deliveries, owned by
+`app/lib/notifications/outbox.server.ts` and
+`app/lib/db/notifications-schema.ts`. An event is unique on type plus object
+id, so re-emitting the same type for the same object writes no second row. An
+event creates one delivery per channel (`email`, `telegram`, `push`), and a
+delivery is unique on event plus channel. Its states are `pending`, `claimed`,
+`sent`, `failed` and `skipped`. A tick claims a due delivery under a lease
+(`claimedAt`, `leaseUntil`, `claimToken`), increments `attempts`, sends, and
+settles it; an expired lease becomes due again, while the provider idempotency
+key (the delivery id) prevents a second message. A skip is terminal and carries
+a named reason such as `unconfigured`, `channel_disabled` or `no_recipient`.
+Failures retry from a shared backoff ladder and become terminal after the
+attempt budget. The outbox is separate from `billing_event`: billing mail keeps
+its own claim rules, and product notifications never send billing mail.
+
+## Notification digest
+
+One email that batches every due event email for a user inside a fixed window,
+owned by the notification outbox. The window is an epoch-based bucket, so the
+user gets at most one digest per period; included deliveries are marked `sent`
+with the same `digestId`, and the idempotency key is the user plus the window,
+so a retry cannot send a second digest. Telegram and push keep their individual
+delivery path.
+
 ## Password reset
 
 The recovery flow behind `/forgot-password` and `/reset-password`: a generic

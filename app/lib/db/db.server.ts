@@ -7,6 +7,7 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as authSchema from "./schema";
 import * as billingSchema from "./billing-schema";
 import * as estimatesSchema from "./estimates-schema";
+import * as notificationsSchema from "./notifications-schema";
 import * as priceListSchema from "./price-list-schema";
 
 const databaseUrl = process.env.DATABASE_URL ?? "./data/app.db";
@@ -32,6 +33,7 @@ export const schema = {
   ...billingSchema,
   ...estimatesSchema,
   ...priceListSchema,
+  ...notificationsSchema,
 };
 
 export const db = drizzle({ client, schema });
