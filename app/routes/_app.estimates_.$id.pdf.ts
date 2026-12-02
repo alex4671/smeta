@@ -2,11 +2,14 @@ import type { Route } from "./+types/_app.estimates_.$id.pdf";
 import { requireUser } from "../lib/auth/session.server";
 import { getEntitlements } from "../lib/billing/entitlement.server";
 import { getEstimateForUser } from "../lib/estimates/estimates.server";
+import { getEstimateRevisionForUser } from "../lib/estimates/revisions.server";
+import { revisionSnapshotToPdfSource } from "../lib/estimates/revisions";
 import { pdfAccessFromEntitlements } from "../lib/estimates/pdf-access";
 import {
   buildEstimatePdfView,
   estimatePdfFilename,
   pdfContentDisposition,
+  type PdfEstimateSource,
 } from "../lib/estimates/pdf-view";
 import { renderEstimatePdf } from "../lib/estimates/pdf.server";
 import { getProfileForUser } from "../lib/profile/profile.server";
@@ -40,15 +43,37 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     });
   }
 
+  // ?revision=<id> renders the immutable snapshot instead of the live rows.
+  // This is the seam the approval record uses; the access check is the same.
+  const revisionId = new URL(request.url).searchParams.get("revision");
+  let document: PdfEstimateSource = estimate;
+
+  if (revisionId) {
+    const revision = await getEstimateRevisionForUser(
+      user.id,
+      params.id,
+      revisionId,
+    );
+
+    if (!revision) {
+      throw new Response("Версия не найдена", {
+        status: 404,
+        statusText: "Not Found",
+      });
+    }
+
+    document = revisionSnapshotToPdfSource(revision.snapshot);
+  }
+
   const profile = await getProfileForUser(user.id);
   const entitlements = await getEntitlements(user.id);
   const view = buildEstimatePdfView(
-    estimate,
+    document,
     profile,
     pdfAccessFromEntitlements(entitlements),
   );
   const buffer = await renderEstimatePdf(view);
-  const filename = estimatePdfFilename(estimate);
+  const filename = estimatePdfFilename(document);
 
   const headers = {
     "Content-Type": "application/pdf",

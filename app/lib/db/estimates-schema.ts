@@ -169,6 +169,52 @@ export const estimateItem = sqliteTable(
 );
 
 /**
+ * An immutable snapshot of a whole estimate. The document itself is stored as
+ * JSON so a later edit or a hard delete of the live estimate cannot change
+ * what was sent. The number is monotonic per estimate; the snapshot keeps the
+ * live section and line identifiers, so comparisons and restores can match a
+ * line across versions even after rows are recreated.
+ */
+export const estimateRevision = sqliteTable(
+  "estimate_revision",
+  {
+    id: text("id").primaryKey(),
+    /**
+     * The live document this version belongs to. Null after the estimate is
+     * hard-deleted: the snapshot itself survives, so an approval or an act
+     * that references the version keeps its evidence. The number is still
+     * monotonic per document while the document exists.
+     */
+    estimateId: text("estimate_id").references(() => estimate.id, {
+      onDelete: "set null",
+    }),
+    /** The user who saved the version; author of the immutable snapshot. */
+    authorUserId: text("author_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** 1, 2, 3… within one estimate. Never reused, even after a delete. */
+    number: integer("number").notNull(),
+    /** Optional human note; an empty string renders as "Версия N". */
+    label: text("label").default("").notNull(),
+    /** manual | send | restore; the later send/approval flows reuse the value. */
+    kind: text("kind").default("manual").notNull(),
+    /** The immutable EstimateRevisionSnapshot as JSON. */
+    snapshot: text("snapshot").notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("estimate_revision_estimate_number_unique").on(
+      table.estimateId,
+      table.number,
+    ),
+    index("estimate_revision_estimate_created_idx").on(
+      table.estimateId,
+      table.createdAt,
+    ),
+  ],
+);
+
+/**
  * One public link to an estimate. Only the SHA-256 hash of the token is
  * stored, so the full URL is shown once when the link is issued. Revoking sets
  * `revokedAt`; the partial unique index allows one active link per estimate

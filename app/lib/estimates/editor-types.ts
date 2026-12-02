@@ -1,4 +1,17 @@
 /** The data every editor intent returns to its fetcher. */
+
+/** One version row the editor panel lists; labels are already formatted. */
+export type EditorRevision = {
+  id: string;
+  number: number;
+  /** Optional author note; empty when the version has only its number. */
+  note: string;
+  kind: "manual" | "send" | "restore";
+  authorName: string;
+  createdAtLabel: string;
+  totalLabel: string;
+};
+
 export type EditorActionData = {
   ok?: string;
   error?: string;
@@ -9,6 +22,8 @@ export type EditorActionData = {
    * only moment the address can be copied.
    */
   shareUrl?: string;
+  /** The result of a compare request; the versions panel renders it in place. */
+  comparison?: import("./revisions").EstimateRevisionComparison;
 };
 
 /**

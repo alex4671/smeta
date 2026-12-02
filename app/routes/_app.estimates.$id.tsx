@@ -32,6 +32,7 @@ import {
 } from "../components/estimate/EstimateItemRow";
 import { EstimateMetaForm } from "../components/estimate/EstimateMetaForm";
 import { EstimateSectionCard } from "../components/estimate/EstimateSectionCard";
+import { EstimateVersionsPanel } from "../components/estimate/EstimateVersionsPanel";
 import { ShareLinkPanel } from "../components/estimate/ShareLinkPanel";
 import { EstimateDeleteButton } from "../components/EstimateDeleteButton";
 import { EstimatePaywall } from "../components/EstimatePaywall";
@@ -61,6 +62,13 @@ import {
   updateEstimateMeta,
 } from "../lib/estimates/estimates.server";
 import { collectUnitOptions } from "../lib/estimates/history";
+import { REVISION_LABEL_MAX } from "../lib/estimates/revisions";
+import {
+  compareEstimateRevisions,
+  createEstimateRevision,
+  listEstimateRevisions,
+  restoreEstimateRevision,
+} from "../lib/estimates/revisions.server";
 import { listHistorySuggestions } from "../lib/estimates/history.server";
 import {
   COMMON_UNITS,
@@ -209,13 +217,30 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   // Another user's row and a missing row are deliberately the same answer.
   if (!estimate) notFound();
 
-  const [share, history, priceList] = await Promise.all([
+  const [share, history, priceList, revisionEntries] = await Promise.all([
     getShareLinkStatus(user.id, params.id),
     listHistorySuggestions(user.id),
     listPriceItems(user.id),
+    listEstimateRevisions(user.id, params.id),
   ]);
 
   return {
+    revisions: (revisionEntries ?? []).map(
+      ({ revision, snapshot, authorName }) => ({
+        id: revision.id,
+        number: revision.number,
+        note: revision.label,
+        kind:
+          revision.kind === "send"
+            ? ("send" as const)
+            : revision.kind === "restore"
+              ? ("restore" as const)
+              : ("manual" as const),
+        authorName,
+        createdAtLabel: formatRuDate(revision.createdAt),
+        totalLabel: formatRub(snapshot.totals.totalMinor),
+      }),
+    ),
     // Only active positions reach the browser, so an archived one cannot be
     // inserted even by a hand-written POST.
     priceItems: priceList.map((item) => ({
@@ -244,6 +269,14 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     },
     estimate: {
       ...estimate,
+      /**
+       * Changes only when a version is restored. The editor body is keyed by
+       * it so the uncontrolled inputs remount with the snapshot values; an
+       * ordinary autosave keeps the same key and the focus.
+       */
+      restoreKey:
+        revisionEntries?.find((entry) => entry.revision.kind === "restore")
+          ?.revision.id ?? "live",
       documentDateInput: formatDateInput(estimate.documentDate),
       validUntilInput: formatDateInput(estimate.validUntil),
       subtotalLabel: formatRub(estimate.subtotalMinor),
@@ -294,6 +327,9 @@ const intentSchema = z.enum([
   "duplicate-estimate",
   "create-share-link",
   "revoke-share-link",
+  "save-revision",
+  "compare-revisions",
+  "restore-revision",
 ]);
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -580,15 +616,83 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
       return ok("Ссылка отозвана.");
     }
+
+    case "save-revision": {
+      const rawLabel = formData.get("label");
+      const label = typeof rawLabel === "string" ? rawLabel.trim() : "";
+
+      if (label.length > REVISION_LABEL_MAX) {
+        return badRequest(
+          `Название версии не длиннее ${REVISION_LABEL_MAX} символов.`,
+        );
+      }
+
+      if (!(await createEstimateRevision(user.id, params.id, { label }))) {
+        notFound();
+      }
+
+      return ok("Версия сохранена.");
+    }
+
+    case "compare-revisions": {
+      const fromRevisionId = requiredId(formData, "fromRevisionId");
+      const toRevisionId = requiredId(formData, "toRevisionId");
+
+      if (!fromRevisionId || !toRevisionId) {
+        return badRequest("Выберите две версии.");
+      }
+
+      if (fromRevisionId === toRevisionId) {
+        return badRequest("Выберите две разные версии.");
+      }
+
+      const comparison = await compareEstimateRevisions(
+        user.id,
+        params.id,
+        fromRevisionId,
+        toRevisionId,
+      );
+
+      if (!comparison) notFound();
+
+      return data({ ok: "Сравнение готово.", comparison });
+    }
+
+    case "restore-revision": {
+      const revisionId = requiredId(formData, "revisionId");
+
+      if (!revisionId) return badRequest("Выберите версию.");
+
+      const restored = await restoreEstimateRevision(
+        user.id,
+        params.id,
+        revisionId,
+      );
+
+      if (!restored) notFound();
+
+      return ok(
+        `Версия восстановлена. Сохранена новая версия №${restored.revision.number}.`,
+      );
+    }
   }
 }
 
-export default function EstimateEditor({
-  loaderData,
-  actionData,
-}: Route.ComponentProps) {
-  const { estimate, itemSuggestions, unitOptions, share, priceItems } =
-    loaderData;
+export default function EstimateEditor(props: Route.ComponentProps) {
+  return (
+    <EstimateEditorBody key={props.loaderData.estimate.restoreKey} {...props} />
+  );
+}
+
+function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
+  const {
+    estimate,
+    itemSuggestions,
+    unitOptions,
+    share,
+    priceItems,
+    revisions,
+  } = loaderData;
   const paywall = estimatePaywallFrom(actionData);
   const navigation = useNavigation();
   const fetchers = useFetchers();
@@ -611,7 +715,8 @@ export default function EstimateEditor({
         intent === "rename-section" ||
         intent === "set-adjustment" ||
         intent === "insert-price-item" ||
-        intent === "attach-material")
+        intent === "attach-material" ||
+        intent === "restore-revision")
     );
   });
   const [drafts, setDrafts] = useState<Record<string, ItemNumberDraft>>({});
@@ -948,6 +1053,12 @@ export default function EstimateEditor({
             action={actionPath}
             active={share.active}
             actionData={actionData}
+          />
+
+          <EstimateVersionsPanel
+            action={actionPath}
+            revisions={revisions}
+            saving={savingEstimate}
           />
 
           <AdjustmentPanel

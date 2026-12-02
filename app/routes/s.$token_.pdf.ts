@@ -2,11 +2,14 @@ import type { Route } from "./+types/s.$token_.pdf";
 import { consumeShareRateLimit } from "../lib/auth/rate-limit.server";
 import { getEntitlements } from "../lib/billing/entitlement.server";
 import { getEstimateForUser } from "../lib/estimates/estimates.server";
+import { getEstimateRevisionForUser } from "../lib/estimates/revisions.server";
+import { revisionSnapshotToPdfSource } from "../lib/estimates/revisions";
 import { pdfAccessFromEntitlements } from "../lib/estimates/pdf-access";
 import {
   buildEstimatePdfView,
   estimatePdfFilename,
   pdfContentDisposition,
+  type PdfEstimateSource,
 } from "../lib/estimates/pdf-view";
 import { renderEstimatePdf } from "../lib/estimates/pdf.server";
 import { resolveShareLink } from "../lib/estimates/share-token.server";
@@ -68,15 +71,30 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   if (!estimate) notFound();
 
+  const revisionId = new URL(request.url).searchParams.get("revision");
+  let document: PdfEstimateSource = estimate;
+
+  if (revisionId) {
+    const revision = await getEstimateRevisionForUser(
+      share.userId,
+      share.estimateId,
+      revisionId,
+    );
+
+    if (!revision) notFound();
+
+    document = revisionSnapshotToPdfSource(revision.snapshot);
+  }
+
   const profile = await getProfileForUser(share.userId);
   const entitlements = await getEntitlements(share.userId);
   const view = buildEstimatePdfView(
-    estimate,
+    document,
     profile,
     pdfAccessFromEntitlements(entitlements),
   );
   const buffer = await renderEstimatePdf(view);
-  const filename = estimatePdfFilename(estimate);
+  const filename = estimatePdfFilename(document);
 
   const headers = {
     ...SHARE_PDF_HEADERS,

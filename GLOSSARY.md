@@ -130,6 +130,21 @@ margin. Owned by `computeEstimateMoney` in `app/lib/estimates/totals.ts`;
 `computeEstimateDocument` remains the client-only arithmetic shared with the
 PDF and the public page.
 
+## Estimate revision
+
+An immutable snapshot of a whole estimate at one moment: document fields,
+sections, every line (including material links, purchase cost and client
+visibility), the adjustment and the totals that were shown. It is stored as
+JSON, not as live rows, so editing or deleting the document never changes a
+saved version; deleting the estimate leaves the snapshot readable by its id for
+an approval or an act. A revision carries a monotonic number per estimate, an
+optional note, its author and a timestamp. Lines are matched across versions by
+their stable line id, which snapshot creation preserves and restore writes back,
+so a comparison follows the same line through edits and restores. Restoring
+applies the snapshot in one transaction and appends a new revision instead of
+rewriting history. Owned by `app/lib/estimates/revisions.ts` (pure snapshot,
+comparison and PDF source) and `revisions.server.ts` (storage and restore).
+
 ## Material of a work
 
 A material position attached to a work price item with a norm per unit of the

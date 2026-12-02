@@ -18,11 +18,14 @@ import type { Route } from "./+types/s.$token";
 import { consumeShareRateLimit } from "../lib/auth/rate-limit.server";
 import { getEntitlements } from "../lib/billing/entitlement.server";
 import { getEstimateForUser } from "../lib/estimates/estimates.server";
+import { getEstimateRevisionForUser } from "../lib/estimates/revisions.server";
+import { revisionSnapshotToPdfSource } from "../lib/estimates/revisions";
 import { pdfAccessFromEntitlements } from "../lib/estimates/pdf-access";
 import {
   buildEstimatePdfView,
   SERVICE_ATTRIBUTION,
   type EstimatePdfView,
+  type PdfEstimateSource,
 } from "../lib/estimates/pdf-view";
 import { resolveShareLink } from "../lib/estimates/share-token.server";
 import { getProfileForUser } from "../lib/profile/profile.server";
@@ -107,13 +110,30 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // The link cascades away with its estimate; a stray row is still a 404.
   if (!estimate) notFound();
 
+  // A share link can point at one version (?revision=<id>); approval will use
+  // the same lookup. Only versions of this shared estimate resolve.
+  const revisionId = new URL(request.url).searchParams.get("revision");
+  let document: PdfEstimateSource = estimate;
+
+  if (revisionId) {
+    const revision = await getEstimateRevisionForUser(
+      share.userId,
+      share.estimateId,
+      revisionId,
+    );
+
+    if (!revision) notFound();
+
+    document = revisionSnapshotToPdfSource(revision.snapshot);
+  }
+
   const profile = await getProfileForUser(share.userId);
   const entitlements = await getEntitlements(share.userId);
 
   return {
     token: params.token,
     estimate: buildEstimatePdfView(
-      estimate,
+      document,
       profile,
       pdfAccessFromEntitlements(entitlements),
     ),
