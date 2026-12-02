@@ -101,6 +101,7 @@ export function AdjustmentPanel({
           ref={autosave.formRef}
           method="post"
           action={action}
+          data-draft-key="adjustment"
           onSubmit={(event) => {
             event.preventDefault();
             autosave.submitNow();

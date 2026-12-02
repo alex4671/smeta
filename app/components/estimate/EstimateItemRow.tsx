@@ -20,7 +20,10 @@ import type { EditorActionData } from "../../lib/estimates/editor-types";
 import type { HistorySuggestion } from "../../lib/estimates/history";
 import { lineTotalMinor } from "../../lib/estimates/totals";
 import { formatRublesInput, parseRubMinor } from "../../lib/utils/money";
-import { parseQuantityMilli } from "../../lib/utils/quantity";
+import {
+  formatQuantityMilli,
+  parseQuantityMilli,
+} from "../../lib/utils/quantity";
 import { Notification } from "../Notification";
 import { SaveStatus } from "./SaveStatus";
 
@@ -159,6 +162,28 @@ export function EstimateItemRow({
     change();
   };
 
+  /**
+   * Phone-speed quantity without opening the keyboard: +1 for another unit
+   * and ×2 for a doubled surface. The same parser and formatter as typed
+   * input are used, so the stored thousandths never go through a float.
+   */
+  const bumpQuantity = (mode: "one" | "double") => {
+    const form = autosave.formRef.current;
+    if (!form) return;
+
+    const input = form.elements.namedItem("quantity");
+
+    if (!(input instanceof HTMLInputElement)) return;
+
+    const current = parseQuantityMilli(input.value) ?? 0;
+    const next = mode === "one" ? current + 1000 : current * 2;
+
+    if (!Number.isSafeInteger(next)) return;
+
+    input.value = formatQuantityMilli(next);
+    change();
+  };
+
   const blur = () => {
     if (autosave.dirtyRef.current) autosave.submitNow();
   };
@@ -231,6 +256,7 @@ export function EstimateItemRow({
           ref={autosave.formRef}
           method="post"
           action={action}
+          data-draft-key={"item:" + item.id}
           onSubmit={(event) => {
             event.preventDefault();
             autosave.submitNow();
@@ -278,6 +304,28 @@ export function EstimateItemRow({
                 styles={TOUCH_INPUT}
                 required
               />
+              <Group gap={4} mt={4} wrap="nowrap">
+                <Button
+                  type="button"
+                  variant="light"
+                  size="compact-sm"
+                  onClick={() => bumpQuantity("one")}
+                  aria-label="Увеличить количество на 1"
+                  style={{ minHeight: 44 }}
+                >
+                  +1
+                </Button>
+                <Button
+                  type="button"
+                  variant="light"
+                  size="compact-sm"
+                  onClick={() => bumpQuantity("double")}
+                  aria-label="Удвоить количество"
+                  style={{ minHeight: 44 }}
+                >
+                  ×2
+                </Button>
+              </Group>
             </Grid.Col>
             <Grid.Col span={{ base: 6, sm: 2 }}>
               <TextInput

@@ -177,13 +177,23 @@ export default function PriceList({
               Работы и материалы, которые можно вставить в смету в два клика.
             </Text>
           </Stack>
-          <Button
-            component={Link}
-            to="/price-list/new"
-            style={{ minHeight: 44 }}
-          >
-            Новая позиция
-          </Button>
+          <Group gap="sm" wrap="wrap">
+            <Button
+              component={Link}
+              to="/price-list/import"
+              variant="default"
+              style={{ minHeight: 44 }}
+            >
+              Импорт из файла
+            </Button>
+            <Button
+              component={Link}
+              to="/price-list/new"
+              style={{ minHeight: 44 }}
+            >
+              Новая позиция
+            </Button>
+          </Group>
         </Group>
 
         {actionData && "error" in actionData ? (

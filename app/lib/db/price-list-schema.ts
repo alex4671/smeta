@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  blob,
   index,
   integer,
   sqliteTable,
@@ -76,5 +77,111 @@ export const priceItem = sqliteTable(
       table.archivedAt,
     ),
     index("price_item_userId_category_idx").on(table.userId, table.category),
+  ],
+);
+
+/**
+ * An import is a job, not a request-scoped form. The uploaded bytes, the
+ * column mapping and the parsed rows belong to it while the user looks at the
+ * preview, so confirming can write exactly what was reviewed and cancelling
+ * can delete one row. A file larger than the inline limit is parsed and
+ * written by the in-process import tick, exactly like the billing clock, so a
+ * slow import never holds an HTTP request.
+ */
+export type PriceImportState =
+  | "pending"
+  | "processing"
+  | "ready"
+  | "writing"
+  | "completed"
+  | "failed";
+
+export type PriceImportRowStatus = "ok" | "duplicate" | "error";
+
+/** What to do with a row whose key already exists. The form must send one. */
+export type PriceImportDuplicatePolicy = "skip" | "update";
+
+export const priceImportJob = sqliteTable(
+  "price_import_job",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    fileName: text("file_name").notNull(),
+    /** csv | xlsx, decided from the bytes, not from the client's claim. */
+    format: text("format").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    /** The source file, kept only for the lifetime of the job. */
+    source: blob("source", { mode: "buffer" }).notNull(),
+    /** JSON array of the header cells. */
+    headers: text("headers").notNull(),
+    /** JSON column map; null until a guess or the user's choice exists. */
+    mapping: text("mapping"),
+    /** The CSV delimiter that was detected, for the report. */
+    delimiter: text("delimiter"),
+    /** work | material used when the file has no kind column. */
+    defaultKind: text("default_kind").notNull(),
+    state: text("state").$type<PriceImportState>().default("pending").notNull(),
+    duplicatePolicy:
+      text("duplicate_policy").$type<PriceImportDuplicatePolicy>(),
+    totalRows: integer("total_rows").default(0).notNull(),
+    okRows: integer("ok_rows").default(0).notNull(),
+    duplicateRows: integer("duplicate_rows").default(0).notNull(),
+    errorRows: integer("error_rows").default(0).notNull(),
+    writtenRows: integer("written_rows").default(0).notNull(),
+    updatedRows: integer("updated_rows").default(0).notNull(),
+    skippedRows: integer("skipped_rows").default(0).notNull(),
+    failureReason: text("failure_reason"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    processedAt: timestamp("processed_at"),
+    completedAt: timestamp("completed_at"),
+  },
+  (table) => [
+    index("price_import_job_userId_createdAt_idx").on(
+      table.userId,
+      table.createdAt,
+    ),
+    index("price_import_job_state_idx").on(table.state),
+  ],
+);
+
+/**
+ * One parsed line of the job. Keeping the parsed values (not only the error)
+ * lets the preview and the report render the same row after a reload, and
+ * `processedAt` is the batch cursor: a repeated tick never writes a line
+ * twice.
+ */
+export const priceImportRow = sqliteTable(
+  "price_import_row",
+  {
+    id: text("id").primaryKey(),
+    jobId: text("job_id")
+      .notNull()
+      .references(() => priceImportJob.id, { onDelete: "cascade" }),
+    rowNumber: integer("row_number").notNull(),
+    status: text("status").$type<PriceImportRowStatus>().notNull(),
+    kind: text("kind"),
+    name: text("name"),
+    normalizedName: text("normalized_name"),
+    unit: text("unit"),
+    priceMinor: integer("price_minor"),
+    costMinor: integer("cost_minor"),
+    category: text("category"),
+    sku: text("sku"),
+    supplier: text("supplier"),
+    error: text("error"),
+    existingItemId: text("existing_item_id"),
+    duplicateOfRow: integer("duplicate_of_row"),
+    writtenItemId: text("written_item_id"),
+    processedAt: timestamp("processed_at"),
+  },
+  (table) => [
+    index("price_import_row_jobId_rowNumber_idx").on(
+      table.jobId,
+      table.rowNumber,
+    ),
   ],
 );
