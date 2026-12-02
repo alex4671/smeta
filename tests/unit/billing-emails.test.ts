@@ -195,6 +195,7 @@ async function seedSubscription(
     cardExpiryMonth: 12,
     cardExpiryYear: 2030,
     consentId: null,
+    pendingPlanId: null,
     retryCount: values.retryCount ?? 0,
     nextRetryAt: values.nextRetryAt ?? null,
     lastFailureReason: values.lastFailureReason ?? null,

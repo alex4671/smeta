@@ -17,7 +17,7 @@ import {
 import { billingLog } from "./billing-log.server";
 import { billingConfig } from "./config.server";
 import type { ProviderPayment } from "./gateway.server";
-import { parseAmountMinor, planForAmount } from "./plans.server";
+import { getPlan, parseAmountMinor, planForAmount } from "./plans.server";
 import { refundStrayPayment } from "./refunds.server";
 import {
   getPaymentById,
@@ -335,10 +335,9 @@ export async function applyProviderPayment(
   const currentSubscription = await getSubscriptionById(row.subscriptionId);
   // The plan the payment was created for, from its frozen amount. A recovery
   // checkout does not rewrite the subscription until this payment succeeds.
-  const paidPlan =
-    row.kind === "initial"
-      ? planForAmount(row.amountMinor, row.currency)
-      : null;
+  // A legacy amount resolves to its current identifier with the amount that
+  // was charged, so activation never re-prices an old payer.
+  const paidPlan = planForAmount(row.amountMinor, row.currency);
   const initialDecision = decideActivation({
     payment: paymentFacts(row),
     subscription: currentSubscription
@@ -647,7 +646,31 @@ export async function applyProviderPayment(
       // A renewal can race a cancellation made while the charge was in
       // flight. The payer keeps the period they paid for, but the row must
       // still stop at its end rather than silently resume autopayments.
+      //
+      // The pending plan is applied only when the charged amount is exactly
+      // its catalogue price: that is the attempt the renewal pass created for
+      // it. A reused attempt from before the schedule, or a legacy frozen
+      // amount, leaves both the subscription terms and the pending choice
+      // alone, so the change simply waits for the next period.
+      const pendingPlan = settlementSubscription.pendingPlanId
+        ? getPlan(settlementSubscription.pendingPlanId)
+        : null;
+      const applyPendingPlan =
+        pendingPlan !== null &&
+        pendingPlan.amountMinor === row.amountMinor &&
+        pendingPlan.currency.toUpperCase() === row.currency.toUpperCase();
+
       subscriptionPatch = {
+        ...(applyPendingPlan
+          ? {
+              planId: pendingPlan.id,
+              amountMinor: pendingPlan.amountMinor,
+              currency: pendingPlan.currency,
+              interval: pendingPlan.interval,
+              intervalMonths: pendingPlan.intervalMonths,
+              pendingPlanId: null,
+            }
+          : {}),
         status: "active",
         currentPeriodStart: decision.periodStart,
         currentPeriodEnd: decision.periodEnd,

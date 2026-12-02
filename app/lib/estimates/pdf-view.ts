@@ -37,14 +37,21 @@ export type PdfEstimateSource = {
 };
 
 /**
- * The owner's paid access, decided on the server with hasProAccess before this
- * pure builder runs. Pro documents are clean and may carry the contractor
- * logo; a free document carries the service attribution and never the logo.
+ * The owner's document capabilities, decided on the server from Entitlements
+ * before this pure builder runs. A document without the attribution feature
+ * is clean; one without the logo feature never carries the contractor logo.
  *
- * The default keeps the historic fixture behaviour for callers that have
- * already resolved access; every route passes the flag explicitly.
+ * `pro` is the historic shorthand kept for direct callers and fixtures: when
+ * the explicit flags are absent they follow it. Every route passes all three
+ * through `pdfAccessFromEntitlements`.
  */
-export type PdfAccess = { pro: boolean };
+export type PdfAccess = {
+  pro: boolean;
+  /** True shows the service attribution; omitted follows `!pro`. */
+  watermark?: boolean;
+  /** True allows the contractor logo; omitted follows `pro`. */
+  contractorLogo?: boolean;
+};
 
 export const SERVICE_ATTRIBUTION = "Сделано в Смете";
 
@@ -144,7 +151,10 @@ export function buildEstimatePdfView(
     phone: optional(profile?.phone),
     email: optional(profile?.email),
     address: optional(profile?.address),
-    logo: access.pro ? optional(profile?.logoDataUrl) : null,
+    logo:
+      (access.contractorLogo ?? access.pro)
+        ? optional(profile?.logoDataUrl)
+        : null,
   };
 
   const adjustment =
@@ -177,7 +187,7 @@ export function buildEstimatePdfView(
     totalLabel: formatRub(totals.totalMinor),
     contractor,
     hasContractor: Object.values(contractor).some((value) => value !== null),
-    watermark: !access.pro,
+    watermark: access.watermark ?? !access.pro,
   };
 }
 

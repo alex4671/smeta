@@ -28,6 +28,7 @@ test("sign up, see the dashboard, sign out, then sign in again", async ({
   await page
     .getByRole("textbox", { name: "Пароль", exact: true })
     .fill(password);
+  await page.locator('input[name="consent"]').check();
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
 
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -65,6 +66,7 @@ test.describe("without JavaScript", () => {
     await page
       .getByRole("textbox", { name: "Пароль", exact: true })
       .fill("password123");
+    await page.locator('input[name="consent"]').check();
     await page.getByRole("button", { name: "Создать аккаунт" }).click();
 
     await expect(page).toHaveURL(/\/dashboard$/);
@@ -86,6 +88,7 @@ test("validation errors render without creating an account", async ({
   await page
     .getByRole("textbox", { name: "Пароль", exact: true })
     .fill("short");
+  await page.locator('input[name="consent"]').check();
 
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
 

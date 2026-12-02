@@ -5,23 +5,46 @@
  * string is produced only by `formatAmountMinor`, and display formatting
  * (`formatRub`) is deterministic so a test and a page agree byte for byte.
  * A client names a plan; it never supplies a price.
+ *
+ * The ladder is Start 690, Pro 1 490, Team 2 990 and Business 6 990 ₽ a month.
+ * The legacy identifiers (`pro-*`, `business-*`) keep their names so an
+ * existing payment, subscription or refund still resolves; their prices moved
+ * with the ladder. The old amounts stay in `LEGACY_AMOUNTS` and resolve to
+ * the same plan identifiers with their frozen amount intact, so a 1 990 ₽
+ * subscription is reported as 1 990 ₽ and renews at that amount.
+ *
+ * Annual is twelve monthly payments less 15% through
+ * `annualAmountMinor`, never a second hand-written number.
  */
 
+import type { PlanTier } from "./entitlements";
 import { formatAmountMinor, formatRub, parseAmountMinor } from "../utils/money";
 
 export { formatAmountMinor, formatRub, parseAmountMinor };
 
 export type BillingInterval = "month" | "year";
 
+export type PaidPlanTier = Exclude<PlanTier, "free">;
+
 export type PlanId =
+  | "start-monthly"
+  | "start-annual"
   | "pro-monthly"
   | "pro-annual"
+  | "team-monthly"
+  | "team-annual"
   | "business-monthly"
   | "business-annual";
 
 export type Plan = {
   id: PlanId;
+  /** The capability tier, not the plan identifier. */
+  tier: PaidPlanTier;
   name: string;
+  /** A one-line landing and billing card description. */
+  description: string;
+  /** The card's selling points. UI copy only; gates use Entitlements. */
+  highlights: readonly string[];
   /** Price in integer minor units (kopeck for RUB). */
   amountMinor: number;
   currency: "RUB";
@@ -31,16 +54,59 @@ export type Plan = {
   annual: boolean;
 };
 
-/**
- * Annual prices are twelve monthly payments less 15%. Amounts are integer
- * kopeck, so 1 990 ₽ is 199 000: 199 000 x 12 x 0.85 = 2 029 800 (20 298 ₽).
- * Business keeps its old price in the catalogue and history even though it is
- * no longer offered.
- */
+/** Annual keeps the historic formula: twelve months less 15%. */
+export const ANNUAL_DISCOUNT_PERCENT = 15;
+
+export function annualAmountMinor(monthlyAmountMinor: number): number {
+  if (!Number.isSafeInteger(monthlyAmountMinor) || monthlyAmountMinor <= 0) {
+    throw new Error("A monthly amount must be a positive safe integer.");
+  }
+
+  return Math.round(
+    (monthlyAmountMinor * 12 * (100 - ANNUAL_DISCOUNT_PERCENT)) / 100,
+  );
+}
+
+const START_MONTHLY: Plan = {
+  id: "start-monthly",
+  tier: "start",
+  name: "Старт",
+  description: "Для мастера, который считает и отправляет сметы сам.",
+  highlights: [
+    "Сметы без ограничения",
+    "PDF без подписи сервиса",
+    "Логотип и контакты в документах",
+    "Прайс из прошлых позиций",
+  ],
+  amountMinor: 69_000,
+  currency: "RUB",
+  interval: "month",
+  intervalMonths: 1,
+  annual: false,
+};
+
+const START_ANNUAL: Plan = {
+  ...START_MONTHLY,
+  id: "start-annual",
+  amountMinor: annualAmountMinor(START_MONTHLY.amountMinor),
+  interval: "year",
+  intervalMonths: 12,
+  annual: true,
+};
+
 const PRO_MONTHLY: Plan = {
   id: "pro-monthly",
-  name: "Смета",
-  amountMinor: 199_000,
+  tier: "pro",
+  name: "Про",
+  description:
+    "Для небольшой бригады: варианты, материалы и больше ИИ-черновиков.",
+  highlights: [
+    "Всё из «Старта»",
+    "Варианты смет",
+    "Материалы и наценки",
+    "Двести ИИ-черновиков в месяц",
+  ],
+  amountMinor: 149_000,
   currency: "RUB",
   interval: "month",
   intervalMonths: 1,
@@ -48,10 +114,36 @@ const PRO_MONTHLY: Plan = {
 };
 
 const PRO_ANNUAL: Plan = {
+  ...PRO_MONTHLY,
   id: "pro-annual",
-  name: "Смета, год",
-  amountMinor: 2_029_800,
+  amountMinor: annualAmountMinor(PRO_MONTHLY.amountMinor),
+  interval: "year",
+  intervalMonths: 12,
+  annual: true,
+};
+
+const TEAM_MONTHLY: Plan = {
+  id: "team-monthly",
+  tier: "team",
+  name: "Бригада",
+  description: "Для бригады: согласование, акты, оплаты и общий доступ.",
+  highlights: [
+    "Всё из «Про»",
+    "Согласование с заказчиком",
+    "Акты и учёт оплат",
+    "До пяти сотрудников, фото и Telegram",
+  ],
+  amountMinor: 299_000,
   currency: "RUB",
+  interval: "month",
+  intervalMonths: 1,
+  annual: false,
+};
+
+const TEAM_ANNUAL: Plan = {
+  ...TEAM_MONTHLY,
+  id: "team-annual",
+  amountMinor: annualAmountMinor(TEAM_MONTHLY.amountMinor),
   interval: "year",
   intervalMonths: 12,
   annual: true,
@@ -59,8 +151,16 @@ const PRO_ANNUAL: Plan = {
 
 const BUSINESS_MONTHLY: Plan = {
   id: "business-monthly",
+  tier: "business",
   name: "Бизнес",
-  amountMinor: 990_000,
+  description: "Для компании: API, white-label и до двадцати сотрудников.",
+  highlights: [
+    "Всё из «Бригады»",
+    "API и интеграции",
+    "White-label без упоминания сервиса",
+    "До двадцати сотрудников",
+  ],
+  amountMinor: 699_000,
   currency: "RUB",
   interval: "month",
   intervalMonths: 1,
@@ -68,26 +168,54 @@ const BUSINESS_MONTHLY: Plan = {
 };
 
 const BUSINESS_ANNUAL: Plan = {
+  ...BUSINESS_MONTHLY,
   id: "business-annual",
-  name: "Бизнес",
-  amountMinor: 10_098_000,
-  currency: "RUB",
+  amountMinor: annualAmountMinor(BUSINESS_MONTHLY.amountMinor),
   interval: "year",
   intervalMonths: 12,
   annual: true,
 };
 
 const PLANS: Record<PlanId, Plan> = {
+  "start-monthly": START_MONTHLY,
+  "start-annual": START_ANNUAL,
   "pro-monthly": PRO_MONTHLY,
   "pro-annual": PRO_ANNUAL,
+  "team-monthly": TEAM_MONTHLY,
+  "team-annual": TEAM_ANNUAL,
   "business-monthly": BUSINESS_MONTHLY,
   "business-annual": BUSINESS_ANNUAL,
 };
+
+/**
+ * Amounts that can no longer be bought but can still settle. They resolve to
+ * the repriced identifier with the amount that was actually charged, so a
+ * legacy subscription keeps its frozen price and an old pending payment
+ * activates at what the payer saw.
+ *
+ * Every amount below is unique against the live catalogue. The test
+ * `billing-ladder` pins that uniqueness.
+ */
+const LEGACY_AMOUNTS: ReadonlyArray<{
+  amountMinor: number;
+  currency: "RUB";
+  planId: PlanId;
+}> = [
+  { amountMinor: 199_000, currency: "RUB", planId: "pro-monthly" },
+  { amountMinor: 2_029_800, currency: "RUB", planId: "pro-annual" },
+  { amountMinor: 990_000, currency: "RUB", planId: "business-monthly" },
+  { amountMinor: 10_098_000, currency: "RUB", planId: "business-annual" },
+];
 
 export function getPlan(id: string | null | undefined): Plan | null {
   if (!id) return null;
 
   return Object.hasOwn(PLANS, id) ? PLANS[id as PlanId] : null;
+}
+
+/** The capability tier of a stored identifier, for the entitlement selector. */
+export function planTier(id: string | null | undefined): PaidPlanTier | null {
+  return getPlan(id)?.tier ?? null;
 }
 
 /** The plans that may be offered right now. Annual is on unless switched off. */
@@ -102,8 +230,11 @@ export function listPlans({
 /**
  * Resolve the plan a charge was created for from the frozen amount. The
  * checkout stores the catalogue price on the pending payment; activation uses
- * it to apply the plan terms only once the payment actually succeeds. The
- * catalogue prices are unique per currency, so a match is unambiguous.
+ * it to apply the plan terms only once the payment actually succeeds.
+ *
+ * A legacy amount returns the current plan identifier with the amount that was
+ * charged. Activation and the subscription row therefore keep the frozen
+ * price instead of silently re-pricing an old payer.
  */
 export function planForAmount(
   amountMinor: number,
@@ -111,13 +242,26 @@ export function planForAmount(
 ): Plan | null {
   const normalised = currency.toUpperCase();
 
-  return (
-    Object.values(PLANS).find(
-      (plan) =>
-        plan.amountMinor === amountMinor &&
-        plan.currency.toUpperCase() === normalised,
-    ) ?? null
+  const current = Object.values(PLANS).find(
+    (plan) =>
+      plan.amountMinor === amountMinor &&
+      plan.currency.toUpperCase() === normalised,
   );
+
+  if (current) return current;
+
+  const legacy = LEGACY_AMOUNTS.find(
+    (entry) =>
+      entry.amountMinor === amountMinor &&
+      entry.currency.toUpperCase() === normalised,
+  );
+
+  if (!legacy) return null;
+
+  return {
+    ...PLANS[legacy.planId],
+    amountMinor: legacy.amountMinor,
+  };
 }
 
 /** Whether this plan may be sold under the current switches. */
@@ -147,18 +291,9 @@ export function monthWord(months: number): string {
 }
 
 /**
- * The sellable plans, in the order the page shows them. Business stays in the
- * catalogue so existing subscriptions, payments and refunds keep resolving,
- * but it is not offered to anybody. Keeping this list explicit means a plan
- * cannot become sellable by accident.
- */
-const SELLABLE_PLAN_IDS: readonly PlanId[] = ["pro-monthly", "pro-annual"];
-
-/**
- * The serialisable offer list a loader hands to the page. Prices and labels
- * are formatted here, on the server, so the component never imports a
- * server-only module or recomputes money. Annual is present unless its switch
- * is off.
+ * The serialisable offer a loader hands to the page. Prices and labels are
+ * formatted here, on the server, so the component never imports a server-only
+ * module or recomputes money. Annual is present unless its switch is off.
  */
 export type PlanOffer = {
   planId: PlanId;
@@ -171,23 +306,85 @@ export type PlanOffer = {
   intervalLabel: string;
 };
 
+/**
+ * One sellable tier with both periods. The billing page and the public price
+ * table render four cards from this shape, not one radio per offer.
+ */
+export type PlanTierOffer = {
+  tier: PaidPlanTier;
+  name: string;
+  description: string;
+  highlights: readonly string[];
+  monthly: PlanOffer;
+  annual: PlanOffer | null;
+};
+
+function planOffer(plan: Plan): PlanOffer {
+  return {
+    planId: plan.id,
+    name: plan.name,
+    amountMinor: plan.amountMinor,
+    currency: plan.currency,
+    interval: plan.interval,
+    intervalMonths: plan.intervalMonths,
+    priceLabel: formatRub(plan.amountMinor),
+    intervalLabel: formatInterval(plan),
+  };
+}
+
+/**
+ * The sellable ladder, in page order. Keeping this list explicit means a
+ * retired plan can stay resolvable in history without becoming purchasable.
+ */
+const TIER_PLAN_IDS: ReadonlyArray<{
+  tier: PaidPlanTier;
+  monthly: PlanId;
+  annual: PlanId;
+}> = [
+  { tier: "start", monthly: "start-monthly", annual: "start-annual" },
+  { tier: "pro", monthly: "pro-monthly", annual: "pro-annual" },
+  { tier: "team", monthly: "team-monthly", annual: "team-annual" },
+  { tier: "business", monthly: "business-monthly", annual: "business-annual" },
+];
+
+/**
+ * The four sellable tiers, in page order, with their monthly and annual
+ * offers. The annual offer is null while the annual switch is off, which keeps
+ * the page and the landing from inventing a yearly price.
+ */
+export function planTiers({
+  annualEnabled,
+}: {
+  annualEnabled: boolean;
+}): PlanTierOffer[] {
+  return TIER_PLAN_IDS.map((entry) => {
+    const monthly = PLANS[entry.monthly];
+    const annual = annualEnabled ? PLANS[entry.annual] : null;
+
+    return {
+      tier: entry.tier,
+      name: monthly.name,
+      description: monthly.description,
+      highlights: monthly.highlights,
+      monthly: planOffer(monthly),
+      annual: annual ? planOffer(annual) : null,
+    };
+  });
+}
+
+/**
+ * Every sellable offer, flattened by tier and then by period. Kept for callers
+ * that need a single list (the plan-change select, tests); the page itself
+ * groups by tier through `planTiers`.
+ */
 export function planOffers({
   annualEnabled,
 }: {
   annualEnabled: boolean;
 }): PlanOffer[] {
-  return listPlans({ annualEnabled })
-    .filter((plan) => SELLABLE_PLAN_IDS.includes(plan.id))
-    .map((plan) => ({
-      planId: plan.id,
-      name: plan.name,
-      amountMinor: plan.amountMinor,
-      currency: plan.currency,
-      interval: plan.interval,
-      intervalMonths: plan.intervalMonths,
-      priceLabel: formatRub(plan.amountMinor),
-      intervalLabel: formatInterval(plan),
-    }));
+  return planTiers({ annualEnabled }).flatMap((tier) =>
+    tier.annual ? [tier.monthly, tier.annual] : [tier.monthly],
+  );
 }
 
 /**

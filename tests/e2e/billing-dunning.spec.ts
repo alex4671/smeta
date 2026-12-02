@@ -4,9 +4,9 @@ import Database from "better-sqlite3";
 
 import { signUp } from "./helpers";
 import { seedSubscription } from "./billing-helpers";
+import { E2E_DATABASE_URL } from "./env";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const DB_PATH = process.env.DATABASE_URL ?? "./data/app.db";
 
 /**
  * Dunning bookkeeping that the shared seed helper does not cover. The rows are
@@ -22,7 +22,7 @@ function setDunning(
     reason: string;
   },
 ): void {
-  const db = new Database(DB_PATH);
+  const db = new Database(E2E_DATABASE_URL);
 
   try {
     db.prepare(
