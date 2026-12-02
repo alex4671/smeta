@@ -11,7 +11,7 @@ import { data, Link } from "react-router";
 
 import type { Route } from "./+types/_app.pro";
 import { requireUser } from "../lib/auth/session.server";
-import { hasProAccess } from "../lib/billing/entitlement.server";
+import { getEntitlements } from "../lib/billing/entitlement.server";
 
 export function meta() {
   return [
@@ -30,7 +30,8 @@ export function meta() {
  */
 export async function loader({ context }: Route.LoaderArgs) {
   const user = requireUser(context);
-  const pro = await hasProAccess(user.id);
+  const entitlements = await getEntitlements(user.id);
+  const pro = entitlements.features.proWorkspace;
 
   return data({ pro }, { status: pro ? 200 : 403 });
 }
@@ -42,11 +43,11 @@ export default function ProWorkspace({ loaderData }: Route.ComponentProps) {
         <Paper withBorder p="xl" radius="md">
           <Stack gap="md">
             <Title order={1} size="h3">
-              Требуется тариф Про
+              Требуется платный тариф
             </Title>
             <Text>
-              Это рабочее пространство входит в тариф Про. Бесплатный аккаунт
-              продолжает работать во всех остальных разделах.
+              Это рабочее пространство входит в платные тарифы. Бесплатный
+              аккаунт продолжает работать во всех остальных разделах.
             </Text>
             <Button component={Link} to="/billing" w="fit-content">
               Посмотреть тариф Про

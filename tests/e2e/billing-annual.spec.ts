@@ -10,12 +10,11 @@ import { signUp } from "./helpers";
 
 /**
  * Annual billing. The suite runs with the default configuration, where annual
- * sales are on, so the yearly plan must appear next to the monthly one and the
- * server must still refuse a plan name that is not in its catalogue. Business
- * stays in the catalogue for old rows but is never offered.
+ * sales are on, so every tier shows its yearly price next to the monthly one
+ * and the server must still refuse a plan name that is not in its catalogue.
  */
 
-test("offers only the monthly and annual Смета plans by default", async ({
+test("renders all four sellable tiers with monthly and annual plans", async ({
   page,
 }) => {
   await signUp(page);
@@ -28,11 +27,11 @@ test("offers only the monthly and annual Смета plans by default", async ({
     page.getByText(formatPlanPrice(proAnnual), { exact: true }),
   ).toBeVisible();
 
-  // Business remains resolvable in history but has no offer and no radio.
-  await expect(page.getByText("Бизнес", { exact: true })).toHaveCount(0);
+  // Every tier is sellable, including Business at 6 990 ₽.
+  await expect(page.getByText("Бизнес", { exact: true })).toHaveCount(1);
 
-  // More than one plan, so the choice is a radio group rather than a hidden field.
-  await expect(page.getByRole("radio")).toHaveCount(2);
+  // Four tier cards, each with a monthly and an annual radio.
+  await expect(page.getByRole("radio")).toHaveCount(8);
   await expect(
     page.getByRole("radio", { name: offerLabel(proMonthly) }),
   ).toBeChecked();
@@ -66,8 +65,7 @@ test("refuses a plan id that is not in the catalogue", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("Выберите тариф.");
   await expect(page).toHaveURL(/\/billing(\?.*)?$/);
 
-  // The subscription did not move: the page still offers the monthly and
-  // annual plans.
+  // The subscription did not move: the page still offers every plan.
   await expect(
     page.getByRole("button", { name: "Перейти к оплате" }),
   ).toBeVisible();

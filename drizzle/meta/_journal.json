@@ -64,6 +64,13 @@
       "when": 1796240004144,
       "tag": "0008_price-list",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796242159300,
+      "tag": "0009_subscription_pending_plan",
+      "breakpoints": true
     }
   ]
 }

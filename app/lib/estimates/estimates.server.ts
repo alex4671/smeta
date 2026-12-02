@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 
-import { hasProAccess } from "../billing/entitlement.server";
+import { getEntitlements } from "../billing/entitlement.server";
 import { db } from "../db/db.server";
 import {
   estimate,
@@ -308,11 +308,15 @@ export async function createEstimate(
   userId: string,
   title = "Новая смета",
 ): Promise<string> {
-  const pro = await hasProAccess(userId);
+  const entitlements = await getEntitlements(userId);
   const id = randomUUID();
 
   db.transaction((tx) => {
-    assertEstimateCreationAllowedInTransaction(tx, userId, pro);
+    assertEstimateCreationAllowedInTransaction(
+      tx,
+      userId,
+      entitlements.limits.estimates,
+    );
     tx.insert(estimate).values({ id, userId, title }).run();
   });
 
@@ -334,11 +338,15 @@ export async function createEstimateFromTemplate(
 
   if (!template) return null;
 
-  const pro = await hasProAccess(userId);
+  const entitlements = await getEntitlements(userId);
   const estimateId = randomUUID();
 
   db.transaction((tx) => {
-    assertEstimateCreationAllowedInTransaction(tx, userId, pro);
+    assertEstimateCreationAllowedInTransaction(
+      tx,
+      userId,
+      entitlements.limits.estimates,
+    );
     tx.insert(estimate)
       .values({ id: estimateId, userId, title: template.title })
       .run();
@@ -781,9 +789,9 @@ export async function duplicateEstimate(
   if (!source) return null;
 
   // A copy is a new estimate: the free limit applies after ownership passes,
-  // so a foreign or missing id stays an indistinguishable 404. The plan is
+  // so a foreign or missing id stays an indistinguishable 404. The limit is
   // resolved outside the transaction; the count and the copy share one.
-  const pro = await hasProAccess(userId);
+  const entitlements = await getEntitlements(userId);
 
   const sections = await db
     .select()
@@ -812,7 +820,11 @@ export async function duplicateEstimate(
   );
 
   db.transaction((tx) => {
-    assertEstimateCreationAllowedInTransaction(tx, userId, pro);
+    assertEstimateCreationAllowedInTransaction(
+      tx,
+      userId,
+      entitlements.limits.estimates,
+    );
     tx.insert(estimate)
       .values({
         ...sourceFields,

@@ -1,0 +1,1 @@
+ALTER TABLE `subscription` ADD `pending_plan_id` text;

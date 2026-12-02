@@ -1,7 +1,8 @@
 import type { Route } from "./+types/_app.estimates_.$id.pdf";
 import { requireUser } from "../lib/auth/session.server";
-import { hasProAccess } from "../lib/billing/entitlement.server";
+import { getEntitlements } from "../lib/billing/entitlement.server";
 import { getEstimateForUser } from "../lib/estimates/estimates.server";
+import { pdfAccessFromEntitlements } from "../lib/estimates/pdf-access";
 import {
   buildEstimatePdfView,
   estimatePdfFilename,
@@ -40,8 +41,12 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   }
 
   const profile = await getProfileForUser(user.id);
-  const pro = await hasProAccess(user.id);
-  const view = buildEstimatePdfView(estimate, profile, { pro });
+  const entitlements = await getEntitlements(user.id);
+  const view = buildEstimatePdfView(
+    estimate,
+    profile,
+    pdfAccessFromEntitlements(entitlements),
+  );
   const buffer = await renderEstimatePdf(view);
   const filename = estimatePdfFilename(estimate);
 

@@ -68,6 +68,7 @@ async function signUp(page: Page): Promise<string> {
   await page
     .getByRole("textbox", { name: "Пароль", exact: true })
     .fill(PASSWORD);
+  await page.locator('input[name="consent"]').check();
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
 
   await expect(page).toHaveURL(/\/dashboard$/);
