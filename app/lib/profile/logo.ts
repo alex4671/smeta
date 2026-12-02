@@ -6,6 +6,13 @@
 
 export const LOGO_MAX_BYTES = 200 * 1024;
 
+/**
+ * The whole multipart body is buffered before the logo bytes are checked, so
+ * the profile route refuses a declared body above this cap before parsing it.
+ * The cap leaves room for the form chrome around a 200 KB image.
+ */
+export const PROFILE_REQUEST_MAX_BYTES = 1024 * 1024;
+
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const JPEG_SIGNATURE = [0xff, 0xd8, 0xff];
 
@@ -40,6 +47,24 @@ function toBase64(bytes: Uint8Array): string {
 
 function toDataUrl(bytes: Uint8Array, mimeType: LogoMimeType): string {
   return `data:${mimeType};base64,${toBase64(bytes)}`;
+}
+
+/**
+ * True when the request declares a body larger than the profile cap. A missing
+ * or malformed Content-Length is not a pass by itself: the byte-level logo
+ * check still decides what is stored.
+ */
+export function exceedsProfileRequestLimit(
+  request: Request,
+  limit = PROFILE_REQUEST_MAX_BYTES,
+): boolean {
+  const header = request.headers.get("content-length");
+
+  if (header === null) return false;
+
+  const length = Number(header);
+
+  return Number.isFinite(length) && length > limit;
 }
 
 /** Validate the uploaded bytes and turn them into the stored data URL. */

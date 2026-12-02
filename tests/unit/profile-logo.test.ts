@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { LOGO_MAX_BYTES, validateLogo } from "../../app/lib/profile/logo";
+import {
+  exceedsProfileRequestLimit,
+  LOGO_MAX_BYTES,
+  PROFILE_REQUEST_MAX_BYTES,
+  validateLogo,
+} from "../../app/lib/profile/logo";
 
 const PNG = Uint8Array.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
@@ -63,5 +68,36 @@ describe("logo validation", () => {
       ok: false,
       error: "Выберите файл логотипа.",
     });
+  });
+});
+
+function requestWithLength(contentLength?: string): Request {
+  const headers =
+    contentLength === undefined
+      ? undefined
+      : { "content-length": contentLength };
+
+  return new Request("http://localhost/profile", { method: "POST", headers });
+}
+
+describe("profile multipart cap", () => {
+  it("rejects a body above the cap before it is parsed", () => {
+    expect(
+      exceedsProfileRequestLimit(
+        requestWithLength(String(PROFILE_REQUEST_MAX_BYTES + 1)),
+      ),
+    ).toBe(true);
+  });
+
+  it("allows the cap, a missing header and a malformed header", () => {
+    expect(
+      exceedsProfileRequestLimit(
+        requestWithLength(String(PROFILE_REQUEST_MAX_BYTES)),
+      ),
+    ).toBe(false);
+    expect(exceedsProfileRequestLimit(requestWithLength())).toBe(false);
+    expect(exceedsProfileRequestLimit(requestWithLength("not-a-number"))).toBe(
+      false,
+    );
   });
 });

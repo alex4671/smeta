@@ -131,6 +131,62 @@ test("edits meta, sections and items, recomputes the total and survives reload",
   await expect(page.getByText("11 250 ₽").first()).toBeVisible();
 });
 
+test("waits for an in-flight item save before PDF and duplicate", async ({
+  page,
+}) => {
+  await signUp(page);
+  const estimateUrl = await createBlankEstimate(page);
+
+  await page.getByRole("button", { name: "Добавить раздел" }).click();
+  await page.getByRole("button", { name: "Добавить позицию" }).click();
+
+  let releaseSave!: () => void;
+  const heldSave = new Promise<void>((resolve) => {
+    releaseSave = resolve;
+  });
+
+  await page.route("**/estimates/*", async (route) => {
+    const request = route.request();
+
+    if (
+      request.method() === "POST" &&
+      (request.postData() ?? "").includes("save-item")
+    ) {
+      await heldSave;
+    }
+
+    await route.continue();
+  });
+
+  const saveStarted = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" &&
+      request.url().startsWith(estimateUrl) &&
+      (request.postData() ?? "").includes("save-item"),
+  );
+
+  await page
+    .getByLabel("Название", { exact: true })
+    .fill("Позиция на проверке");
+  await page.getByLabel("Название", { exact: true }).blur();
+  await saveStarted;
+
+  const pdf = page.getByRole("link", { name: "Скачать PDF" });
+  const duplicate = page.getByRole("button", { name: "Дублировать смету" });
+
+  await expect(duplicate).toBeDisabled();
+  await expect(pdf).toHaveAttribute("aria-disabled", "true");
+  await expect(
+    page.getByText("Сохраняем изменения — подождите немного."),
+  ).toBeVisible();
+
+  releaseSave();
+
+  await expect(duplicate).toBeEnabled();
+  await expect(pdf).not.toHaveAttribute("aria-disabled", "true");
+  await page.unroute("**/estimates/*");
+});
+
 test("stays usable on a narrow screen without horizontal scrolling", async ({
   page,
 }) => {
@@ -229,5 +285,15 @@ test.describe("without JavaScript", () => {
     await expect(page.getByLabel("Название", { exact: true })).toHaveValue(
       "Поклейка обоев",
     );
+
+    // The percent field is always in the markup, so a plain POST can set a
+    // discount even though no React state ever opened it.
+    await page
+      .getByLabel("Что применить", { exact: true })
+      .selectOption("discount");
+    await page.getByLabel("Процент", { exact: true }).fill("10");
+    await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+
+    await expect(page.getByText("11 250 ₽").first()).toBeVisible();
   });
 });

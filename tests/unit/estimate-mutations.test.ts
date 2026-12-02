@@ -449,6 +449,25 @@ describe("duplicating an estimate", () => {
     });
   });
 
+  it("serialises concurrent duplicates at the last free slot", async () => {
+    await seedUser("user-a");
+    const sourceId = await ownedEstimate();
+    await ownedEstimate();
+
+    const results = await Promise.allSettled([
+      estimates.duplicateEstimate("user-a", sourceId),
+      estimates.duplicateEstimate("user-a", sourceId),
+    ]);
+
+    expect(
+      results.filter((result) => result.status === "fulfilled"),
+    ).toHaveLength(1);
+    expect(
+      results.filter((result) => result.status === "rejected"),
+    ).toHaveLength(1);
+    expect(await estimates.listEstimates("user-a")).toHaveLength(3);
+  });
+
   it("refuses a foreign or unknown estimate", async () => {
     await seedUser("user-a");
     await seedUser("user-b");

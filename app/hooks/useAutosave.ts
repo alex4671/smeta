@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type MutableRefObject,
@@ -9,6 +10,42 @@ import {
 import type { FetcherWithComponents } from "react-router";
 
 type ActionOutcome = { ok?: string; error?: string } | undefined;
+
+// React detaches refs before passive effect cleanup, so a flush that reads the
+// form on unmount has to run as a layout effect. The server has no DOM and
+// warns about useLayoutEffect, hence the swap.
+const useBrowserLayoutEffect =
+  typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+/** What the unload decision needs: an edit the server has not confirmed. */
+export type AutosaveUnloadState = {
+  dirty: boolean;
+  pending: boolean;
+  inFlight: boolean;
+  version: number;
+  submittedVersion: number;
+  flushedVersion: number;
+};
+
+/**
+ * Whether leaving the page must send one last copy of the form. A request
+ * already carrying the current version is treated as sent; a newer edit than
+ * the one in flight still needs the flush. A version the browser already
+ * handed to the beacon is never sent twice.
+ */
+export function shouldFlushOnUnload({
+  dirty,
+  pending,
+  inFlight,
+  version,
+  submittedVersion,
+  flushedVersion,
+}: AutosaveUnloadState): boolean {
+  if (flushedVersion >= version) return false;
+  if (inFlight) return version > submittedVersion;
+
+  return dirty || pending;
+}
 
 export type Autosave = {
   /** Attach to the <form> the inputs live in. */
@@ -55,6 +92,7 @@ export function useAutosave(
   // second field clean before it was ever sent.
   const versionRef = useRef(0);
   const submittedVersionRef = useRef(0);
+  const flushedVersionRef = useRef(0);
   const [pending, setPending] = useState(false);
   const [queued, setQueued] = useState(false);
 
@@ -106,6 +144,53 @@ export function useAutosave(
     versionRef.current += 1;
   }, []);
 
+  /**
+   * Best-effort last write when the page is leaving. The fetcher may be
+   * aborted with the document, so the current form goes out as a beacon
+   * instead. A version already sent this way is not sent again.
+   */
+  const flush = useCallback(() => {
+    const hadTimer = timerRef.current !== null;
+
+    clearTimer();
+
+    const form = formRef.current;
+
+    if (!form) return;
+
+    const version = versionRef.current;
+
+    if (
+      !shouldFlushOnUnload({
+        dirty: dirtyRef.current,
+        pending: hadTimer,
+        inFlight: inFlightRef.current,
+        version,
+        submittedVersion: submittedVersionRef.current,
+        flushedVersion: flushedVersionRef.current,
+      })
+    ) {
+      return;
+    }
+
+    flushedVersionRef.current = version;
+    const body = new FormData(form);
+
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.sendBeacon === "function" &&
+      navigator.sendBeacon(form.action, body)
+    ) {
+      return;
+    }
+
+    void fetch(form.action, {
+      method: "POST",
+      body,
+      keepalive: true,
+    });
+  }, [clearTimer]);
+
   useEffect(() => {
     fetcherRef.current = fetcher;
   });
@@ -136,7 +221,30 @@ export function useAutosave(
     submit,
   ]);
 
-  useEffect(() => clearTimer, [clearTimer]);
+  useEffect(() => {
+    const hide = () => flush();
+    const visibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+
+    window.addEventListener("pagehide", hide);
+    document.addEventListener("visibilitychange", visibility);
+
+    return () => {
+      window.removeEventListener("pagehide", hide);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [flush]);
+
+  // Layout cleanup still has the form element attached: client-side navigation
+  // never fires pagehide, so this is the path that keeps the pending edit.
+  useBrowserLayoutEffect(
+    () => () => {
+      flush();
+      clearTimer();
+    },
+    [clearTimer, flush],
+  );
 
   useEffect(() => {
     if (queuedRef.current || inFlightRef.current) return;

@@ -186,6 +186,16 @@ describe("adjustment parsing", () => {
         form({ adjustmentKind: "none", adjustmentPercent: "10" }),
       ),
     ).toEqual({ ok: true, value: { kind: "none", basisPoints: 0 } });
+    // The field is always rendered; its value must not reject "none".
+    expect(
+      parseAdjustmentInput(
+        form({ adjustmentKind: "none", adjustmentPercent: "не число" }),
+      ),
+    ).toEqual({ ok: true, value: { kind: "none", basisPoints: 0 } });
+    expect(parseAdjustmentInput(form({ adjustmentKind: "none" }))).toEqual({
+      ok: true,
+      value: { kind: "none", basisPoints: 0 },
+    });
   });
 
   it("rejects a discount over 100% and a markup over 1000%", () => {

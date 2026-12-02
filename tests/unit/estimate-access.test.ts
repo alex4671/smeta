@@ -107,6 +107,25 @@ describe("free estimate limit", () => {
     expect(await estimates.listEstimates("user-a")).toHaveLength(3);
   });
 
+  it("serialises two concurrent creates at the last free slot", async () => {
+    await seedUser("user-a");
+    await estimates.createEstimate("user-a");
+    await estimates.createEstimate("user-a");
+
+    const results = await Promise.allSettled([
+      estimates.createEstimate("user-a"),
+      estimates.createEstimate("user-a"),
+    ]);
+
+    expect(
+      results.filter((result) => result.status === "fulfilled"),
+    ).toHaveLength(1);
+    expect(
+      results.filter((result) => result.status === "rejected"),
+    ).toHaveLength(1);
+    expect(await estimates.listEstimates("user-a")).toHaveLength(3);
+  });
+
   it("counts only the user's own estimates", async () => {
     await seedUser("user-a");
     await seedUser("user-b");

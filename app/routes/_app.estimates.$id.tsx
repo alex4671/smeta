@@ -8,7 +8,14 @@ import {
   Title,
 } from "@mantine/core";
 import { useCallback, useState } from "react";
-import { data, Form, Link, redirect, useNavigation } from "react-router";
+import {
+  data,
+  Form,
+  Link,
+  redirect,
+  useFetchers,
+  useNavigation,
+} from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/_app.estimates.$id";
@@ -383,7 +390,27 @@ export default function EstimateEditor({
   const { estimate, itemSuggestions, unitOptions, share } = loaderData;
   const paywall = estimatePaywallFrom(actionData);
   const navigation = useNavigation();
+  const fetchers = useFetchers();
   const actionPath = "/estimates/" + estimate.id;
+  const pdfHref = actionPath + "/pdf";
+
+  // A blur save and the next click are separate requests. Reading the estimate
+  // (PDF) or copying it before the save commits would use the previous row, so
+  // both actions wait for every in-flight editor save to settle.
+  const savingEstimate = fetchers.some((fetcher) => {
+    if (fetcher.state === "idle" || !fetcher.formAction) return false;
+
+    const path = new URL(fetcher.formAction, "http://localhost").pathname;
+    const intent = fetcher.formData?.get("intent");
+
+    return (
+      path === actionPath &&
+      (intent === "save-item" ||
+        intent === "save-meta" ||
+        intent === "rename-section" ||
+        intent === "set-adjustment")
+    );
+  });
   const [drafts, setDrafts] = useState<Record<string, NumberDraft>>({});
   const [adjustmentDraft, setAdjustmentDraft] = useState<{
     kind: AdjustmentKind;
@@ -468,23 +495,54 @@ export default function EstimateEditor({
             </Button>
             <Button
               component="a"
-              href={"/estimates/" + estimate.id + "/pdf"}
+              href={pdfHref}
               variant="default"
-              style={{ minHeight: 44 }}
+              aria-disabled={savingEstimate || undefined}
+              aria-describedby={
+                savingEstimate ? "estimate-save-wait" : undefined
+              }
+              tabIndex={savingEstimate ? -1 : undefined}
+              title={
+                savingEstimate ? "Дождитесь сохранения изменений" : undefined
+              }
+              onClick={(event) => {
+                if (savingEstimate) event.preventDefault();
+              }}
+              style={{
+                minHeight: 44,
+                opacity: savingEstimate ? 0.55 : undefined,
+                cursor: savingEstimate ? "not-allowed" : undefined,
+              }}
             >
               Скачать PDF
             </Button>
-            <Form method="post">
+            <Form
+              method="post"
+              onSubmit={(event) => {
+                if (savingEstimate) event.preventDefault();
+              }}
+            >
               <input type="hidden" name="intent" value="duplicate-estimate" />
               <Button
                 type="submit"
                 variant="default"
                 loading={duplicating}
+                disabled={savingEstimate}
                 style={{ minHeight: 44 }}
               >
                 Дублировать смету
               </Button>
             </Form>
+            {savingEstimate ? (
+              <Text
+                id="estimate-save-wait"
+                component="output"
+                size="xs"
+                c="dimmed"
+              >
+                Сохраняем изменения — подождите немного.
+              </Text>
+            ) : null}
             <EstimateDeleteButton
               estimateId={estimate.id}
               title={estimate.title}

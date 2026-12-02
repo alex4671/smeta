@@ -18,7 +18,11 @@ import { Notification } from "../components/Notification";
 import { requireUser } from "../lib/auth/session.server";
 import { hasProAccess } from "../lib/billing/entitlement.server";
 import { parseProfileInput } from "../lib/profile/inputs";
-import { LOGO_MAX_BYTES, validateLogo } from "../lib/profile/logo";
+import {
+  exceedsProfileRequestLimit,
+  LOGO_MAX_BYTES,
+  validateLogo,
+} from "../lib/profile/logo";
 import {
   deleteProfileLogo,
   getProfileForUser,
@@ -61,6 +65,16 @@ function uploadedFile(value: FormDataEntryValue | null): File | null {
 
 export async function action({ request, context }: Route.ActionArgs) {
   const user = requireUser(context);
+
+  // formData() buffers the whole body. Refuse an oversized multipart request
+  // before that, while keeping the 200 KB byte check below as the real limit.
+  if (exceedsProfileRequestLimit(request)) {
+    return data(
+      { error: "Файл слишком большой. Логотип не больше 200 КБ." },
+      { status: 413 },
+    );
+  }
+
   const formData = await request.formData();
   const intent = intentSchema.safeParse(formData.get("intent"));
 

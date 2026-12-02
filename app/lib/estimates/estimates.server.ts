@@ -2,13 +2,14 @@ import { randomUUID } from "node:crypto";
 
 import { and, desc, eq, inArray } from "drizzle-orm";
 
+import { hasProAccess } from "../billing/entitlement.server";
 import { db } from "../db/db.server";
 import {
   estimate,
   estimateItem,
   estimateSection,
 } from "../db/estimates-schema";
-import { assertEstimateCreationAllowed } from "./estimate-access.server";
+import { assertEstimateCreationAllowedInTransaction } from "./estimate-access.server";
 import type { EstimateItemInput, EstimateMetaInput } from "./inputs";
 import { findEstimateTemplate } from "./templates";
 import {
@@ -299,17 +300,20 @@ export async function getEstimateForUser(
 
 /**
  * Create a blank estimate and return its identifier for the redirect. The
- * free limit is enforced here, before the insert, so no route can bypass it.
+ * free limit is counted and the row inserted in one synchronous transaction,
+ * so no route and no concurrent create can bypass it.
  */
 export async function createEstimate(
   userId: string,
   title = "Новая смета",
 ): Promise<string> {
-  await assertEstimateCreationAllowed(userId);
-
+  const pro = await hasProAccess(userId);
   const id = randomUUID();
 
-  await db.insert(estimate).values({ id, userId, title }).run();
+  db.transaction((tx) => {
+    assertEstimateCreationAllowedInTransaction(tx, userId, pro);
+    tx.insert(estimate).values({ id, userId, title }).run();
+  });
 
   return id;
 }
@@ -317,9 +321,9 @@ export async function createEstimate(
 /**
  * Create an estimate from one of the built-in templates: the template's
  * sections and lines are copied into new rows, so later edits never touch the
- * template. An unknown template id returns null. The free limit is asserted
- * before the first insert, exactly like a blank estimate, so a template cannot
- * slip past the paywall.
+ * template. An unknown template id returns null. The free limit is counted
+ * inside the same transaction as the first insert, exactly like a blank
+ * estimate, so a template cannot slip past the paywall.
  */
 export async function createEstimateFromTemplate(
   userId: string,
@@ -329,11 +333,11 @@ export async function createEstimateFromTemplate(
 
   if (!template) return null;
 
-  await assertEstimateCreationAllowed(userId);
-
+  const pro = await hasProAccess(userId);
   const estimateId = randomUUID();
 
   db.transaction((tx) => {
+    assertEstimateCreationAllowedInTransaction(tx, userId, pro);
     tx.insert(estimate)
       .values({ id: estimateId, userId, title: template.title })
       .run();
@@ -724,8 +728,9 @@ export async function duplicateEstimate(
   if (!source) return null;
 
   // A copy is a new estimate: the free limit applies after ownership passes,
-  // so a foreign or missing id stays an indistinguishable 404.
-  await assertEstimateCreationAllowed(userId);
+  // so a foreign or missing id stays an indistinguishable 404. The plan is
+  // resolved outside the transaction; the count and the copy share one.
+  const pro = await hasProAccess(userId);
 
   const sections = await db
     .select()
@@ -754,6 +759,7 @@ export async function duplicateEstimate(
   );
 
   db.transaction((tx) => {
+    assertEstimateCreationAllowedInTransaction(tx, userId, pro);
     tx.insert(estimate)
       .values({
         ...sourceFields,

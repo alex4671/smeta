@@ -54,7 +54,7 @@ export function AdjustmentPanel({
       nextKind !== "none" && percent.length === 0 ? "0" : percent;
 
     setKind(nextKind);
-    setPercent(nextKind === "none" ? "" : nextPercent);
+    setPercent(nextPercent);
     onDraftChange(
       nextKind,
       nextKind === "none" ? 0 : (parsePercentBp(nextPercent) ?? 0),
@@ -80,7 +80,8 @@ export function AdjustmentPanel({
             Скидка или наценка
           </Title>
           <Text size="sm" c="dimmed">
-            Процент применяется ко всему итогу один раз.
+            Процент применяется ко всему итогу один раз, если выбрана скидка или
+            наценка.
           </Text>
         </Stack>
 
@@ -121,19 +122,17 @@ export function AdjustmentPanel({
               styles={TOUCH_INPUT}
               w={{ base: "100%", sm: 240 }}
             />
-            {kind === "none" ? null : (
-              <TextInput
-                label="Процент"
-                name="adjustmentPercent"
-                inputMode="decimal"
-                value={percent}
-                onChange={(event) => changePercent(event.currentTarget.value)}
-                onBlur={blur}
-                styles={TOUCH_INPUT}
-                w={{ base: "100%", sm: 160 }}
-                required
-              />
-            )}
+            <TextInput
+              label="Процент"
+              name="adjustmentPercent"
+              inputMode="decimal"
+              value={percent}
+              onChange={(event) => changePercent(event.currentTarget.value)}
+              onBlur={blur}
+              styles={TOUCH_INPUT}
+              w={{ base: "100%", sm: 160 }}
+              required={kind !== "none"}
+            />
             <Stack gap={4} align="flex-start">
               <Button type="submit" variant="default" className="no-js-only">
                 Сохранить

@@ -5,9 +5,10 @@ import { db } from "../db/db.server";
 import { estimate } from "../db/estimates-schema";
 
 /**
- * How many estimates a free account may create in total. Pro has no limit.
- * The rule lives on the server and is reused by every creation path, so a
- * later template action asks the same question instead of copying a number.
+ * Сколько смет может быть у бесплатного аккаунта одновременно — не больше
+ * трёх. Считаются текущие строки, поэтому удалить смету и создать новую
+ * можно. Pro не ограничен. Правило живёт на сервере и используется каждым
+ * путём создания, чтобы шаблон и копия не обходили лимит.
  */
 export const FREE_ESTIMATE_LIMIT = 3;
 
@@ -75,6 +76,42 @@ export async function assertEstimateCreationAllowed(
   now: Date = new Date(),
 ): Promise<EstimateAccess> {
   const access = await estimateAccess(userId, now);
+
+  if (!access.canCreate) throw new EstimateLimitError(access);
+
+  return access;
+}
+
+/** The part of the transaction handle the guard reads: owner-scoped rows. */
+type CreationTransaction = {
+  select: typeof db.select;
+};
+
+/**
+ * The same rule inside the caller's transaction. The count and the inserts it
+ * guards are synchronous, so two creates cannot both read "two rows" and then
+ * both write. The plan is resolved before the transaction: it does not change
+ * the number of rows and is not worth a second connection.
+ */
+export function assertEstimateCreationAllowedInTransaction(
+  tx: CreationTransaction,
+  userId: string,
+  pro: boolean,
+): EstimateAccess {
+  const [row] = tx
+    .select({ value: count() })
+    .from(estimate)
+    .where(eq(estimate.userId, userId))
+    .all();
+  const used = row?.value ?? 0;
+  const access: EstimateAccess = pro
+    ? { pro: true, limit: null, used, canCreate: true }
+    : {
+        pro: false,
+        limit: FREE_ESTIMATE_LIMIT,
+        used,
+        canCreate: used < FREE_ESTIMATE_LIMIT,
+      };
 
   if (!access.canCreate) throw new EstimateLimitError(access);
 

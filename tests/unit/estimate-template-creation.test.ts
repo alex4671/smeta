@@ -142,6 +142,25 @@ describe("creating an estimate from a template", () => {
     expect(await db.select().from(estimatesSchema.estimateItem)).toEqual([]);
   });
 
+  it("serialises concurrent template creates at the last free slot", async () => {
+    await seedUser("user-a");
+    await estimates.createEstimate("user-a");
+    await estimates.createEstimate("user-a");
+
+    const results = await Promise.allSettled([
+      estimates.createEstimateFromTemplate("user-a", ESTIMATE_TEMPLATES[0]!.id),
+      estimates.createEstimateFromTemplate("user-a", ESTIMATE_TEMPLATES[1]!.id),
+    ]);
+
+    expect(
+      results.filter((result) => result.status === "fulfilled"),
+    ).toHaveLength(1);
+    expect(
+      results.filter((result) => result.status === "rejected"),
+    ).toHaveLength(1);
+    expect(await estimates.listEstimates("user-a")).toHaveLength(3);
+  });
+
   it("allows a third free estimate from a template", async () => {
     await seedUser("user-a");
 
