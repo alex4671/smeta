@@ -26,6 +26,7 @@ export type AuthAuditEvent =
   | "account.email-change-requested"
   | "account.password-changed"
   | "account.password-set"
+  | "account.notifications-updated"
   | "account.session-revoked"
   | "account.other-sessions-revoked"
   | "account.deleted";

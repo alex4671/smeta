@@ -8,6 +8,7 @@ import type { RenderToPipeableStreamOptions } from "react-dom/server";
 import { renderToPipeableStream } from "react-dom/server";
 
 import { ensureBillingScheduler } from "./lib/billing/scheduler.server";
+import { ensureNotificationScheduler } from "./lib/notifications/scheduler.server";
 import { ensurePriceImportScheduler } from "./lib/price-list/import-scheduler.server";
 import { buildCsp } from "./lib/security/csp";
 import { createNonce, nonceContext } from "./lib/security/nonce";
@@ -22,6 +23,7 @@ export const streamTimeout = 5_000;
  */
 export function boot(): void {
   ensureBillingScheduler("boot");
+  ensureNotificationScheduler("boot");
   ensurePriceImportScheduler("boot");
 }
 
