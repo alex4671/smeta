@@ -1,4 +1,5 @@
 import {
+  Anchor,
   Button,
   Container,
   Group,
@@ -29,8 +30,53 @@ export function loader({ context }: Route.LoaderArgs) {
   return requireUser(context);
 }
 
+/**
+ * The signed-in shell: a small persistent header, so the price list is one
+ * tap away from every page, and the page itself. The header is deliberately
+ * thin and wraps nothing, so it stays usable on a 360 px screen.
+ */
 export default function AppLayout() {
-  return <Outlet />;
+  return (
+    <>
+      <header
+        style={{
+          borderBottom: "1px solid var(--mantine-color-default-border)",
+          background: "var(--mantine-color-body)",
+        }}
+      >
+        <Container size="xl">
+          <Group h={56} justify="space-between" gap="md" wrap="nowrap">
+            <Anchor
+              component={Link}
+              to="/dashboard"
+              fw={700}
+              style={{
+                minHeight: 44,
+                display: "flex",
+                alignItems: "center",
+              }}
+            >
+              Смета
+            </Anchor>
+            <Anchor
+              component={Link}
+              to="/price-list"
+              fw={500}
+              style={{
+                minHeight: 44,
+                display: "flex",
+                alignItems: "center",
+              }}
+            >
+              Прайс-лист
+            </Anchor>
+          </Group>
+        </Container>
+      </header>
+
+      <Outlet />
+    </>
+  );
 }
 
 /**
