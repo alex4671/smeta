@@ -13,6 +13,8 @@ import {
   vi,
 } from "vitest";
 
+import { formatRuDate } from "../../app/lib/utils/dates";
+
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const MONTH_MS = 30 * DAY_MS;
@@ -310,7 +312,7 @@ describe("due renewal", () => {
     expect(input.paymentMethodId).toBe("method-1");
     expect(input.idempotencyKey).toBe(renewalIdempotencyKey(subscriptionId, 1));
     expect(input.description).toContain(proMonthly.name);
-    expect(input.description).toContain(oldEnd.toLocaleDateString("ru-RU"));
+    expect(input.description).toContain(formatRuDate(oldEnd));
     expect(input.metadata?.paymentId).toBeTruthy();
 
     const row = await subscriptionRow(subscriptionId);

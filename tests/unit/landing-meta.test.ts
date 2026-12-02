@@ -30,7 +30,7 @@ describe("landing meta", () => {
     expect(tags).toContainEqual({ title: LANDING_TITLE });
     expect(contentOf(tags, "name", "description")).toBe(LANDING_DESCRIPTION);
     expect(LANDING_DESCRIPTION).toContain("с телефона");
-    expect(LANDING_DESCRIPTION).toContain("1 990 ₽/мес");
+    expect(LANDING_DESCRIPTION).toContain("1 490 ₽/мес");
   });
 
   it("carries Open Graph tags for the landing", () => {

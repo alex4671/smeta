@@ -44,7 +44,7 @@ test("a free document carries the service attribution and no logo", async ({
   await saveProfileWithLogo(page);
 
   // The upload is kept, but the profile says where it will appear.
-  await expect(page.getByText(/на тарифе «Смета»/)).toBeVisible();
+  await expect(page.getByText(/на платном тарифе/)).toBeVisible();
 
   const sharePath = await shareEstimate(page);
   const guest = await browser.newContext();
