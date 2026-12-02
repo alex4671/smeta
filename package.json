@@ -26,7 +26,8 @@
     "db:studio": "drizzle-kit studio",
     "auth:generate": "auth generate --config ./app/lib/auth/auth.server.ts --adapter drizzle --dialect sqlite --output ./app/lib/db/schema.ts --yes",
     "auth:secret": "auth secret",
-    "auth:backfill-verified": "node scripts/backfill-verified.mjs"
+    "auth:backfill-verified": "node scripts/backfill-verified.mjs",
+    "sample:pdf": "node scripts/generate-sample-pdf.mjs"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.28",

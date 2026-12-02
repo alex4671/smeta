@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
 vi.mock("../../app/lib/auth/auth.server", () => ({ auth: { api } }));
 
 import {
+  optionalSession,
   refreshSession,
   requireGuest,
   requiredAuth,
@@ -147,6 +148,30 @@ describe("refreshSession", () => {
 
     expect(requireSession(context)).toEqual(updated);
     expect(api.getSession).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("optionalSession", () => {
+  beforeEach(() => {
+    api.getSession.mockReset();
+  });
+
+  it("returns the session for a signed-in visitor", async () => {
+    api.getSession.mockResolvedValue(SESSION);
+
+    await expect(optionalSession(request("/"))).resolves.toEqual(SESSION);
+  });
+
+  it("returns null for a guest", async () => {
+    api.getSession.mockResolvedValue(null);
+
+    await expect(optionalSession(request("/"))).resolves.toBeNull();
+  });
+
+  it("treats a failed lookup as signed out instead of throwing", async () => {
+    api.getSession.mockRejectedValue(new Error("database is down"));
+
+    await expect(optionalSession(request("/"))).resolves.toBeNull();
   });
 });
 

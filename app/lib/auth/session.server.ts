@@ -55,6 +55,24 @@ function getSession(request: Request): Promise<Session | null> {
 }
 
 /**
+ * The session if the visitor has one, for public pages that only adapt their
+ * call to action. A failed lookup is treated as signed out: a landing page must
+ * render for everyone, and nothing here grants access, so a broken auth store
+ * must not take the page down. Routes that guard data use `requiredAuth` and
+ * still fail loudly.
+ */
+export async function optionalSession(
+  request: Request,
+): Promise<Session | null> {
+  try {
+    return await getSession(request);
+  } catch (error) {
+    console.error("Session lookup failed on a public page", error);
+    return null;
+  }
+}
+
+/**
  * Re-read the session after a mutation and hand the fresh copy to the loaders.
  *
  * A document POST runs the middleware, the action and the loaders in one
