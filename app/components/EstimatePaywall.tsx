@@ -24,7 +24,7 @@ export function EstimatePaywall({
           изменить и скачать PDF.
         </Text>
         <Text size="sm">
-          Тариф «Смета» снимает ограничение, убирает подпись «
+          Платный тариф снимает ограничение, убирает подпись «
           {SERVICE_ATTRIBUTION}» и включает логотип исполнителя.
         </Text>
         <Button

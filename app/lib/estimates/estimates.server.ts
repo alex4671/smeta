@@ -23,9 +23,13 @@ import {
   estimateItem,
   estimateSection,
 } from "../db/estimates-schema";
-import { priceItem } from "../db/price-list-schema";
+import { priceItem, workMaterial } from "../db/price-list-schema";
 import { assertEstimateCreationAllowedInTransaction } from "./estimate-access.server";
-import type { EstimateItemInput, EstimateMetaInput } from "./inputs";
+import type {
+  EstimateItemInput,
+  EstimateMetaInput,
+  MaterialAttachmentInput,
+} from "./inputs";
 import {
   DEFAULT_ESTIMATE_LIST_QUERY,
   ESTIMATE_PAGE_SIZE,
@@ -40,9 +44,10 @@ import {
 import { findEstimateTemplate } from "./templates";
 import {
   computeEstimateDocument,
+  computeEstimateMoney,
+  materialQuantityMilli,
   type AdjustmentKind,
   type EstimateAdjustment,
-  type EstimateSectionInput,
 } from "./totals";
 
 export type EstimateRow = typeof estimate.$inferSelect;
@@ -50,12 +55,19 @@ export type EstimateSectionRow = typeof estimateSection.$inferSelect;
 export type EstimateItemRow = typeof estimateItem.$inferSelect;
 
 export type EstimateItem = EstimateItemRow & {
+  /** The line's own price × quantity, even when hidden from the client. */
   totalMinor: number;
+  /** What the line adds to the client's document: zero when hidden. */
+  clientTotalMinor: number;
+  /** The contractor's purchase cost for this line. */
+  costMinor: number;
 };
 
 export type EstimateSection = EstimateSectionRow & {
   items: EstimateItem[];
+  /** What the section adds to the client's document. */
   totalMinor: number;
+  costMinor: number;
 };
 
 export type EstimateSummary = {
@@ -88,6 +100,10 @@ export type EstimateDetail = Omit<EstimateSummary, "totalMinor"> & {
   subtotalMinor: number;
   adjustmentMinor: number;
   totalMinor: number;
+  /** Internal purchase cost, hidden from the client and never stored. */
+  costMinor: number;
+  /** Client total minus cost; negative is possible and shown only to the owner. */
+  marginMinor: number;
   sections: EstimateSection[];
 };
 
@@ -160,6 +176,73 @@ function adjustmentFromRow(row: EstimateRow): EstimateAdjustment {
   };
 }
 
+/**
+ * Resolve the quantity of every line. A material attached to a work derives
+ * its quantity from the work: work quantity × norm × (1 + waste). A standalone
+ * material, a work and a free line keep the quantity typed into them.
+ *
+ * The derived number is never written back on read; it is recomputed from the
+ * parent whenever the estimate is loaded, so changing the work quantity can
+ * never leave a stale material behind.
+ */
+function resolveQuantities(
+  items: readonly EstimateItemRow[],
+): Map<string, number> {
+  const quantities = new Map<string, number>();
+
+  // Non-material lines first, so a material can look its parent up in one pass.
+  for (const item of items) {
+    if (item.kind === "material" && item.parentItemId) continue;
+
+    quantities.set(item.id, item.quantityMilli);
+  }
+
+  const byId = new Map(items.map((item) => [item.id, item]));
+
+  for (const item of items) {
+    if (item.kind !== "material" || !item.parentItemId) continue;
+
+    const parent = byId.get(item.parentItemId);
+    const parentQuantity = parent
+      ? (quantities.get(parent.id) ?? parent.quantityMilli)
+      : item.quantityMilli;
+
+    try {
+      quantities.set(
+        item.id,
+        materialQuantityMilli(
+          parentQuantity,
+          item.normQuantityMilli,
+          item.wasteBasisPoints,
+        ),
+      );
+    } catch {
+      // A corrupt norm or a quantity beyond the safe range must not take the
+      // whole estimate down; the last stored quantity is still readable.
+      quantities.set(item.id, item.quantityMilli);
+    }
+  }
+
+  return quantities;
+}
+
+function safeMaterialQuantity(
+  workQuantityMilli: number,
+  normQuantityMilli: number,
+  wasteBasisPoints: number,
+  fallback: number,
+): number {
+  try {
+    return materialQuantityMilli(
+      workQuantityMilli,
+      normQuantityMilli,
+      wasteBasisPoints,
+    );
+  } catch {
+    return fallback;
+  }
+}
+
 function withTotals(
   sections: readonly SectionWithItems[],
   adjustment: EstimateAdjustment = { kind: "none", basisPoints: 0 },
@@ -168,32 +251,54 @@ function withTotals(
   subtotalMinor: number;
   adjustmentMinor: number;
   totalMinor: number;
+  costMinor: number;
+  marginMinor: number;
 } {
-  const totals = computeEstimateDocument(
-    sections.map<EstimateSectionInput>((section) => ({
+  const quantities = new Map<string, number>();
+
+  for (const section of sections) {
+    for (const [id, quantity] of resolveQuantities(section.items)) {
+      quantities.set(id, quantity);
+    }
+  }
+
+  const money = computeEstimateMoney(
+    sections.map((section) => ({
       items: section.items.map((item) => ({
-        quantityMilli: item.quantityMilli,
+        quantityMilli: quantities.get(item.id) ?? item.quantityMilli,
         unitPriceMinor: item.unitPriceMinor,
+        costPriceMinor: item.costPriceMinor,
+        clientVisible: item.clientVisible,
       })),
     })),
     adjustment,
   );
 
   return {
-    subtotalMinor: totals.subtotalMinor,
-    adjustmentMinor: totals.adjustmentMinor,
-    totalMinor: totals.totalMinor,
+    subtotalMinor: money.subtotalMinor,
+    adjustmentMinor: money.adjustmentMinor,
+    totalMinor: money.totalMinor,
+    costMinor: money.costMinor,
+    marginMinor: money.marginMinor,
     sections: sections.map((section, sectionIndex) => {
-      const sectionTotals = totals.sections[sectionIndex];
-      const lineTotals = sectionTotals?.lineTotalsMinor ?? [];
+      const sectionMoney = money.sections[sectionIndex];
+      const lineMoney = sectionMoney?.lines ?? [];
 
       return {
         ...section,
-        totalMinor: sectionTotals?.totalMinor ?? 0,
-        items: section.items.map((item, itemIndex) => ({
-          ...item,
-          totalMinor: lineTotals[itemIndex] ?? 0,
-        })),
+        totalMinor: sectionMoney?.clientTotalMinor ?? 0,
+        costMinor: sectionMoney?.costMinor ?? 0,
+        items: section.items.map((item, itemIndex) => {
+          const line = lineMoney[itemIndex];
+
+          return {
+            ...item,
+            quantityMilli: quantities.get(item.id) ?? item.quantityMilli,
+            totalMinor: line?.totalMinor ?? 0,
+            clientTotalMinor: line?.clientTotalMinor ?? 0,
+            costMinor: line?.costMinor ?? 0,
+          };
+        }),
       };
     }),
   };
@@ -559,6 +664,8 @@ export async function getEstimateForUser(
     subtotalMinor: totals.subtotalMinor,
     adjustmentMinor: totals.adjustmentMinor,
     totalMinor: totals.totalMinor,
+    costMinor: totals.costMinor,
+    marginMinor: totals.marginMinor,
     sections: totals.sections,
   };
 }
@@ -863,6 +970,10 @@ export async function addItem(
       unit: input.unit,
       quantityMilli: input.quantityMilli,
       unitPriceMinor: input.unitPriceMinor,
+      // A blank line typed by the owner is a free line. A line inserted from
+      // a work position is a work; keep the two distinguishable for the
+      // variants and packages that come later.
+      kind: "free",
       position: await nextItemPosition(sectionId),
     })
     .run();
@@ -875,8 +986,14 @@ export async function addItem(
 /**
  * Append a line from the owner's price list. The line copies the name, unit
  * and price and keeps only a nullable link to the catalogue position, so a
- * later price change never rewrites an estimate. Archived positions are not
- * offered to the editor, and a foreign or missing position is the same 404.
+ * later price change never rewrites an estimate.
+ *
+ * A work brings its configured materials along: each one becomes a material
+ * line after the work, linked to it and carrying its own snapshot of name,
+ * unit, client price, purchase cost, norm and waste. A material inserted on
+ * its own becomes a standalone material line with no parent. Archived
+ * positions are not offered, and a foreign or missing position is the same
+ * 404.
  */
 export async function insertPriceItemLine(
   userId: string,
@@ -889,9 +1006,11 @@ export async function insertPriceItemLine(
   const [template] = await db
     .select({
       id: priceItem.id,
+      kind: priceItem.kind,
       name: priceItem.name,
       unit: priceItem.unit,
       priceMinor: priceItem.priceMinor,
+      costMinor: priceItem.costMinor,
     })
     .from(priceItem)
     .where(
@@ -905,23 +1024,188 @@ export async function insertPriceItemLine(
 
   if (!template) return null;
 
-  const id = randomUUID();
+  const startPosition = await nextItemPosition(sectionId);
+  const lineId = randomUUID();
+  const isMaterial = template.kind === "material";
 
-  await db
-    .insert(estimateItem)
-    .values({
-      id,
-      sectionId,
-      name: template.name,
-      unit: template.unit,
-      quantityMilli: 1_000,
-      unitPriceMinor: template.priceMinor,
-      priceItemId: template.id,
-      position: await nextItemPosition(sectionId),
+  const materials = isMaterial
+    ? []
+    : await db
+        .select({
+          materialPriceItemId: priceItem.id,
+          name: priceItem.name,
+          unit: priceItem.unit,
+          priceMinor: priceItem.priceMinor,
+          costMinor: priceItem.costMinor,
+          normQuantityMilli: workMaterial.normQuantityMilli,
+          wasteBasisPoints: workMaterial.wasteBasisPoints,
+          costOverrideMinor: workMaterial.costMinor,
+        })
+        .from(workMaterial)
+        .innerJoin(
+          priceItem,
+          eq(workMaterial.materialPriceItemId, priceItem.id),
+        )
+        .where(
+          and(
+            eq(workMaterial.workPriceItemId, template.id),
+            eq(priceItem.userId, userId),
+            eq(priceItem.kind, "material"),
+            isNull(priceItem.archivedAt),
+          ),
+        )
+        .orderBy(workMaterial.position, workMaterial.id);
+
+  db.transaction((tx) => {
+    tx.insert(estimateItem)
+      .values({
+        id: lineId,
+        sectionId,
+        name: template.name,
+        unit: template.unit,
+        quantityMilli: 1_000,
+        unitPriceMinor: template.priceMinor,
+        priceItemId: template.id,
+        kind: isMaterial ? "material" : "work",
+        materialPriceItemId: isMaterial ? template.id : null,
+        costPriceMinor: template.costMinor,
+        normQuantityMilli: 0,
+        wasteBasisPoints: 0,
+        clientVisible: true,
+        position: startPosition,
+      })
+      .run();
+
+    materials.forEach((material, index) => {
+      const costMinor = material.costOverrideMinor ?? material.costMinor;
+
+      tx.insert(estimateItem)
+        .values({
+          id: randomUUID(),
+          sectionId,
+          name: material.name,
+          unit: material.unit,
+          quantityMilli: safeMaterialQuantity(
+            1_000,
+            material.normQuantityMilli,
+            material.wasteBasisPoints,
+            0,
+          ),
+          unitPriceMinor: material.priceMinor,
+          priceItemId: null,
+          kind: "material",
+          parentItemId: lineId,
+          materialPriceItemId: material.materialPriceItemId,
+          costPriceMinor: costMinor,
+          normQuantityMilli: material.normQuantityMilli,
+          wasteBasisPoints: material.wasteBasisPoints,
+          clientVisible: true,
+          position: startPosition + index + 1,
+        })
+        .run();
+    });
+  });
+
+  return lineId;
+}
+
+/**
+ * Attach one material position to an existing work line. The material is
+ * inserted directly below the work and its quantity follows the work from
+ * then on. A material cannot carry another material, and a foreign, archived
+ * or non-material position is the same 404.
+ */
+export type AttachMaterialResult =
+  | { ok: true; id: string }
+  | { ok: false; reason: "missing" | "overflow" };
+
+export async function attachMaterialToItem(
+  userId: string,
+  estimateId: string,
+  sectionId: string,
+  itemId: string,
+  materialPriceItemId: string,
+  input: MaterialAttachmentInput,
+): Promise<AttachMaterialResult> {
+  const parent = await findOwnedItem(userId, estimateId, sectionId, itemId);
+
+  if (!parent || parent.kind === "material") {
+    return { ok: false, reason: "missing" };
+  }
+
+  const [material] = await db
+    .select({
+      id: priceItem.id,
+      name: priceItem.name,
+      unit: priceItem.unit,
+      priceMinor: priceItem.priceMinor,
+      costMinor: priceItem.costMinor,
     })
-    .run();
+    .from(priceItem)
+    .where(
+      and(
+        eq(priceItem.id, materialPriceItemId),
+        eq(priceItem.userId, userId),
+        eq(priceItem.kind, "material"),
+        isNull(priceItem.archivedAt),
+      ),
+    )
+    .limit(1);
 
-  return id;
+  if (!material) return { ok: false, reason: "missing" };
+
+  const id = randomUUID();
+  let quantityMilli: number;
+
+  try {
+    quantityMilli = materialQuantityMilli(
+      parent.quantityMilli,
+      input.normQuantityMilli,
+      input.wasteBasisPoints,
+    );
+  } catch {
+    return { ok: false, reason: "overflow" };
+  }
+
+  db.transaction((tx) => {
+    const later = tx
+      .select({ id: estimateItem.id })
+      .from(estimateItem)
+      .where(eq(estimateItem.sectionId, sectionId))
+      .orderBy(estimateItem.position, estimateItem.id)
+      .all();
+
+    later.forEach((row, position) => {
+      if (position > parent.position) {
+        tx.update(estimateItem)
+          .set({ position: position + 1 })
+          .where(eq(estimateItem.id, row.id))
+          .run();
+      }
+    });
+
+    tx.insert(estimateItem)
+      .values({
+        id,
+        sectionId,
+        name: material.name,
+        unit: material.unit,
+        quantityMilli,
+        unitPriceMinor: material.priceMinor,
+        priceItemId: null,
+        kind: "material",
+        parentItemId: parent.id,
+        materialPriceItemId: material.id,
+        costPriceMinor: material.costMinor,
+        normQuantityMilli: input.normQuantityMilli,
+        wasteBasisPoints: input.wasteBasisPoints,
+        clientVisible: true,
+        position: parent.position + 1,
+      })
+      .run();
+  });
+
+  return { ok: true, id };
 }
 
 export async function saveItem(
@@ -931,8 +1215,37 @@ export async function saveItem(
   itemId: string,
   input: EstimateItemInput,
 ): Promise<boolean> {
-  if (!(await findOwnedItem(userId, estimateId, sectionId, itemId))) {
-    return false;
+  const existing = await findOwnedItem(userId, estimateId, sectionId, itemId);
+
+  if (!existing) return false;
+
+  // The line's kind is fixed at insertion: a work with materials must not
+  // silently turn into a material, and a legacy line must stay a work.
+  const isMaterial = existing.kind === "material";
+  const normQuantityMilli = isMaterial
+    ? (input.normQuantityMilli ?? existing.normQuantityMilli)
+    : 0;
+  const wasteBasisPoints = isMaterial
+    ? (input.wasteBasisPoints ?? existing.wasteBasisPoints)
+    : 0;
+
+  let quantityMilli = input.quantityMilli;
+
+  if (isMaterial && existing.parentItemId) {
+    const [parent] = await db
+      .select({ quantityMilli: estimateItem.quantityMilli })
+      .from(estimateItem)
+      .where(eq(estimateItem.id, existing.parentItemId))
+      .limit(1);
+
+    if (parent) {
+      quantityMilli = safeMaterialQuantity(
+        parent.quantityMilli,
+        normQuantityMilli,
+        wasteBasisPoints,
+        existing.quantityMilli,
+      );
+    }
   }
 
   await db
@@ -940,8 +1253,12 @@ export async function saveItem(
     .set({
       name: input.name,
       unit: input.unit,
-      quantityMilli: input.quantityMilli,
+      quantityMilli,
       unitPriceMinor: input.unitPriceMinor,
+      normQuantityMilli,
+      wasteBasisPoints,
+      costPriceMinor: input.costPriceMinor ?? existing.costPriceMinor,
+      clientVisible: input.clientVisible ?? existing.clientVisible,
     })
     .where(eq(estimateItem.id, itemId))
     .run();
@@ -961,7 +1278,12 @@ export async function deleteItem(
     return false;
   }
 
-  await db.delete(estimateItem).where(eq(estimateItem.id, itemId)).run();
+  // The parent link was added by ALTER TABLE, which cannot carry a cascading
+  // foreign key, so the material lines are removed here first.
+  db.transaction((tx) => {
+    tx.delete(estimateItem).where(eq(estimateItem.parentItemId, itemId)).run();
+    tx.delete(estimateItem).where(eq(estimateItem.id, itemId)).run();
+  });
 
   await touchEstimate(estimateId);
 
@@ -1137,8 +1459,12 @@ export async function duplicateEstimate(
         .run();
     }
 
+    // Material lines point at their parent line, so the copy needs a map from
+    // the source id to the new one; a dangling link would lose the derivation.
+    const itemIdMap = new Map(items.map((item) => [item.id, randomUUID()]));
+
     for (const item of items) {
-      const { id: _itemId, sectionId, ...itemFields } = item;
+      const { id, sectionId, parentItemId, ...itemFields } = item;
       const copiedSectionId = sectionIdMap.get(sectionId);
 
       if (!copiedSectionId) continue;
@@ -1146,8 +1472,11 @@ export async function duplicateEstimate(
       tx.insert(estimateItem)
         .values({
           ...itemFields,
-          id: randomUUID(),
+          id: itemIdMap.get(id)!,
           sectionId: copiedSectionId,
+          parentItemId: parentItemId
+            ? (itemIdMap.get(parentItemId) ?? null)
+            : null,
         })
         .run();
     }

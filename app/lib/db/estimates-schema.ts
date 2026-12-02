@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnySQLiteColumn,
   index,
   integer,
   sqliteTable,
@@ -148,10 +149,42 @@ export const estimateItem = sqliteTable(
     priceItemId: text("price_item_id").references(() => priceItem.id, {
       onDelete: "set null",
     }),
+    /**
+     * work | material | free. Legacy lines are works: the column defaults to
+     * "work", and a work/free line keeps the totals it always had.
+     */
+    kind: text("kind").default("work").notNull(),
+    /**
+     * For a material line, the work line whose quantity drives it. Null for a
+     * work, a free line, or a material inserted on its own.
+     */
+    parentItemId: text("parent_item_id").references(
+      (): AnySQLiteColumn => estimateItem.id,
+      { onDelete: "cascade" },
+    ),
+    /** The material position a material line was inserted from, if any. */
+    materialPriceItemId: text("material_price_item_id").references(
+      () => priceItem.id,
+      { onDelete: "set null" },
+    ),
+    /** Integer thousandths of material per one unit of the parent work. */
+    normQuantityMilli: integer("norm_quantity_milli").default(0).notNull(),
+    /** Integer basis points of waste: 10% is 1000. */
+    wasteBasisPoints: integer("waste_basis_points").default(0).notNull(),
+    /** Integer kopeck: the purchase price per unit, never shown to the client. */
+    costPriceMinor: integer("cost_price_minor").default(0).notNull(),
+    /**
+     * Whether the line appears on the customer's page and PDF. A hidden line
+     * is excluded from the client total but still counted in the cost.
+     */
+    clientVisible: integer("client_visible", { mode: "boolean" })
+      .default(true)
+      .notNull(),
     position: integer("position").default(0).notNull(),
   },
   (table) => [
     index("estimate_item_sectionId_idx").on(table.sectionId, table.position),
+    index("estimate_item_parentItemId_idx").on(table.parentItemId),
   ],
 );
 

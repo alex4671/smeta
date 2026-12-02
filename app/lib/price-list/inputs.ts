@@ -4,7 +4,10 @@
  * the parsed shape.
  */
 import type { ParseResult } from "../estimates/inputs";
+import { MAX_WASTE_BASIS_POINTS } from "../estimates/totals";
 import { parseRubMinor } from "../utils/money";
+import { parsePercentBp } from "../utils/percent";
+import { parseQuantityMilli } from "../utils/quantity";
 import {
   isPriceItemKind,
   normalizePriceItemCategory,
@@ -25,6 +28,14 @@ export type PriceItemInput = {
 export type BulkPriceItemInput = {
   priceMinor?: number;
   category?: string;
+};
+
+export type WorkMaterialInput = {
+  materialPriceItemId: string;
+  normQuantityMilli: number;
+  wasteBasisPoints: number;
+  costMinor: number | null;
+  supplier: string | null;
 };
 
 export const PRICE_ITEM_NAME_MAX = 500;
@@ -186,4 +197,74 @@ export function parseBulkPriceItemInput(
   }
 
   return { ok: true, value };
+}
+
+/**
+ * Parse the "material of a work" form: the chosen material, its norm per unit
+ * of the work and the waste percentage. Cost and supplier are optional
+ * overrides; an empty field follows the material position.
+ */
+export function parseWorkMaterialInput(
+  formData: FormData,
+): ParseResult<WorkMaterialInput> {
+  const materialPriceItemId = text(formData, "materialPriceItemId");
+
+  if (materialPriceItemId.length === 0) {
+    return { ok: false, error: "Выберите материал." };
+  }
+
+  const rawNorm = text(formData, "norm");
+  const normQuantityMilli =
+    rawNorm.length === 0 ? 1_000 : parseQuantityMilli(rawNorm);
+
+  if (normQuantityMilli === null || normQuantityMilli === 0) {
+    return {
+      ok: false,
+      error: "Норма — число больше нуля, до трёх знаков после запятой.",
+    };
+  }
+
+  const rawWaste = text(formData, "waste");
+  const wasteBasisPoints = rawWaste.length === 0 ? 0 : parsePercentBp(rawWaste);
+
+  if (wasteBasisPoints === null) {
+    return {
+      ok: false,
+      error: "Отходы — процент до двух знаков после запятой, без минуса.",
+    };
+  }
+
+  if (wasteBasisPoints > MAX_WASTE_BASIS_POINTS) {
+    return { ok: false, error: "Отходы не могут быть больше 100%." };
+  }
+
+  const rawCost = text(formData, "cost");
+  const costMinor = rawCost.length === 0 ? null : parseRubMinor(rawCost);
+
+  if (costMinor === null && rawCost.length > 0) {
+    return {
+      ok: false,
+      error: "Закупочная цена — число в рублях до двух знаков после запятой.",
+    };
+  }
+
+  const supplier = nullableText(formData, "supplier");
+
+  if (supplier !== null && supplier.length > PRICE_ITEM_SUPPLIER_MAX) {
+    return {
+      ok: false,
+      error: `Поставщик не длиннее ${PRICE_ITEM_SUPPLIER_MAX} символов.`,
+    };
+  }
+
+  return {
+    ok: true,
+    value: {
+      materialPriceItemId,
+      normQuantityMilli,
+      wasteBasisPoints,
+      costMinor,
+      supplier,
+    },
+  };
 }

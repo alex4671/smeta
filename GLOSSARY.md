@@ -131,6 +131,16 @@ section and line just to show a number. Owned by
 `app/lib/estimates/estimates.server.ts` (`listEstimatePage`); the URL contract
 and defaults live in `app/lib/estimates/list-query.ts`.
 
+## Estimate money
+
+Three views of one estimate, all derived and never stored: the client total
+applies the one document adjustment to the visible lines, the internal cost
+sums every line's purchase price including lines hidden from the client, and
+the margin is the client total minus that cost. Only the owner sees cost and
+margin. Owned by `computeEstimateMoney` in `app/lib/estimates/totals.ts`;
+`computeEstimateDocument` remains the client-only arithmetic shared with the
+PDF and the public page.
+
 ## Estimate status
 
 The explicit lifecycle of an estimate: `draft → sent → viewed → approved →
@@ -145,6 +155,18 @@ action may only view, approve or reject through `applyPublicEstimateStatus`.
 Legacy rows and unknown stored values read as `draft`. The phase travels with
 `sentAt`, `viewedAt`, `approvedAt`, `completedAt`, `rejectedAt`,
 `archivedAt` and `rejectionReason`.
+
+## Material of a work
+
+A material position attached to a work price item with a norm per unit of the
+work and a waste percentage. Inserting the work copies every linked material
+into the estimate as a material line carrying its own snapshot of name, unit,
+client price, purchase cost, norm and waste; the material quantity is the work
+quantity × norm × (1 + waste), rounded half up once. A hidden material leaves
+the client total but stays in the cost, which is how a material included in a
+work price looks. Owned by the `work_material` table in
+`app/lib/db/price-list-schema.ts` and by `insertPriceItemLine` and
+`attachMaterialToItem` in `app/lib/estimates/estimates.server.ts`.
 
 ## Estimate template
 

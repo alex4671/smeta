@@ -32,9 +32,34 @@ export type PdfEstimateSource = {
       unit: string;
       quantityMilli: number;
       unitPriceMinor: number;
+      /** Absent on a legacy line, which is a visible work. */
+      kind?: string;
+      clientVisible?: boolean;
+      /** Never read by this model: the client document has no cost. */
+      costPriceMinor?: number;
     }>;
   }>;
 };
+
+type PdfSectionSource = PdfEstimateSource["sections"][number];
+
+/**
+ * What the customer may see. A hidden line is removed before any total is
+ * computed, so the client subtotal never silently includes a line the page
+ * does not show. Cost and margin are not part of this model at all.
+ */
+function visibleSections(
+  sections: PdfEstimateSource["sections"],
+): PdfSectionSource[] {
+  return sections
+    .map((section) => ({
+      title: section.title,
+      items: section.items.filter((item) => item.clientVisible !== false),
+      hadItems: section.items.length > 0,
+    }))
+    .filter((section) => section.items.length > 0 || !section.hadItems)
+    .map((section) => ({ title: section.title, items: section.items }));
+}
 
 /**
  * The owner's document capabilities, decided on the server from Entitlements
@@ -136,8 +161,9 @@ export function buildEstimatePdfView(
   profile: PdfProfileSource | null,
   access: PdfAccess = { pro: true },
 ): EstimatePdfView {
+  const sections = visibleSections(estimate.sections);
   const totals = computeEstimateDocument(
-    estimate.sections.map((section) => ({
+    sections.map((section) => ({
       items: section.items.map((item) => ({
         quantityMilli: item.quantityMilli,
         unitPriceMinor: item.unitPriceMinor,
@@ -180,8 +206,8 @@ export function buildEstimatePdfView(
     objectName: optional(estimate.objectName),
     address: optional(estimate.address),
     note: optional(estimate.note),
-    ...buildSections(estimate, totals.sections),
-    hasSections: estimate.sections.length > 0,
+    ...buildSections(sections, totals.sections),
+    hasSections: sections.length > 0,
     subtotalLabel: formatRub(totals.subtotalMinor),
     adjustment,
     totalLabel: formatRub(totals.totalMinor),
@@ -192,11 +218,11 @@ export function buildEstimatePdfView(
 }
 
 function buildSections(
-  estimate: PdfEstimateSource,
+  sections: PdfSectionSource[],
   totals: ReturnType<typeof computeEstimateDocument>["sections"],
 ): { sections: EstimatePdfSection[] } {
   return {
-    sections: estimate.sections.map((section, sectionIndex) => {
+    sections: sections.map((section, sectionIndex) => {
       const sectionNumber = sectionIndex + 1;
       const sectionTotals = totals[sectionIndex];
 

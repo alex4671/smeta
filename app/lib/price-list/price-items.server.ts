@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
 
 import { db } from "../db/db.server";
 import {
@@ -8,7 +8,7 @@ import {
   estimateItem,
   estimateSection,
 } from "../db/estimates-schema";
-import { priceItem } from "../db/price-list-schema";
+import { priceItem, workMaterial } from "../db/price-list-schema";
 import type { BulkPriceItemInput, PriceItemInput } from "./inputs";
 import {
   matchesPriceItemSearch,
@@ -80,21 +80,31 @@ async function usageCounts(
 
   if (ids.length === 0) return counts;
 
+  // A work links through priceItemId, a material through materialPriceItemId;
+  // both are uses of the catalogue position.
   const rows = await db
-    .select({ priceItemId: estimateItem.priceItemId, total: count() })
+    .select({
+      workId: estimateItem.priceItemId,
+      materialId: estimateItem.materialPriceItemId,
+    })
     .from(estimateItem)
     .innerJoin(estimateSection, eq(estimateItem.sectionId, estimateSection.id))
     .innerJoin(estimate, eq(estimateSection.estimateId, estimate.id))
     .where(
       and(
         eq(estimate.userId, userId),
-        inArray(estimateItem.priceItemId, [...ids]),
+        or(
+          inArray(estimateItem.priceItemId, [...ids]),
+          inArray(estimateItem.materialPriceItemId, [...ids]),
+        ),
       ),
-    )
-    .groupBy(estimateItem.priceItemId);
+    );
 
   for (const row of rows) {
-    if (row.priceItemId) counts.set(row.priceItemId, row.total);
+    if (row.workId) counts.set(row.workId, (counts.get(row.workId) ?? 0) + 1);
+    if (row.materialId) {
+      counts.set(row.materialId, (counts.get(row.materialId) ?? 0) + 1);
+    }
   }
 
   return counts;
@@ -313,6 +323,185 @@ export async function listPriceItemUsage(
     .from(estimateItem)
     .innerJoin(estimateSection, eq(estimateItem.sectionId, estimateSection.id))
     .innerJoin(estimate, eq(estimateSection.estimateId, estimate.id))
-    .where(and(eq(estimate.userId, userId), eq(estimateItem.priceItemId, id)))
+    .where(
+      and(
+        eq(estimate.userId, userId),
+        or(
+          eq(estimateItem.priceItemId, id),
+          eq(estimateItem.materialPriceItemId, id),
+        ),
+      ),
+    )
     .orderBy(desc(estimate.createdAt), desc(estimate.id));
+}
+
+/** One material a work consumes, as the catalogue page shows it. */
+export type WorkMaterialEntry = {
+  id: string;
+  materialPriceItemId: string;
+  name: string;
+  unit: string;
+  priceMinor: number;
+  /** The purchase price in force: the link override or the material's own. */
+  costMinor: number;
+  supplier: string | null;
+  normQuantityMilli: number;
+  wasteBasisPoints: number;
+};
+
+export type WorkMaterialInput = {
+  materialPriceItemId: string;
+  normQuantityMilli: number;
+  wasteBasisPoints: number;
+  costMinor: number | null;
+  supplier: string | null;
+};
+
+export type AddWorkMaterialResult =
+  | { ok: true; id: string }
+  | { ok: false; reason: "missing" | "duplicate" };
+
+/** Every material attached to a work in the owner's catalogue. */
+export async function listWorkMaterials(
+  userId: string,
+  workPriceItemId: string,
+): Promise<WorkMaterialEntry[]> {
+  const rows = await db
+    .select({
+      id: workMaterial.id,
+      materialPriceItemId: priceItem.id,
+      name: priceItem.name,
+      unit: priceItem.unit,
+      priceMinor: priceItem.priceMinor,
+      materialCostMinor: priceItem.costMinor,
+      materialSupplier: priceItem.supplier,
+      costOverrideMinor: workMaterial.costMinor,
+      supplierOverride: workMaterial.supplier,
+      normQuantityMilli: workMaterial.normQuantityMilli,
+      wasteBasisPoints: workMaterial.wasteBasisPoints,
+      position: workMaterial.position,
+    })
+    .from(workMaterial)
+    .innerJoin(priceItem, eq(workMaterial.materialPriceItemId, priceItem.id))
+    .where(
+      and(
+        eq(workMaterial.workPriceItemId, workPriceItemId),
+        eq(priceItem.userId, userId),
+      ),
+    )
+    .orderBy(workMaterial.position, workMaterial.id);
+
+  return rows.map((row) => ({
+    id: row.id,
+    materialPriceItemId: row.materialPriceItemId,
+    name: row.name,
+    unit: row.unit,
+    priceMinor: row.priceMinor,
+    costMinor: row.costOverrideMinor ?? row.materialCostMinor,
+    supplier: row.supplierOverride ?? row.materialSupplier,
+    normQuantityMilli: row.normQuantityMilli,
+    wasteBasisPoints: row.wasteBasisPoints,
+  }));
+}
+
+/**
+ * Attach one material position to a work. The work must be the owner's work
+ * and the material must be the owner's active material, so a foreign id is the
+ * same "missing" answer the route turns into a 404. A repeated pair is a
+ * duplicate rather than a second row.
+ */
+export async function addWorkMaterial(
+  userId: string,
+  workPriceItemId: string,
+  input: WorkMaterialInput,
+): Promise<AddWorkMaterialResult> {
+  const [work] = await db
+    .select({ id: priceItem.id })
+    .from(priceItem)
+    .where(
+      and(
+        eq(priceItem.id, workPriceItemId),
+        eq(priceItem.userId, userId),
+        eq(priceItem.kind, "work"),
+      ),
+    )
+    .limit(1);
+
+  const [material] = await db
+    .select({ id: priceItem.id })
+    .from(priceItem)
+    .where(
+      and(
+        eq(priceItem.id, input.materialPriceItemId),
+        eq(priceItem.userId, userId),
+        eq(priceItem.kind, "material"),
+        isNull(priceItem.archivedAt),
+      ),
+    )
+    .limit(1);
+
+  if (!work || !material) return { ok: false, reason: "missing" };
+
+  const [last] = await db
+    .select({ position: workMaterial.position })
+    .from(workMaterial)
+    .where(eq(workMaterial.workPriceItemId, workPriceItemId))
+    .orderBy(desc(workMaterial.position))
+    .limit(1);
+  const id = randomUUID();
+
+  try {
+    await db
+      .insert(workMaterial)
+      .values({
+        id,
+        workPriceItemId,
+        materialPriceItemId: material.id,
+        normQuantityMilli: input.normQuantityMilli,
+        wasteBasisPoints: input.wasteBasisPoints,
+        costMinor: input.costMinor,
+        supplier: input.supplier,
+        position: (last?.position ?? -1) + 1,
+      })
+      .run();
+  } catch (error) {
+    if (isUniqueViolation(error)) return { ok: false, reason: "duplicate" };
+
+    throw error;
+  }
+
+  return { ok: true, id };
+}
+
+/** Detach a material from a work; old estimates keep their own snapshot. */
+export async function removeWorkMaterial(
+  userId: string,
+  workPriceItemId: string,
+  linkId: string,
+): Promise<boolean> {
+  const [work] = await db
+    .select({ id: priceItem.id })
+    .from(priceItem)
+    .where(
+      and(
+        eq(priceItem.id, workPriceItemId),
+        eq(priceItem.userId, userId),
+        eq(priceItem.kind, "work"),
+      ),
+    )
+    .limit(1);
+
+  if (!work) return false;
+
+  const result = await db
+    .delete(workMaterial)
+    .where(
+      and(
+        eq(workMaterial.id, linkId),
+        eq(workMaterial.workPriceItemId, workPriceItemId),
+      ),
+    )
+    .run();
+
+  return result.changes > 0;
 }

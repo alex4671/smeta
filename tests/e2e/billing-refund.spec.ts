@@ -59,7 +59,7 @@ test("cancels now, ends access and shows the pending refund", async ({
 
   // Access really ended: the gated page refuses on the server.
   await page.goto("/pro");
-  await expect(page.getByText(/Требуется тариф Про/)).toBeVisible();
+  await expect(page.getByText(/Требуется платный тариф/)).toBeVisible();
 });
 
 test("refunds the whole charge when cancelling immediately after buying", async ({

@@ -10,3 +10,17 @@ export type EditorActionData = {
    */
   shareUrl?: string;
 };
+
+/**
+ * The optimistic numbers of one line as the editor sees them before the
+ * autosave lands. A failed parse is null, and the editor keeps the last
+ * accepted server value instead.
+ */
+export type ItemNumberDraft = {
+  quantityMilli: number | null;
+  unitPriceMinor: number | null;
+  costPriceMinor: number | null;
+  normQuantityMilli: number | null;
+  wasteBasisPoints: number | null;
+  clientVisible: boolean;
+};
