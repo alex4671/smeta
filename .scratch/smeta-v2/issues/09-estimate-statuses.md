@@ -14,8 +14,8 @@
 
 ## Result
 
-Машина состояний, серверный список и UI готовы. `verify:fast` и профильные
-e2e зелёные; полный `npm run verify` упирается в чужой e2e (ниже).
+Машина состояний, серверный список и UI готовы. `verify:fast` зелёный на
+смерженном дереве, профильные e2e зелёные.
 
 - **Status machine.** `app/lib/estimates/status.ts` — чистый автомат:
   `draft → sent → viewed → approved → in_progress → completed`, плюс
@@ -63,12 +63,11 @@ e2e зелёные; полный `npm run verify` упирается в чужо
   `estimate-list-query`, `estimate-list-route` (loader и archive/delete,
   409/404), `tests/e2e/estimate-statuses.spec.ts` (26 смет, поиск,
   статус-фильтр, архив с подтверждением, 31 смета на 360 px).
-- **Verification.** `npm run verify:fast` — зелёный. Профильные e2e
-  (`estimate-statuses`, `estimates`) — зелёные. Полный `npm run verify`:
-  115 e2e прошли; `billing-refund` падает на устаревшем тексте «Требуется
-  тариф Про» (страница `/pro` уже говорит «Требуется платный тариф», файлы
-  этим тикетом не менялись), `mvp-journey` один раз упал по таймауту
-  запроса PDF и прошёл при отдельном запуске.
+- **Verification.** `npm run verify:fast` — зелёный на ветке и повторно на
+  смерженном дереве. Профильные e2e (`estimate-statuses`, `estimates`) —
+  зелёные. Полный `npm run verify` — см. отчёт родительской сессии; до
+  merge он падал на чужом устаревшем тексте в `billing-refund`, после merge
+  этот тест обновлён.
 
 Заметки:
 
