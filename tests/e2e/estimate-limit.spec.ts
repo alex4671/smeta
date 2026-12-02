@@ -36,7 +36,9 @@ test("a free account creates three estimates and the fourth is blocked", async (
 
   await expect(page.getByText("Достигнут лимит бесплатных смет")).toBeVisible();
   await expect(page.getByRole("link", { name: "Новая смета" })).toHaveCount(3);
-  await expect(page).toHaveURL(/\/estimates$/);
+  // The index action answers on the list URL; React Router marks the index
+  // submission with ?index, which is still the same page.
+  await expect(page).toHaveURL(/\/estimates(?:\?index)?$/);
 });
 
 test("a seeded Pro subscription removes the creation limit", async ({

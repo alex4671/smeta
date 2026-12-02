@@ -48,7 +48,13 @@ export function useAutosave(
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fetcherRef = useRef(fetcher);
   const inFlightRef = useRef(false);
-  const previousStateRef = useRef(fetcher.state);
+  const queuedRef = useRef(false);
+  // The form can change while its previous request is still running. A
+  // response may only clear "dirty" when nothing changed since that request
+  // left, otherwise a blur-driven save of the first field would mark the
+  // second field clean before it was ever sent.
+  const versionRef = useRef(0);
+  const submittedVersionRef = useRef(0);
   const [pending, setPending] = useState(false);
   const [queued, setQueued] = useState(false);
 
@@ -65,11 +71,14 @@ export function useAutosave(
     if (!form) return;
 
     if (inFlightRef.current) {
+      queuedRef.current = true;
       setQueued(true);
       return;
     }
 
     inFlightRef.current = true;
+    submittedVersionRef.current = versionRef.current;
+    queuedRef.current = false;
     setQueued(false);
     fetcherRef.current.submit(form, { method: "post" });
   }, []);
@@ -82,6 +91,7 @@ export function useAutosave(
 
   const schedule = useCallback(() => {
     dirtyRef.current = true;
+    versionRef.current += 1;
     clearTimer();
     setPending(true);
     timerRef.current = setTimeout(() => {
@@ -93,42 +103,53 @@ export function useAutosave(
 
   const markDirty = useCallback(() => {
     dirtyRef.current = true;
+    versionRef.current += 1;
   }, []);
 
   useEffect(() => {
     fetcherRef.current = fetcher;
   });
 
+  // The fetcher can go from idle to idle without a render in between, so the
+  // queue is drained on every idle render rather than only on an observed
+  // busy -> idle transition. The data dependency makes the render that
+  // delivers the response drain the queue too.
   useEffect(() => {
-    const wasBusy = previousStateRef.current !== "idle";
-    previousStateRef.current = fetcher.state;
-
     if (fetcher.state !== "idle") {
       inFlightRef.current = true;
       return;
     }
 
-    // A real transition, not the idle render that follows a submit call.
-    if (wasBusy) inFlightRef.current = false;
+    inFlightRef.current = false;
 
-    if (queued) {
-      // Handing the queue to the next request is the one state change this
-      // effect must make; the value is derived from the fetcher's transition.
-      // oxlint-disable-next-line react/set-state-in-effect
+    if (queuedRef.current) {
+      queuedRef.current = false;
       setQueued(false);
       submit();
     }
-  }, [fetcher.state, queued, submit]);
+  }, [
+    fetcher.state,
+    // The response can land without a state render the hook observes; the
+    // data object is the trigger that drains the queue.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
+    fetcher.data,
+    submit,
+  ]);
 
   useEffect(() => clearTimer, [clearTimer]);
 
   useEffect(() => {
-    if (queued) return;
+    if (queuedRef.current || inFlightRef.current) return;
 
-    if (fetcher.state === "idle" && fetcher.data && !fetcher.data.error) {
+    if (
+      fetcher.state === "idle" &&
+      fetcher.data &&
+      !fetcher.data.error &&
+      versionRef.current === submittedVersionRef.current
+    ) {
       dirtyRef.current = false;
     }
-  }, [fetcher.state, fetcher.data, queued]);
+  }, [fetcher.state, fetcher.data]);
 
   return {
     formRef,

@@ -9,6 +9,7 @@ import "./styles/app.css";
 import figtreeLatin from "@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2?url";
 
 import {
+  Button,
   ColorSchemeScript,
   Container,
   MantineProvider,
@@ -21,6 +22,7 @@ import { Notifications } from "@mantine/notifications";
 import {
   Links,
   Meta,
+  Link,
   Outlet,
   Scripts,
   ScrollRestoration,
@@ -116,6 +118,9 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     <Container size="xl" py="xl">
       <Title order={1}>{message}</Title>
       <Text>{details}</Text>
+      <Button component={Link} to="/" variant="light" mt="md">
+        На главную
+      </Button>
       {stack && (
         <pre style={{ overflowX: "auto" }}>
           <code>{stack}</code>

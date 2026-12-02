@@ -1,8 +1,18 @@
-import { Outlet } from "react-router";
+import {
+  Button,
+  Container,
+  Group,
+  Paper,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
+import { Link, Outlet } from "react-router";
 
 import type { Route } from "./+types/_app";
 import { requiredAuth, requireUser } from "../lib/auth/session.server";
 import { ensureBillingScheduler } from "../lib/billing/scheduler.server";
+import { getErrorDetails } from "../lib/utils/errors";
 
 /**
  * Authenticated application shell. Every route nested under `_app` inherits
@@ -21,4 +31,55 @@ export function loader({ context }: Route.LoaderArgs) {
 
 export default function AppLayout() {
   return <Outlet />;
+}
+
+/**
+ * The authenticated area's own boundary. A failed loader or action keeps the
+ * visitor inside the product: the 404 answers stay 404, and an unexpected
+ * error offers the two ways out instead of a dead end. The details come from
+ * the same translation the root boundary uses, so a production build never
+ * shows a stack.
+ */
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  const { message, details, stack } = getErrorDetails(error, {
+    dev: import.meta.env.DEV,
+  });
+
+  return (
+    <Container size="sm" py={{ base: "xl", sm: 80 }}>
+      <Paper withBorder p="xl" radius="md">
+        <Stack gap="md" align="flex-start">
+          <Title order={1} size="h3" style={{ overflowWrap: "anywhere" }}>
+            {message}
+          </Title>
+          <Text c="dimmed" style={{ overflowWrap: "anywhere" }}>
+            {details}
+          </Text>
+          <Text size="sm" c="dimmed">
+            Вернитесь к списку смет и попробуйте ещё раз. Если ошибка
+            повторяется, обновите страницу.
+          </Text>
+          <Group gap="sm" wrap="wrap">
+            <Button component={Link} to="/estimates">
+              К сметам
+            </Button>
+            <Button component={Link} to="/" variant="default">
+              На главную
+            </Button>
+          </Group>
+          {stack ? (
+            <pre
+              style={{
+                overflowX: "auto",
+                maxWidth: "100%",
+                fontSize: 12,
+              }}
+            >
+              <code>{stack}</code>
+            </pre>
+          ) : null}
+        </Stack>
+      </Paper>
+    </Container>
+  );
 }

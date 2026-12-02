@@ -295,9 +295,15 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
           </Stack>
         ) : (
           <Paper withBorder p="xl" radius="md">
-            <Text size="sm" c="dimmed">
-              В смете пока нет разделов и позиций.
-            </Text>
+            <Stack gap="xs">
+              <Title order={2} size="h5">
+                Пока нет работ
+              </Title>
+              <Text size="sm" c="dimmed">
+                Исполнитель ещё не добавил разделы и позиции. Обновите страницу
+                позже или свяжитесь с ним по телефону ниже.
+              </Text>
+            </Stack>
           </Paper>
         )}
 
@@ -318,7 +324,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
             ) : null}
             <Group justify="space-between" gap="md" wrap="wrap">
               <Text fw={600}>Итого</Text>
-              <Text fw={700} size="xl">
+              <Text fw={700} size="xl" style={{ overflowWrap: "anywhere" }}>
                 {estimate.totalLabel}
               </Text>
             </Group>

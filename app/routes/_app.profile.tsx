@@ -130,6 +130,20 @@ export default function Profile({
           </Text>
         </Stack>
 
+        {!profile ? (
+          <Paper withBorder p="lg" radius="md">
+            <Stack gap="xs">
+              <Title order={2} size="h5">
+                Профиль пока не заполнен
+              </Title>
+              <Text size="sm" c="dimmed">
+                Укажите название и телефон — они появятся в PDF и на публичной
+                странице для заказчика.
+              </Text>
+            </Stack>
+          </Paper>
+        ) : null}
+
         {actionData && "ok" in actionData ? (
           <Notification
             type="success"
@@ -150,6 +164,9 @@ export default function Profile({
           <Form method="post">
             <Stack gap="md">
               <input type="hidden" name="intent" value="save-profile" />
+              <Title order={2} size="h5">
+                Контакты
+              </Title>
               <TextInput
                 name="displayName"
                 label="Название исполнителя"
@@ -197,7 +214,9 @@ export default function Profile({
         <Paper withBorder p="md" radius="md">
           <Stack gap="md">
             <Stack gap={2}>
-              <Text fw={600}>Логотип</Text>
+              <Title order={2} size="h5">
+                Логотип
+              </Title>
               <Text size="sm" c="dimmed">
                 PNG или JPEG до {logoMaxKb} КБ. Логотип хранится в базе и
                 появляется в PDF и на публичной странице

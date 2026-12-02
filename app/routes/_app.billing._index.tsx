@@ -538,25 +538,30 @@ export default function Billing({
           </Stack>
         ) : null}
 
-        {history.length > 0 ? (
-          <Stack gap="sm">
-            <Title order={2} size="h5">
-              История платежей
-            </Title>
-            {history.map((entry) => (
-              <Group key={entry.id} justify="space-between" wrap="nowrap">
-                <Text size="sm">
+        <Stack gap="sm">
+          <Title order={2} size="h5">
+            История платежей
+          </Title>
+          {history.length > 0 ? (
+            history.map((entry) => (
+              <Group key={entry.id} justify="space-between" wrap="wrap" gap={4}>
+                <Text size="sm" style={{ minWidth: 0 }}>
                   {formatRuDate(entry.createdAt)} ·{" "}
                   {paymentKindLabel(entry.kind)}
                   {entry.isTest && !allowTestPayments ? " · тест" : ""}
                 </Text>
-                <Text size="sm" c="dimmed">
+                <Text size="sm" c="dimmed" style={{ minWidth: 0 }}>
                   {entry.amountLabel} · {paymentStatusLabel(entry.status)}
                 </Text>
               </Group>
-            ))}
-          </Stack>
-        ) : null}
+            ))
+          ) : (
+            <Text size="sm" c="dimmed">
+              Платежей пока нет. После первой оплаты здесь появятся дата, сумма
+              и статус.
+            </Text>
+          )}
+        </Stack>
 
         {refundHistory.length > 0 ? (
           <Stack gap="sm">
@@ -570,9 +575,11 @@ export default function Billing({
               </Text>
             ) : null}
             {refundHistory.map((entry) => (
-              <Group key={entry.id} justify="space-between" wrap="nowrap">
-                <Text size="sm">{formatRuDate(entry.createdAt)} · возврат</Text>
-                <Text size="sm" c="dimmed">
+              <Group key={entry.id} justify="space-between" wrap="wrap" gap={4}>
+                <Text size="sm" style={{ minWidth: 0 }}>
+                  {formatRuDate(entry.createdAt)} · возврат
+                </Text>
+                <Text size="sm" c="dimmed" style={{ minWidth: 0 }}>
                   {entry.amountLabel} · {refundStatusLabel(entry.status)}
                 </Text>
               </Group>
