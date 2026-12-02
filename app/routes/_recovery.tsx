@@ -11,7 +11,7 @@ import { AuthCard } from "../components/AuthCard";
  * would silently drop the link they just followed from their inbox.
  */
 export function meta() {
-  return [{ title: "Восстановление аккаунта – Starter" }];
+  return [{ title: "Восстановление аккаунта – Смета" }];
 }
 
 export default function RecoveryLayout() {

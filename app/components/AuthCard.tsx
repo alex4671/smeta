@@ -11,10 +11,10 @@ export function AuthCard({ children }: { children: ReactNode }) {
       <Stack gap="lg">
         <Stack gap={4} align="center">
           <Title order={1} size="h3">
-            Starter
+            Смета
           </Title>
           <Text c="dimmed" size="sm">
-            React Router с файловыми маршрутами и Mantine.
+            Сметы для ремонтных бригад и мастеров.
           </Text>
         </Stack>
         <Paper withBorder p="xl" radius="md">

@@ -35,7 +35,7 @@ import { submissionPhase } from "../lib/utils/forms";
 
 export function meta() {
   return [
-    { title: "Вход – Starter" },
+    { title: "Вход – Смета" },
     { name: "description", content: "Войдите в панель управления" },
   ];
 }

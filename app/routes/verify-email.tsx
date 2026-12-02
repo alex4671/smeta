@@ -21,7 +21,7 @@ import {
 
 export function meta() {
   return [
-    { title: "Подтверждение почты – Starter" },
+    { title: "Подтверждение почты – Смета" },
     { name: "description", content: "Подтвердите адрес электронной почты" },
   ];
 }

@@ -12,7 +12,7 @@ import { isSubmittingTo } from "~/lib/utils/forms";
 
 export function meta() {
   return [
-    { title: "Панель управления – Starter" },
+    { title: "Панель управления – Смета" },
     { name: "description", content: "Ваша панель управления" },
   ];
 }
@@ -66,6 +66,9 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
           </Stack>
 
           <Stack gap="sm">
+            <Button component={Link} to="/estimates" fullWidth>
+              Сметы
+            </Button>
             <Button component={Link} to="/billing" variant="default" fullWidth>
               Оплата
             </Button>

@@ -15,7 +15,7 @@ import { hasProAccess } from "../lib/billing/entitlement.server";
 
 export function meta() {
   return [
-    { title: "Рабочее пространство Про – Starter" },
+    { title: "Рабочее пространство Про – Смета" },
     {
       name: "description",
       content: "Закрытое рабочее пространство Про для подписчиков",

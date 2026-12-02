@@ -29,6 +29,13 @@
       "when": 1796112273498,
       "tag": "0003_parallel_stellaris",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796226776061,
+      "tag": "0004_true_living_mummy",
+      "breakpoints": true
     }
   ]
 }

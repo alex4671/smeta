@@ -19,7 +19,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export function meta() {
-  return [{ title: "Аккаунт – Starter" }];
+  return [{ title: "Аккаунт – Смета" }];
 }
 
 export default function AuthLayout() {

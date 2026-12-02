@@ -50,7 +50,7 @@ import { submissionPhase, type SubmissionPhase } from "../lib/utils/forms";
 
 export function meta() {
   return [
-    { title: "Оплата – Starter" },
+    { title: "Оплата – Смета" },
     {
       name: "description",
       content: "Сравните бесплатный тариф, Про и Бизнес и оформите подписку",

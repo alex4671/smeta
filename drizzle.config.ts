@@ -1,4 +1,5 @@
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 
 import { defineConfig } from "drizzle-kit";
 
@@ -8,12 +9,24 @@ for (const file of [".env.local", ".env"]) {
   }
 }
 
+const url = process.env.DATABASE_URL ?? "./data/app.db";
+
+// drizzle-kit opens the file directly and will not create the parent
+// directory, so a fresh clone fails on the gitignored ./data folder.
+if (url !== ":memory:") {
+  mkdirSync(dirname(url), { recursive: true });
+}
+
 export default defineConfig({
-  schema: ["./app/lib/db/schema.ts", "./app/lib/db/billing-schema.ts"],
+  schema: [
+    "./app/lib/db/schema.ts",
+    "./app/lib/db/billing-schema.ts",
+    "./app/lib/db/estimates-schema.ts",
+  ],
   out: "./drizzle",
   dialect: "sqlite",
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? "./data/app.db",
+    url,
   },
   strict: true,
   verbose: true,

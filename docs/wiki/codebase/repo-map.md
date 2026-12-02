@@ -6,20 +6,20 @@
 
 ## 1. Стек, рантайм, допущения деплоя
 
-| Слой | Факт |
-| --- | --- |
-| Framework | React Router 8.5.3, framework mode, `ssr: true` (`react-router.config.ts`), файловые маршруты через `flatRoutes()` (`app/routes.ts`) |
-| UI | React 19.3.1, Mantine 9.8.2 (`@mantine/core`, `@mantine/notifications`), `@tabler/icons-react` 3.53.0 |
-| Язык | TypeScript 7.0.2, strict, `verbatimModuleSyntax`, алиасы `~/*` → `./app/*`, `@emails/*` → `./emails/*` |
-| Сборка | Vite 8.4.0 + `@react-router/dev` + React Compiler; `npm run build` → `build/client`, `build/server` |
+| Слой        | Факт                                                                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework   | React Router 8.5.3, framework mode, `ssr: true` (`react-router.config.ts`), файловые маршруты через `flatRoutes()` (`app/routes.ts`)                                                  |
+| UI          | React 19.3.1, Mantine 9.8.2 (`@mantine/core`, `@mantine/notifications`), `@tabler/icons-react` 3.53.0                                                                                 |
+| Язык        | TypeScript 7.0.2, strict, `verbatimModuleSyntax`, алиасы `~/*` → `./app/*`, `@emails/*` → `./emails/*`                                                                                |
+| Сборка      | Vite 8.4.0 + `@react-router/dev` + React Compiler; `npm run build` → `build/client`, `build/server`                                                                                   |
 | Прод-сервер | `server.js` → `srvx.serve` с `trustProxy: true`; middleware из `server/app.js`: статика `/assets/*` (immutable, 1 год), прочие файлы `build/client` (1 час), лог, gzip для SSR/данных |
-| Node | `>=24 <25`, npm `>=11` |
-| БД | SQLite (better-sqlite3 13.2.0) + Drizzle 0.45.4; `DATABASE_URL` по умолчанию `./data/app.db` |
-| Auth | Better Auth 1.7.28 (email/пароль, Яндекс OAuth, верификация, сброс), drizzle-адаптер |
-| Биллинг | YooKassa через собственный `fetch`-шлюз, без SDK (ADR-0002) |
-| Почта | Nightmail + React Email (`emails/`) |
-| Валидация | zod 4.6.7 |
-| Тесты | Vitest 5.1.2 + fast-check 4.11.0, Playwright 1.65.1 (chromium) |
+| Node        | `>=24 <25`, npm `>=11`                                                                                                                                                                |
+| БД          | SQLite (better-sqlite3 13.2.0) + Drizzle 0.45.4; `DATABASE_URL` по умолчанию `./data/app.db`                                                                                          |
+| Auth        | Better Auth 1.7.28 (email/пароль, Яндекс OAuth, верификация, сброс), drizzle-адаптер                                                                                                  |
+| Биллинг     | YooKassa через собственный `fetch`-шлюз, без SDK (ADR-0002)                                                                                                                           |
+| Почта       | Nightmail + React Email (`emails/`)                                                                                                                                                   |
+| Валидация   | zod 4.6.7                                                                                                                                                                             |
+| Тесты       | Vitest 5.1.2 + fast-check 4.11.0, Playwright 1.65.1 (chromium)                                                                                                                        |
 
 Рантайм-допущения:
 
@@ -49,25 +49,25 @@
 `Route.ErrorBoundaryProps`); генерация — `react-router typegen` внутри
 `npm run typecheck`, каталог `.react-router/types` подключён в `tsconfig.json`.
 
-| URL | Файл | Guard |
-| --- | --- | --- |
-| `/` | `app/routes/_index.tsx` | публичный; демо-действие `intent=greet` |
-| `/login` | `app/routes/_auth.login.tsx` | `_auth` layout, `requireGuest` |
-| `/signup` | `app/routes/_auth.signup.tsx` | `_auth` layout, `requireGuest` |
-| `/forgot-password` | `app/routes/_recovery.forgot-password.tsx` | без guard (намеренно) |
-| `/reset-password` | `app/routes/_recovery.reset-password.tsx` | без guard (намеренно) |
-| `/verify-email` | `app/routes/verify-email.tsx` | публичный |
-| `/auth/yandex` | `app/routes/auth.yandex.tsx` | публичный, loader-redirect |
-| `/api/auth/callback/*` | `app/routes/api.auth.callback.$.tsx` | Better Auth handler |
-| `/api/logout` | `app/routes/api.logout.ts` | resource route, POST + same-origin |
-| `/api/health` | `app/routes/api.health.ts` | resource route, без auth |
-| `/api/webhooks/yookassa` | `app/routes/api.webhooks.yookassa.ts` | resource route, IP allowlist внутри |
-| `/dashboard` | `app/routes/_app.dashboard.tsx` | `_app` |
-| `/account` | `app/routes/_app.account.tsx` | `_app` |
-| `/billing` | `app/routes/_app.billing._index.tsx` | `_app` |
-| `/billing/return` | `app/routes/_app.billing.return.tsx` | `_app` |
-| `/pro` | `app/routes/_app.pro.tsx` | `_app` + `hasProAccess` → 403-рендер |
-| `*` | `app/routes/$.tsx` | 404 из loader |
+| URL                      | Файл                                       | Guard                                   |
+| ------------------------ | ------------------------------------------ | --------------------------------------- |
+| `/`                      | `app/routes/_index.tsx`                    | публичный; демо-действие `intent=greet` |
+| `/login`                 | `app/routes/_auth.login.tsx`               | `_auth` layout, `requireGuest`          |
+| `/signup`                | `app/routes/_auth.signup.tsx`              | `_auth` layout, `requireGuest`          |
+| `/forgot-password`       | `app/routes/_recovery.forgot-password.tsx` | без guard (намеренно)                   |
+| `/reset-password`        | `app/routes/_recovery.reset-password.tsx`  | без guard (намеренно)                   |
+| `/verify-email`          | `app/routes/verify-email.tsx`              | публичный                               |
+| `/auth/yandex`           | `app/routes/auth.yandex.tsx`               | публичный, loader-redirect              |
+| `/api/auth/callback/*`   | `app/routes/api.auth.callback.$.tsx`       | Better Auth handler                     |
+| `/api/logout`            | `app/routes/api.logout.ts`                 | resource route, POST + same-origin      |
+| `/api/health`            | `app/routes/api.health.ts`                 | resource route, без auth                |
+| `/api/webhooks/yookassa` | `app/routes/api.webhooks.yookassa.ts`      | resource route, IP allowlist внутри     |
+| `/dashboard`             | `app/routes/_app.dashboard.tsx`            | `_app`                                  |
+| `/account`               | `app/routes/_app.account.tsx`              | `_app`                                  |
+| `/billing`               | `app/routes/_app.billing._index.tsx`       | `_app`                                  |
+| `/billing/return`        | `app/routes/_app.billing.return.tsx`       | `_app`                                  |
+| `/pro`                   | `app/routes/_app.pro.tsx`                  | `_app` + `hasProAccess` → 403-рендер    |
+| `*`                      | `app/routes/$.tsx`                         | 404 из loader                           |
 
 ### Как работает guard
 
@@ -176,12 +176,12 @@ boolean. Кэша нет — вызывать один раз на страни�
 
 ### Текущие цены
 
-| PlanId | amountMinor | Отображение | Период |
-| --- | --- | --- | --- |
-| `pro-monthly` | `99_000` | 990 ₽ | 1 месяц |
-| `pro-annual` | `1_009_800` | 10 098 ₽ | 12 месяцев |
-| `business-monthly` | `990_000` | 9 900 ₽ | 1 месяц |
-| `business-annual` | `10_098_000` | 100 980 ₽ | 12 месяцев |
+| PlanId             | amountMinor  | Отображение | Период     |
+| ------------------ | ------------ | ----------- | ---------- |
+| `pro-monthly`      | `99_000`     | 990 ₽       | 1 месяц    |
+| `pro-annual`       | `1_009_800`  | 10 098 ₽    | 12 месяцев |
+| `business-monthly` | `990_000`    | 9 900 ₽     | 1 месяц    |
+| `business-annual`  | `10_098_000` | 100 980 ₽   | 12 месяцев |
 
 Годовые = `месяц × 12 × 0.85`. Для 1 990 ₽/мес: `199_000` минорных единиц
 (не `1_990_000`!), годовой при той же скидке — `2_029_800` (20 298 ₽).

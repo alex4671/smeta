@@ -25,7 +25,7 @@ import { isSubmittingTo } from "../lib/utils/forms";
 
 export function meta() {
   return [
-    { title: "Регистрация – Starter" },
+    { title: "Регистрация – Смета" },
     { name: "description", content: "Создайте аккаунт в приложении" },
   ];
 }

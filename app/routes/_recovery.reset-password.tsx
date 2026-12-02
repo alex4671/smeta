@@ -19,7 +19,7 @@ import { isSubmittingTo } from "../lib/utils/forms";
 
 export function meta() {
   return [
-    { title: "Новый пароль – Starter" },
+    { title: "Новый пароль – Смета" },
     { name: "description", content: "Выберите новый пароль для аккаунта" },
   ];
 }
