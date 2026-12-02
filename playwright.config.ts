@@ -1,6 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 3100;
+// A shared machine can already have the default port occupied by another
+// worktree's test server; the override keeps a run isolated without changing
+// the suite.
+const PORT = Number(process.env.PLAYWRIGHT_PORT ?? 3100);
 const baseURL = `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({

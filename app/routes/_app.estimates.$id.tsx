@@ -21,12 +21,17 @@ import { z } from "zod";
 import type { Route } from "./+types/_app.estimates.$id";
 import { AddSectionForm } from "../components/estimate/AddSectionForm";
 import { AdjustmentPanel } from "../components/estimate/AdjustmentPanel";
+import { EditorOfflineDraftProvider } from "../components/estimate/EditorOfflineDraft";
+import { OfflineDraftBanner } from "../components/estimate/OfflineDraftBanner";
+import { StickyEstimateSummary } from "../components/estimate/StickyEstimateSummary";
+import { UndoButton } from "../components/estimate/UndoButton";
 import {
   ITEM_NAME_LIST_ID,
   ITEM_UNIT_LIST_ID,
 } from "../components/estimate/EstimateItemRow";
 import { EstimateMetaForm } from "../components/estimate/EstimateMetaForm";
 import { EstimateSectionCard } from "../components/estimate/EstimateSectionCard";
+import { ServiceWorkerRegistration } from "../components/ServiceWorkerRegistration";
 import { ShareLinkPanel } from "../components/estimate/ShareLinkPanel";
 import { EstimateDeleteButton } from "../components/EstimateDeleteButton";
 import { EstimatePaywall } from "../components/EstimatePaywall";
@@ -44,7 +49,9 @@ import {
   duplicateEstimate,
   duplicateItem,
   getEstimateForUser,
+  getEstimateUpdatedAt,
   moveItem,
+  readEstimateItemValues,
   moveSection,
   renameSection,
   saveItem,
@@ -73,9 +80,14 @@ import {
 } from "../lib/estimates/totals";
 import { formatRuDate } from "../lib/utils/dates";
 import { submissionPhase } from "../lib/utils/forms";
-import { formatRub, formatRublesInput } from "../lib/utils/money";
+import {
+  formatRub,
+  formatRublesInput,
+  parseRubMinor,
+} from "../lib/utils/money";
 import { formatPercentBp } from "../lib/utils/percent";
-import { formatQuantityMilli } from "../lib/utils/quantity";
+import { formatQuantityMilli, parseQuantityMilli } from "../lib/utils/quantity";
+import type { ServerDraftSnapshot } from "../lib/offline/draft";
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return [
@@ -100,6 +112,74 @@ function badRequest(error: string) {
 
 function ok(message: string) {
   return data({ ok: message });
+}
+
+function draftConflict() {
+  return data(
+    {
+      error:
+        "Смета изменилась на другом устройстве. Черновик остался на этом устройстве — выберите, что сохранить.",
+      conflict: true,
+    },
+    { status: 409 },
+  );
+}
+
+function parseBaseItem(
+  raw: FormDataEntryValue | null,
+): Record<string, unknown> | null {
+  if (typeof raw !== "string" || raw.length === 0) return null;
+
+  try {
+    const value: unknown = JSON.parse(raw);
+
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+async function metaBaseIsCurrent(
+  userId: string,
+  estimateId: string,
+  rawBase: FormDataEntryValue | null,
+): Promise<boolean> {
+  const base = typeof rawBase === "string" ? Date.parse(rawBase) : Number.NaN;
+  const current = await getEstimateUpdatedAt(userId, estimateId);
+
+  return Number.isFinite(base) && current !== null && current.getTime() <= base;
+}
+
+async function itemBaseIsCurrent(
+  userId: string,
+  estimateId: string,
+  sectionId: string,
+  itemId: string,
+  rawBase: FormDataEntryValue | null,
+): Promise<boolean> {
+  const base = parseBaseItem(rawBase);
+
+  if (!base) return false;
+
+  const current = await readEstimateItemValues(
+    userId,
+    estimateId,
+    sectionId,
+    itemId,
+  );
+
+  if (!current) return false;
+
+  return (
+    typeof base.name === "string" &&
+    base.name === current.name &&
+    typeof base.unit === "string" &&
+    base.unit === current.unit &&
+    parseQuantityMilli(base.quantity) === current.quantityMilli &&
+    parseRubMinor(base.unitPrice) === current.unitPriceMinor
+  );
 }
 
 function requiredId(formData: FormData, name: string): string | null {
@@ -185,6 +265,11 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return badRequest("Неизвестное действие.");
   }
 
+  // Only an offline sync sets this. It carries the revision the draft was
+  // compared against, so a value that changed elsewhere is reported instead of
+  // being overwritten. A normal autosave or no-JS POST has no guard fields.
+  const guarded = formData.get("draftGuard") === "1";
+
   switch (intent.data) {
     case "delete": {
       if (!(await deleteEstimate(user.id, params.id))) notFound();
@@ -193,6 +278,17 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     }
 
     case "save-meta": {
+      if (
+        guarded &&
+        !(await metaBaseIsCurrent(
+          user.id,
+          params.id,
+          formData.get("baseUpdatedAt"),
+        ))
+      ) {
+        return draftConflict();
+      }
+
       const parsed = parseEstimateMeta(formData);
 
       if (!parsed.ok) return badRequest(parsed.error);
@@ -204,6 +300,17 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     }
 
     case "set-adjustment": {
+      if (
+        guarded &&
+        !(await metaBaseIsCurrent(
+          user.id,
+          params.id,
+          formData.get("baseUpdatedAt"),
+        ))
+      ) {
+        return draftConflict();
+      }
+
       const parsed = parseAdjustmentInput(formData);
 
       if (!parsed.ok) return badRequest(parsed.error);
@@ -282,6 +389,18 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       if (!parsed.ok) return badRequest(parsed.error);
       if (!sectionId) return badRequest("Не выбран раздел.");
       if (!itemId) return badRequest("Не выбрана позиция.");
+      if (
+        guarded &&
+        !(await itemBaseIsCurrent(
+          user.id,
+          params.id,
+          sectionId,
+          itemId,
+          formData.get("baseItem"),
+        ))
+      ) {
+        return draftConflict();
+      }
       if (
         !(await saveItem(user.id, params.id, sectionId, itemId, parsed.value))
       ) {
@@ -462,6 +581,44 @@ export default function EstimateEditor({
   }
 
   const totalLabel = formatRub(totals.totalMinor);
+
+  // The offline copy compares form strings, so it is built from the same
+  // values the inputs render, not from the integer columns.
+  const draftSnapshot: ServerDraftSnapshot = {
+    updatedAt: new Date(estimate.updatedAt).toISOString(),
+    meta: {
+      title: estimate.title,
+      number: estimate.number ?? "",
+      documentDate: estimate.documentDateInput,
+      validUntil: estimate.validUntilInput,
+      clientName: estimate.clientName ?? "",
+      clientPhone: estimate.clientPhone ?? "",
+      objectName: estimate.objectName ?? "",
+      address: estimate.address ?? "",
+      note: estimate.note ?? "",
+    },
+    adjustment: {
+      adjustmentKind: estimate.adjustment.kind,
+      adjustmentPercent:
+        estimate.adjustment.kind === "none"
+          ? ""
+          : formatPercentBp(estimate.adjustment.basisPoints),
+    },
+    items: Object.fromEntries(
+      estimate.sections.flatMap((section) =>
+        section.items.map((item) => [
+          item.id,
+          {
+            name: item.name,
+            unit: item.unit,
+            quantity: item.quantityInput,
+            unitPrice: item.unitPriceInput,
+          },
+        ]),
+      ),
+    ),
+  };
+
   const duplicating =
     submissionPhase(navigation, {
       path: actionPath,
@@ -469,203 +626,228 @@ export default function EstimateEditor({
     }).phase === "submitting";
 
   return (
-    <Container size="xl" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
-          <Stack gap={2} style={{ minWidth: 0 }}>
-            <Title order={1} size="h3" style={{ overflowWrap: "anywhere" }}>
-              {estimate.title}
-            </Title>
-            <Text c="dimmed" size="sm">
-              {estimate.number ? `№ ${estimate.number} · ` : null}
-              {estimate.documentDate
-                ? `Дата ${formatRuDate(estimate.documentDate)}`
-                : `Создана ${formatRuDate(estimate.createdAt)}`}
-            </Text>
-          </Stack>
+    <EditorOfflineDraftProvider
+      estimateId={estimate.id}
+      action={actionPath}
+      snapshot={draftSnapshot}
+    >
+      <ServiceWorkerRegistration />
+      <Container
+        size="xl"
+        py={{ base: "xl", sm: 80 }}
+        className="estimate-editor-shell"
+      >
+        <Stack gap="lg">
+          <Group
+            justify="space-between"
+            align="flex-start"
+            wrap="wrap"
+            gap="md"
+          >
+            <Stack gap={2} style={{ minWidth: 0 }}>
+              <Title order={1} size="h3" style={{ overflowWrap: "anywhere" }}>
+                {estimate.title}
+              </Title>
+              <Text c="dimmed" size="sm">
+                {estimate.number ? `№ ${estimate.number} · ` : null}
+                {estimate.documentDate
+                  ? `Дата ${formatRuDate(estimate.documentDate)}`
+                  : `Создана ${formatRuDate(estimate.createdAt)}`}
+              </Text>
+            </Stack>
 
-          <Group gap="sm" wrap="wrap">
-            <Button
-              component={Link}
-              to="/estimates"
-              variant="default"
-              style={{ minHeight: 44 }}
-            >
-              К списку
-            </Button>
-            <Button
-              component="a"
-              href={pdfHref}
-              variant="default"
-              aria-disabled={savingEstimate || undefined}
-              aria-describedby={
-                savingEstimate ? "estimate-save-wait" : undefined
-              }
-              tabIndex={savingEstimate ? -1 : undefined}
-              title={
-                savingEstimate ? "Дождитесь сохранения изменений" : undefined
-              }
-              onClick={(event) => {
-                if (savingEstimate) event.preventDefault();
-              }}
-              style={{
-                minHeight: 44,
-                opacity: savingEstimate ? 0.55 : undefined,
-                cursor: savingEstimate ? "not-allowed" : undefined,
-              }}
-            >
-              Скачать PDF
-            </Button>
-            <Form
-              method="post"
-              onSubmit={(event) => {
-                if (savingEstimate) event.preventDefault();
-              }}
-            >
-              <input type="hidden" name="intent" value="duplicate-estimate" />
+            <Group gap="sm" wrap="wrap">
+              <UndoButton />
               <Button
-                type="submit"
+                component={Link}
+                to="/estimates"
                 variant="default"
-                loading={duplicating}
-                disabled={savingEstimate}
                 style={{ minHeight: 44 }}
               >
-                Дублировать смету
+                К списку
               </Button>
-            </Form>
-            {savingEstimate ? (
-              <Text
-                id="estimate-save-wait"
-                component="output"
-                size="xs"
-                c="dimmed"
+              <Button
+                component="a"
+                href={pdfHref}
+                variant="default"
+                aria-disabled={savingEstimate || undefined}
+                aria-describedby={
+                  savingEstimate ? "estimate-save-wait" : undefined
+                }
+                tabIndex={savingEstimate ? -1 : undefined}
+                title={
+                  savingEstimate ? "Дождитесь сохранения изменений" : undefined
+                }
+                onClick={(event) => {
+                  if (savingEstimate) event.preventDefault();
+                }}
+                style={{
+                  minHeight: 44,
+                  opacity: savingEstimate ? 0.55 : undefined,
+                  cursor: savingEstimate ? "not-allowed" : undefined,
+                }}
               >
-                Сохраняем изменения — подождите немного.
-              </Text>
-            ) : null}
-            <EstimateDeleteButton
-              estimateId={estimate.id}
-              title={estimate.title}
-              action={actionPath}
+                Скачать PDF
+              </Button>
+              <Form
+                method="post"
+                onSubmit={(event) => {
+                  if (savingEstimate) event.preventDefault();
+                }}
+              >
+                <input type="hidden" name="intent" value="duplicate-estimate" />
+                <Button
+                  type="submit"
+                  variant="default"
+                  loading={duplicating}
+                  disabled={savingEstimate}
+                  style={{ minHeight: 44 }}
+                >
+                  Дублировать смету
+                </Button>
+              </Form>
+              {savingEstimate ? (
+                <Text
+                  id="estimate-save-wait"
+                  component="output"
+                  size="xs"
+                  c="dimmed"
+                >
+                  Сохраняем изменения — подождите немного.
+                </Text>
+              ) : null}
+              <EstimateDeleteButton
+                estimateId={estimate.id}
+                title={estimate.title}
+                action={actionPath}
+              />
+            </Group>
+          </Group>
+
+          {paywall ? (
+            <EstimatePaywall limit={paywall.limit} used={paywall.used} />
+          ) : null}
+
+          {actionData && "error" in actionData && !paywall ? (
+            <Notification
+              type="error"
+              message={actionData.error}
+              resetKey={actionData}
             />
-          </Group>
-        </Group>
+          ) : null}
 
-        {paywall ? (
-          <EstimatePaywall limit={paywall.limit} used={paywall.used} />
-        ) : null}
+          <OfflineDraftBanner />
 
-        {actionData && "error" in actionData && !paywall ? (
-          <Notification
-            type="error"
-            message={actionData.error}
-            resetKey={actionData}
-          />
-        ) : null}
-
-        <Paper withBorder p="md" radius="md">
-          <Group justify="space-between" gap="md" wrap="wrap">
-            <Text fw={600}>Итого</Text>
-            <Text fw={700} size="xl" style={{ overflowWrap: "anywhere" }}>
-              {totalLabel}
-            </Text>
-          </Group>
-        </Paper>
-
-        <EstimateMetaForm estimate={estimate} action={actionPath} />
-
-        {/* One list per page serves every row, and stays useful without JS. */}
-        <datalist id={ITEM_NAME_LIST_ID}>
-          {itemSuggestions.map((suggestion) => (
-            <option key={suggestion.name} value={suggestion.name}>
-              {suggestion.name}
-            </option>
-          ))}
-        </datalist>
-        <datalist id={ITEM_UNIT_LIST_ID}>
-          {unitOptions.map((unit) => (
-            <option key={unit} value={unit}>
-              {unit}
-            </option>
-          ))}
-        </datalist>
-
-        {estimate.sections.length === 0 ? (
-          <Paper withBorder p="xl" radius="md">
-            <Stack align="flex-start" gap="sm">
-              <Title order={2} size="h5">
-                В смете пока нет разделов и позиций
-              </Title>
-              <Text size="sm" c="dimmed">
-                Пока итог нулевой. Добавьте раздел, затем позиции с количеством
-                и ценой — итог пересчитается сразу.
-              </Text>
-            </Stack>
-          </Paper>
-        ) : (
-          <Stack gap="md">
-            {estimate.sections.map((section, sectionIndex) => {
-              const sectionTotals = totals.sections[sectionIndex];
-
-              return (
-                <EstimateSectionCard
-                  key={section.id}
-                  estimateId={estimate.id}
-                  section={section}
-                  suggestions={itemSuggestions}
-                  action={actionPath}
-                  totalLabel={formatRub(sectionTotals?.totalMinor ?? 0)}
-                  itemTotalLabels={(sectionTotals?.lineTotalsMinor ?? []).map(
-                    formatRub,
-                  )}
-                  onNumbersChange={onNumbersChange}
-                />
-              );
-            })}
-          </Stack>
-        )}
-
-        <AddSectionForm action={actionPath} />
-
-        <ShareLinkPanel
-          action={actionPath}
-          active={share.active}
-          actionData={actionData}
-        />
-
-        <AdjustmentPanel
-          action={actionPath}
-          kind={estimate.adjustment.kind}
-          basisPoints={estimate.adjustment.basisPoints}
-          onDraftChange={(kind, basisPoints) =>
-            setAdjustmentDraft({ kind, basisPoints })
-          }
-        />
-
-        {adjustment.kind === "none" ? null : (
           <Paper withBorder p="md" radius="md">
-            <Stack gap="xs">
-              <Group justify="space-between" gap="md" wrap="wrap">
-                <Text c="dimmed">Подытог</Text>
-                <Text fw={600}>{formatRub(totals.subtotalMinor)}</Text>
-              </Group>
-              <Group justify="space-between" gap="md" wrap="wrap">
-                <Text c="dimmed">
-                  {adjustment.kind === "discount" ? "Скидка" : "Наценка"}{" "}
-                  {formatPercentBp(adjustment.basisPoints)}%
-                </Text>
-                <Text fw={600}>{formatRub(totals.adjustmentMinor)}</Text>
-              </Group>
-              <Group justify="space-between" gap="md" wrap="wrap">
-                <Text fw={600}>Итого</Text>
-                <Text fw={700} size="xl">
-                  {totalLabel}
-                </Text>
-              </Group>
-            </Stack>
+            <Group justify="space-between" gap="md" wrap="wrap">
+              <Text fw={600}>Итого</Text>
+              <Text fw={700} size="xl" style={{ overflowWrap: "anywhere" }}>
+                {totalLabel}
+              </Text>
+            </Group>
           </Paper>
-        )}
-      </Stack>
-    </Container>
+
+          <EstimateMetaForm estimate={estimate} action={actionPath} />
+
+          {/* One list per page serves every row, and stays useful without JS. */}
+          <datalist id={ITEM_NAME_LIST_ID}>
+            {itemSuggestions.map((suggestion) => (
+              <option key={suggestion.name} value={suggestion.name}>
+                {suggestion.name}
+              </option>
+            ))}
+          </datalist>
+          <datalist id={ITEM_UNIT_LIST_ID}>
+            {unitOptions.map((unit) => (
+              <option key={unit} value={unit}>
+                {unit}
+              </option>
+            ))}
+          </datalist>
+
+          {estimate.sections.length === 0 ? (
+            <Paper withBorder p="xl" radius="md">
+              <Stack align="flex-start" gap="sm">
+                <Title order={2} size="h5">
+                  В смете пока нет разделов и позиций
+                </Title>
+                <Text size="sm" c="dimmed">
+                  Пока итог нулевой. Добавьте раздел, затем позиции с
+                  количеством и ценой — итог пересчитается сразу.
+                </Text>
+              </Stack>
+            </Paper>
+          ) : (
+            <Stack gap="md">
+              {estimate.sections.map((section, sectionIndex) => {
+                const sectionTotals = totals.sections[sectionIndex];
+
+                return (
+                  <EstimateSectionCard
+                    key={section.id}
+                    estimateId={estimate.id}
+                    section={section}
+                    suggestions={itemSuggestions}
+                    action={actionPath}
+                    totalLabel={formatRub(sectionTotals?.totalMinor ?? 0)}
+                    itemTotalLabels={(sectionTotals?.lineTotalsMinor ?? []).map(
+                      formatRub,
+                    )}
+                    onNumbersChange={onNumbersChange}
+                  />
+                );
+              })}
+            </Stack>
+          )}
+
+          <AddSectionForm action={actionPath} />
+
+          <ShareLinkPanel
+            action={actionPath}
+            active={share.active}
+            actionData={actionData}
+          />
+
+          <AdjustmentPanel
+            action={actionPath}
+            kind={estimate.adjustment.kind}
+            basisPoints={estimate.adjustment.basisPoints}
+            onDraftChange={(kind, basisPoints) =>
+              setAdjustmentDraft({ kind, basisPoints })
+            }
+          />
+
+          {adjustment.kind === "none" ? null : (
+            <Paper withBorder p="md" radius="md">
+              <Stack gap="xs">
+                <Group justify="space-between" gap="md" wrap="wrap">
+                  <Text c="dimmed">Подытог</Text>
+                  <Text fw={600}>{formatRub(totals.subtotalMinor)}</Text>
+                </Group>
+                <Group justify="space-between" gap="md" wrap="wrap">
+                  <Text c="dimmed">
+                    {adjustment.kind === "discount" ? "Скидка" : "Наценка"}{" "}
+                    {formatPercentBp(adjustment.basisPoints)}%
+                  </Text>
+                  <Text fw={600}>{formatRub(totals.adjustmentMinor)}</Text>
+                </Group>
+                <Group justify="space-between" gap="md" wrap="wrap">
+                  <Text fw={600}>Итого</Text>
+                  <Text fw={700} size="xl">
+                    {totalLabel}
+                  </Text>
+                </Group>
+              </Stack>
+            </Paper>
+          )}
+        </Stack>
+      </Container>
+
+      <StickyEstimateSummary
+        totalLabel={totalLabel}
+        pdfHref={pdfHref}
+        saving={savingEstimate}
+      />
+    </EditorOfflineDraftProvider>
   );
 }

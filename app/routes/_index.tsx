@@ -18,6 +18,7 @@ import {
 import { Link } from "react-router";
 
 import type { Route } from "./+types/_index";
+import { ServiceWorkerRegistration } from "../components/ServiceWorkerRegistration";
 import { optionalSession } from "../lib/auth/session.server";
 import { landingMeta } from "../lib/landing/meta";
 import { buildLandingSampleView } from "../lib/landing/sample-view";
@@ -294,6 +295,7 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
 
   return (
     <Stack gap={0}>
+      <ServiceWorkerRegistration />
       <LandingHeader signedIn={signedIn} />
 
       <Box component="main">
