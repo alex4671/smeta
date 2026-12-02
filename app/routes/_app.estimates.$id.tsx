@@ -18,9 +18,11 @@ import { EstimateMetaForm } from "../components/estimate/EstimateMetaForm";
 import { EstimateSectionCard } from "../components/estimate/EstimateSectionCard";
 import { ShareLinkPanel } from "../components/estimate/ShareLinkPanel";
 import { EstimateDeleteButton } from "../components/EstimateDeleteButton";
+import { EstimatePaywall } from "../components/EstimatePaywall";
 import { Notification } from "../components/Notification";
 import { requireUser } from "../lib/auth/session.server";
 import { appLink } from "../lib/auth/urls";
+import { EstimateLimitError } from "../lib/estimates/estimate-access.server";
 import {
   addItem,
   addSection,
@@ -84,6 +86,22 @@ function badRequest(error: string) {
 
 function ok(message: string) {
   return data({ ok: message });
+}
+
+/** The blocked-copy response is the only action data that carries a limit. */
+function paywallFrom(actionData: unknown): {
+  limit: number;
+  used: number;
+} | null {
+  if (typeof actionData !== "object" || actionData === null) return null;
+
+  const record = actionData as Record<string, unknown>;
+  const limit = record.paywallLimit;
+  const used = record.paywallUsed;
+
+  return typeof limit === "number" && typeof used === "number"
+    ? { limit, used }
+    : null;
 }
 
 function requiredId(formData: FormData, name: string): string | null {
@@ -307,7 +325,24 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     }
 
     case "duplicate-estimate": {
-      const copyId = await duplicateEstimate(user.id, params.id);
+      let copyId: string | null;
+
+      try {
+        copyId = await duplicateEstimate(user.id, params.id);
+      } catch (error) {
+        if (error instanceof EstimateLimitError) {
+          return data(
+            {
+              error: "На бесплатном тарифе можно создать до трёх смет.",
+              paywallLimit: error.access.limit ?? 0,
+              paywallUsed: error.access.used,
+            },
+            { status: 402 },
+          );
+        }
+
+        throw error;
+      }
 
       if (!copyId) notFound();
 
@@ -345,6 +380,7 @@ export default function EstimateEditor({
   actionData,
 }: Route.ComponentProps) {
   const { estimate, commonUnits, share } = loaderData;
+  const paywall = paywallFrom(actionData);
   const navigation = useNavigation();
   const actionPath = "/estimates/" + estimate.id;
   const [drafts, setDrafts] = useState<Record<string, NumberDraft>>({});
@@ -456,7 +492,11 @@ export default function EstimateEditor({
           </Group>
         </Group>
 
-        {actionData && "error" in actionData ? (
+        {paywall ? (
+          <EstimatePaywall limit={paywall.limit} used={paywall.used} />
+        ) : null}
+
+        {actionData && "error" in actionData && !paywall ? (
           <Notification
             type="error"
             message={actionData.error}

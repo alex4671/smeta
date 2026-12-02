@@ -8,6 +8,7 @@ import {
   estimateItem,
   estimateSection,
 } from "../db/estimates-schema";
+import { assertEstimateCreationAllowed } from "./estimate-access.server";
 import type { EstimateItemInput, EstimateMetaInput } from "./inputs";
 import {
   computeEstimateDocument,
@@ -295,11 +296,16 @@ export async function getEstimateForUser(
   };
 }
 
-/** Create a blank estimate and return its identifier for the redirect. */
+/**
+ * Create a blank estimate and return its identifier for the redirect. The
+ * free limit is enforced here, before the insert, so no route can bypass it.
+ */
 export async function createEstimate(
   userId: string,
   title = "Новая смета",
 ): Promise<string> {
+  await assertEstimateCreationAllowed(userId);
+
   const id = randomUUID();
 
   await db.insert(estimate).values({ id, userId, title }).run();
@@ -660,6 +666,10 @@ export async function duplicateEstimate(
     .limit(1);
 
   if (!source) return null;
+
+  // A copy is a new estimate: the free limit applies after ownership passes,
+  // so a foreign or missing id stays an indistinguishable 404.
+  await assertEstimateCreationAllowed(userId);
 
   const sections = await db
     .select()

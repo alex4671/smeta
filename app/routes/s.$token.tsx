@@ -16,9 +16,11 @@ import IconPhone from "@tabler/icons-react/icons/IconPhone";
 
 import type { Route } from "./+types/s.$token";
 import { consumeShareRateLimit } from "../lib/auth/rate-limit.server";
+import { hasProAccess } from "../lib/billing/entitlement.server";
 import { getEstimateForUser } from "../lib/estimates/estimates.server";
 import {
   buildEstimatePdfView,
+  SERVICE_ATTRIBUTION,
   type EstimatePdfView,
 } from "../lib/estimates/pdf-view";
 import { resolveShareLink } from "../lib/estimates/share-token.server";
@@ -105,10 +107,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!estimate) notFound();
 
   const profile = await getProfileForUser(share.userId);
+  const pro = await hasProAccess(share.userId);
 
   return {
     token: params.token,
-    estimate: buildEstimatePdfView(estimate, profile),
+    estimate: buildEstimatePdfView(estimate, profile, { pro }),
   };
 }
 
@@ -333,6 +336,12 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
               </Text>
             </Stack>
           </Paper>
+        ) : null}
+
+        {estimate.watermark ? (
+          <Text size="xs" c="dimmed" ta="center">
+            {SERVICE_ATTRIBUTION}
+          </Text>
         ) : null}
 
         {estimate.hasContractor ? (

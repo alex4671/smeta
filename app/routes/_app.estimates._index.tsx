@@ -13,8 +13,13 @@ import { z } from "zod";
 
 import type { Route } from "./+types/_app.estimates._index";
 import { EstimateDeleteButton } from "../components/EstimateDeleteButton";
+import { EstimatePaywall } from "../components/EstimatePaywall";
 import { Notification } from "../components/Notification";
 import { requireUser } from "../lib/auth/session.server";
+import {
+  estimateAccess,
+  EstimateLimitError,
+} from "../lib/estimates/estimate-access.server";
 import {
   createEstimate,
   deleteEstimate,
@@ -36,13 +41,19 @@ export function meta() {
 
 export async function loader({ context }: Route.LoaderArgs) {
   const user = requireUser(context);
-  const estimates = await listEstimates(user.id);
+  const [estimates, access] = await Promise.all([
+    listEstimates(user.id),
+    estimateAccess(user.id),
+  ]);
 
   return {
     estimates: estimates.map((entry) => ({
       ...entry,
       totalLabel: formatRub(entry.totalMinor),
     })),
+    paywall: access.canCreate
+      ? null
+      : { limit: access.limit ?? 0, used: access.used },
   };
 }
 
@@ -58,7 +69,20 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 
   if (intent.data === "create") {
-    const estimateId = await createEstimate(user.id);
+    let estimateId: string;
+
+    try {
+      estimateId = await createEstimate(user.id);
+    } catch (error) {
+      if (error instanceof EstimateLimitError) {
+        return data(
+          { error: "На бесплатном тарифе можно создать до трёх смет." },
+          { status: 402 },
+        );
+      }
+
+      throw error;
+    }
 
     throw redirect("/estimates/" + estimateId);
   }
@@ -121,11 +145,18 @@ export default function Estimates({
           />
         ) : null}
 
-        {actionData && "error" in actionData ? (
+        {actionData && "error" in actionData && !loaderData.paywall ? (
           <Notification
             type="error"
             message={actionData.error}
             resetKey={actionData}
+          />
+        ) : null}
+
+        {loaderData.paywall ? (
+          <EstimatePaywall
+            limit={loaderData.paywall.limit}
+            used={loaderData.paywall.used}
           />
         ) : null}
 

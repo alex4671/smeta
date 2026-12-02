@@ -11,7 +11,7 @@ import {
   renderToBuffer,
 } from "@react-pdf/renderer";
 
-import type { EstimatePdfView } from "./pdf-view";
+import { SERVICE_ATTRIBUTION, type EstimatePdfView } from "./pdf-view";
 
 /**
  * The only module that imports @react-pdf/renderer. Everything above it works
@@ -151,6 +151,13 @@ const styles = StyleSheet.create({
     position: "absolute",
     bottom: 24,
     right: 40,
+    fontSize: 8,
+    color: "#6b7280",
+  },
+  attribution: {
+    position: "absolute",
+    bottom: 24,
+    left: 40,
     fontSize: 8,
     color: "#6b7280",
   },
@@ -331,6 +338,12 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
             <Text style={styles.noteTitle}>Примечание</Text>
             <Text style={styles.noteText}>{view.note}</Text>
           </View>
+        ) : null}
+
+        {view.watermark ? (
+          <Text style={styles.attribution} fixed>
+            {SERVICE_ATTRIBUTION}
+          </Text>
         ) : null}
 
         <Text

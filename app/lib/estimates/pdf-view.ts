@@ -36,6 +36,18 @@ export type PdfEstimateSource = {
   }>;
 };
 
+/**
+ * The owner's paid access, decided on the server with hasProAccess before this
+ * pure builder runs. Pro documents are clean and may carry the contractor
+ * logo; a free document carries the service attribution and never the logo.
+ *
+ * The default keeps the historic fixture behaviour for callers that have
+ * already resolved access; every route passes the flag explicitly.
+ */
+export type PdfAccess = { pro: boolean };
+
+export const SERVICE_ATTRIBUTION = "Сделано в Смете";
+
 export type PdfProfileSource = {
   displayName: string;
   phone: string | null;
@@ -92,6 +104,8 @@ export type EstimatePdfView = {
   totalLabel: string;
   contractor: EstimatePdfContractor;
   hasContractor: boolean;
+  /** A discreet footer line for a free document, not a page overlay. */
+  watermark: boolean;
 };
 
 function optional(value: string | null | undefined): string | null {
@@ -113,6 +127,7 @@ function adjustmentLabel(adjustment: EstimateAdjustment): string | null {
 export function buildEstimatePdfView(
   estimate: PdfEstimateSource,
   profile: PdfProfileSource | null,
+  access: PdfAccess = { pro: true },
 ): EstimatePdfView {
   const totals = computeEstimateDocument(
     estimate.sections.map((section) => ({
@@ -129,7 +144,7 @@ export function buildEstimatePdfView(
     phone: optional(profile?.phone),
     email: optional(profile?.email),
     address: optional(profile?.address),
-    logo: optional(profile?.logoDataUrl),
+    logo: access.pro ? optional(profile?.logoDataUrl) : null,
   };
 
   const adjustment =
@@ -162,6 +177,7 @@ export function buildEstimatePdfView(
     totalLabel: formatRub(totals.totalMinor),
     contractor,
     hasContractor: Object.values(contractor).some((value) => value !== null),
+    watermark: !access.pro,
   };
 }
 

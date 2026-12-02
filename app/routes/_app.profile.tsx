@@ -16,6 +16,7 @@ import { z } from "zod";
 import type { Route } from "./+types/_app.profile";
 import { Notification } from "../components/Notification";
 import { requireUser } from "../lib/auth/session.server";
+import { hasProAccess } from "../lib/billing/entitlement.server";
 import { parseProfileInput } from "../lib/profile/inputs";
 import { LOGO_MAX_BYTES, validateLogo } from "../lib/profile/logo";
 import {
@@ -38,10 +39,14 @@ export function meta() {
 
 export async function loader({ context }: Route.LoaderArgs) {
   const user = requireUser(context);
-  const profile = await getProfileForUser(user.id);
+  const [profile, pro] = await Promise.all([
+    getProfileForUser(user.id),
+    hasProAccess(user.id),
+  ]);
 
   return {
     profile,
+    pro,
     logoMaxKb: Math.round(LOGO_MAX_BYTES / 1024),
   };
 }
@@ -107,7 +112,7 @@ export default function Profile({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { profile, logoMaxKb } = loaderData;
+  const { profile, pro, logoMaxKb } = loaderData;
   const navigation = useNavigation();
   const submitting = (intent: string) =>
     submissionPhase(navigation, { path: "/profile", intent }).phase ===
@@ -195,7 +200,8 @@ export default function Profile({
               <Text fw={600}>Логотип</Text>
               <Text size="sm" c="dimmed">
                 PNG или JPEG до {logoMaxKb} КБ. Логотип хранится в базе и
-                появляется в PDF.
+                появляется в PDF и на публичной странице
+                {pro ? "." : " на тарифе «Смета»."}
               </Text>
             </Stack>
 
