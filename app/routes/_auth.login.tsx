@@ -212,6 +212,7 @@ export default function Login({ actionData }: Route.ComponentProps) {
     }).phase === "submitting";
   const justReset = searchParams.get("reset") === "1";
   const justSignedUp = searchParams.get("verify") === "1";
+  const demoHandoff = searchParams.get("demo") === "1";
   const oauthMessage = oauthStatusMessage(
     searchParams.get("oauth"),
     searchParams.get("error"),
@@ -238,6 +239,14 @@ export default function Login({ actionData }: Route.ComponentProps) {
             : "Войдите с адресом электронной почты и паролем, указанными при регистрации."}
         </Text>
       </Stack>
+
+      {demoHandoff ? (
+        <Notification
+          type="info"
+          title="Демо-смета останется в браузере"
+          message="После входа откройте панель управления и создайте смету из демо в один клик — вводить всё заново не нужно."
+        />
+      ) : null}
 
       <LoginNotices
         justReset={justReset}
