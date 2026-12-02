@@ -78,3 +78,42 @@ export const priceItem = sqliteTable(
     index("price_item_userId_category_idx").on(table.userId, table.category),
   ],
 );
+
+/**
+ * A material a work consumes, with the norm per unit of the work and the
+ * waste percentage. The link is a template for inserting an estimate line:
+ * the line copies the norm, waste and prices, so editing this row later does
+ * not rewrite an estimate that was already sent.
+ *
+ * `costMinor` and `supplier` are optional overrides: when they are null the
+ * material position's own values apply.
+ */
+export const workMaterial = sqliteTable(
+  "work_material",
+  {
+    id: text("id").primaryKey(),
+    workPriceItemId: text("work_price_item_id")
+      .notNull()
+      .references(() => priceItem.id, { onDelete: "cascade" }),
+    materialPriceItemId: text("material_price_item_id")
+      .notNull()
+      .references(() => priceItem.id, { onDelete: "cascade" }),
+    /** Integer thousandths per one unit of the work: 1.05 is 1050. */
+    normQuantityMilli: integer("norm_quantity_milli").default(1_000).notNull(),
+    /** Integer basis points: 10% waste is 1000. */
+    wasteBasisPoints: integer("waste_basis_points").default(0).notNull(),
+    /** Purchase price override; null follows the material position. */
+    costMinor: integer("cost_minor"),
+    /** Supplier override; null follows the material position. */
+    supplier: text("supplier"),
+    position: integer("position").default(0).notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("work_material_pair_unique").on(
+      table.workPriceItemId,
+      table.materialPriceItemId,
+    ),
+    index("work_material_workId_idx").on(table.workPriceItemId, table.position),
+  ],
+);

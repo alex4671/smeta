@@ -16,7 +16,10 @@ import type { ReactNode } from "react";
 import { useFetcher } from "react-router";
 
 import { useAutosave } from "../../hooks/useAutosave";
-import type { EditorActionData } from "../../lib/estimates/editor-types";
+import type {
+  EditorActionData,
+  ItemNumberDraft,
+} from "../../lib/estimates/editor-types";
 import { Notification } from "../Notification";
 import {
   EstimateItemRow,
@@ -42,11 +45,8 @@ type SectionCardProps = {
   action: string;
   totalLabel: string;
   itemTotalLabels: readonly string[];
-  onNumbersChange: (
-    itemId: string,
-    quantityMilli: number | null,
-    unitPriceMinor: number | null,
-  ) => void;
+  itemQuantityInputs: readonly string[];
+  onNumbersChange: (itemId: string, draft: ItemNumberDraft) => void;
 };
 
 /** One section: its editable name, totals, ordered lines and add action. */
@@ -58,6 +58,7 @@ export function EstimateSectionCard({
   action,
   totalLabel,
   itemTotalLabels,
+  itemQuantityInputs,
   onNumbersChange,
 }: SectionCardProps) {
   const fetcher = useFetcher<EditorActionData>();
@@ -188,8 +189,10 @@ export function EstimateSectionCard({
                 item={item}
                 index={index}
                 suggestions={suggestions}
+                priceItems={priceItems}
                 action={action}
                 totalLabel={itemTotalLabels[index] ?? "—"}
+                quantityInput={itemQuantityInputs[index] ?? item.quantityInput}
                 onNumbersChange={onNumbersChange}
               />
             ))}

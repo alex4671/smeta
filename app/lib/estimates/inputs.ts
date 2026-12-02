@@ -13,6 +13,7 @@ import {
   lineTotalMinor,
   MAX_DISCOUNT_BASIS_POINTS,
   MAX_MARKUP_BASIS_POINTS,
+  MAX_WASTE_BASIS_POINTS,
   type EstimateAdjustment,
 } from "./totals";
 
@@ -37,6 +38,19 @@ export type EstimateItemInput = {
   unit: string;
   quantityMilli: number;
   unitPriceMinor: number;
+  /** Material only: thousandths of material per one unit of the parent work. */
+  normQuantityMilli?: number;
+  /** Material only: integer basis points of waste. */
+  wasteBasisPoints?: number;
+  /** The owner's purchase price per unit; never shown to the client. */
+  costPriceMinor?: number;
+  /** Whether the line appears on the customer's page and PDF. */
+  clientVisible?: boolean;
+};
+
+export type MaterialAttachmentInput = {
+  normQuantityMilli: number;
+  wasteBasisPoints: number;
 };
 
 export const ESTIMATE_TITLE_MAX = 200;
@@ -205,6 +219,47 @@ export function parseSectionTitle(
   return { ok: true, value: title };
 }
 
+/** A checkbox next to a hidden "0" field: the last value wins. */
+function parseVisibility(formData: FormData): boolean {
+  const values = formData.getAll("clientVisible");
+
+  if (values.length === 0) return true;
+
+  return values.at(-1) === "1";
+}
+
+function parseMaterialFields(formData: FormData): ParseResult<{
+  normQuantityMilli: number;
+  wasteBasisPoints: number;
+}> {
+  const rawNorm = text(formData, "norm");
+  const normQuantityMilli =
+    rawNorm.length === 0 ? 0 : parseQuantityMilli(rawNorm);
+
+  if (normQuantityMilli === null) {
+    return {
+      ok: false,
+      error: "Норма — число до трёх знаков после запятой, без минуса.",
+    };
+  }
+
+  const rawWaste = text(formData, "waste");
+  const wasteBasisPoints = rawWaste.length === 0 ? 0 : parsePercentBp(rawWaste);
+
+  if (wasteBasisPoints === null) {
+    return {
+      ok: false,
+      error: "Отходы — процент до двух знаков после запятой, без минуса.",
+    };
+  }
+
+  if (wasteBasisPoints > MAX_WASTE_BASIS_POINTS) {
+    return { ok: false, error: "Отходы не могут быть больше 100%." };
+  }
+
+  return { ok: true, value: { normQuantityMilli, wasteBasisPoints } };
+}
+
 export function parseItemInput(
   formData: FormData,
 ): ParseResult<EstimateItemInput> {
@@ -261,10 +316,55 @@ export function parseItemInput(
     };
   }
 
+  // The owner-only fields are optional in the wire format. A legacy form that
+  // never posts them keeps exactly the shape it always had, and the stored
+  // line keeps its cost and visibility untouched.
+  const hasMaterialFields =
+    formData.has("norm") || formData.has("waste") || formData.has("cost");
+  let normQuantityMilli: number | undefined;
+  let wasteBasisPoints: number | undefined;
+
+  if (hasMaterialFields) {
+    const material = parseMaterialFields(formData);
+    if (!material.ok) return material;
+
+    normQuantityMilli = material.value.normQuantityMilli;
+    wasteBasisPoints = material.value.wasteBasisPoints;
+  }
+
+  const rawCost = text(formData, "cost");
+  const costPriceMinor = rawCost.length === 0 ? 0 : parseRubMinor(rawCost);
+
+  if (formData.has("cost") && costPriceMinor === null) {
+    return {
+      ok: false,
+      error: "Себестоимость — число в рублях до двух знаков после запятой.",
+    };
+  }
+
   return {
     ok: true,
-    value: { name, unit, quantityMilli, unitPriceMinor },
+    value: {
+      name,
+      unit,
+      quantityMilli,
+      unitPriceMinor,
+      ...(hasMaterialFields ? { normQuantityMilli, wasteBasisPoints } : {}),
+      ...(formData.has("cost") && costPriceMinor !== null
+        ? { costPriceMinor }
+        : {}),
+      ...(formData.has("clientVisible")
+        ? { clientVisible: parseVisibility(formData) }
+        : {}),
+    },
   };
+}
+
+/** Parse the norm and waste when a material is attached to a work line. */
+export function parseMaterialAttachment(
+  formData: FormData,
+): ParseResult<MaterialAttachmentInput> {
+  return parseMaterialFields(formData);
 }
 
 export function parseAdjustmentInput(
