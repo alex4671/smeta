@@ -141,3 +141,9 @@ a {
     opacity: 0;
   }
 }
+
+/* A control that only the no-JS fallback needs: the hydrated editor saves
+   on blur/change, so the explicit submit button is hidden once JS runs. */
+html.js .no-js-only {
+  display: none;
+}

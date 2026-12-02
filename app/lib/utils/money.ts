@@ -64,3 +64,41 @@ export function formatRub(amountMinor: number): string {
     ? `${sign}${major} ₽`
     : `${sign}${major},${minor.toString().padStart(2, "0")} ₽`;
 }
+
+/**
+ * Parse a ruble amount typed into a money field. The Russian comma and the
+ * dot are both accepted, as are spaces inside the number ("1 200,50"), and a
+ * third fractional digit is rejected rather than silently rounded.
+ */
+export function parseRubMinor(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+
+  const compact = value.replace(/\s/g, "");
+  const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(compact);
+  if (!match) return null;
+
+  const [, major, fraction = ""] = match;
+  const amount = Number(major) * 100 + Number(fraction.padEnd(2, "0"));
+
+  return Number.isSafeInteger(amount) ? amount : null;
+}
+
+/**
+ * The value a money text input starts with: "490,50", or "490" when there are
+ * no kopeck. Deliberately ungrouped, because the parser above is the one the
+ * field will read back.
+ */
+export function formatRublesInput(amountMinor: number): string {
+  if (!Number.isSafeInteger(amountMinor)) {
+    throw new Error("Amount must be an integer number of minor units.");
+  }
+
+  const sign = amountMinor < 0 ? "-" : "";
+  const absolute = Math.abs(amountMinor);
+  const major = Math.floor(absolute / 100);
+  const minor = absolute % 100;
+
+  return minor === 0
+    ? `${sign}${major}`
+    : `${sign}${major},${minor.toString().padStart(2, "0")}`;
+}

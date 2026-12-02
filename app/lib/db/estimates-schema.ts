@@ -33,6 +33,23 @@ export const estimate = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
+    /** Document number as the contractor prints it, e.g. "12/2026". */
+    number: text("number"),
+    /** The document date; the UI edits a YYYY-MM-DD input and stores UTC. */
+    documentDate: timestamp("document_date"),
+    /** The date the offer stops being valid. */
+    validUntil: timestamp("valid_until"),
+    clientName: text("client_name"),
+    clientPhone: text("client_phone"),
+    objectName: text("object_name"),
+    address: text("address"),
+    note: text("note"),
+    /** One document-level adjustment: none | discount | markup. */
+    adjustmentKind: text("adjustment_kind").default("none").notNull(),
+    /** Integer basis points: 10% is 1000, 12.5% is 1250. */
+    adjustmentBasisPoints: integer("adjustment_basis_points")
+      .default(0)
+      .notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

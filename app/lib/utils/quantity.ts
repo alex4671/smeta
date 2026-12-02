@@ -25,3 +25,21 @@ export function parseQuantityMilli(value: unknown): number | null {
 
   return Number.isSafeInteger(quantity) ? quantity : null;
 }
+
+/**
+ * The value a quantity text input starts with: 12500 → "12,5", 12000 → "12".
+ * The parser above reads it back to the same integer.
+ */
+export function formatQuantityMilli(quantityMilli: number): string {
+  if (!Number.isSafeInteger(quantityMilli) || quantityMilli < 0) {
+    throw new Error("Quantity must be a non-negative safe integer.");
+  }
+
+  const whole = Math.floor(quantityMilli / QUANTITY_SCALE);
+  const fraction = (quantityMilli % QUANTITY_SCALE)
+    .toString()
+    .padStart(3, "0")
+    .replace(/0+$/, "");
+
+  return fraction.length > 0 ? `${whole},${fraction}` : String(whole);
+}
