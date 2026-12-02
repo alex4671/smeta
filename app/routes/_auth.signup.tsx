@@ -15,6 +15,7 @@ import {
   Link,
   useNavigation,
   useRouteLoaderData,
+  useSearchParams,
 } from "react-router";
 
 import type { loader as authLayoutLoader } from "./_auth";
@@ -101,6 +102,8 @@ export default function Signup({
   loaderData,
 }: Route.ComponentProps) {
   const navigation = useNavigation();
+  const [searchParams] = useSearchParams();
+  const demoHandoff = searchParams.get("demo") === "1";
   const authLayout =
     useRouteLoaderData<typeof authLayoutLoader>("routes/_auth");
   const isSubmitting = isSubmittingTo(navigation, "/signup");
@@ -133,6 +136,14 @@ export default function Signup({
             : "Зарегистрируйтесь по электронной почте и паролю."}
         </Text>
       </Stack>
+
+      {demoHandoff ? (
+        <Notification
+          type="info"
+          title="Демо-смета останется в браузере"
+          message="После регистрации откройте панель управления и создайте смету из демо в один клик — вводить всё заново не нужно."
+        />
+      ) : null}
 
       {consentFailure ? (
         <Notification

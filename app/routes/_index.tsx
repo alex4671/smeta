@@ -337,6 +337,9 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
                   <Button component={Link} to={primaryTo} size="md">
                     {primaryLabel}
                   </Button>
+                  <Button component={Link} to="/demo" variant="light" size="md">
+                    Попробовать без регистрации
+                  </Button>
                   <Button
                     component="a"
                     href={SAMPLE_PDF_URL}
@@ -424,6 +427,32 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
                 </Stack>
               ))}
             </SimpleGrid>
+          </Container>
+        </Box>
+
+        <Box
+          component="section"
+          py={{ base: 40, sm: 64 }}
+          style={{
+            borderTop: "1px solid var(--mantine-color-default-border)",
+          }}
+        >
+          <Container size="lg">
+            <Paper withBorder radius="md" p={{ base: "lg", sm: "xl" }}>
+              <Stack gap="md" align="flex-start">
+                <Title order={2} size="h3">
+                  Попробуйте редактор без регистрации
+                </Title>
+                <Text c="dimmed" maw={680}>
+                  Откройте демо на предзаполненной смете: поменяйте количество
+                  или цену и увидите, как пересчитывается итог. Сохранение,
+                  ссылка и PDF — уже после входа.
+                </Text>
+                <Button component={Link} to="/demo" size="md">
+                  Открыть демо-редактор
+                </Button>
+              </Stack>
+            </Paper>
           </Container>
         </Box>
 

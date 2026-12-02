@@ -15,6 +15,7 @@ import type { Route } from "./+types/_app.estimates._index";
 import { EstimateDeleteButton } from "../components/EstimateDeleteButton";
 import { EstimatePaywall } from "../components/EstimatePaywall";
 import { Notification } from "../components/Notification";
+import { TemplateStartCards } from "../components/onboarding/TemplateStartCards";
 import { requireUser } from "../lib/auth/session.server";
 import {
   estimateAccess,
@@ -212,33 +213,49 @@ export default function Estimates({
             ))}
           </Stack>
         ) : (
-          <Paper withBorder p="xl" radius="md">
-            <Stack align="flex-start" gap="md">
-              <Title order={2} size="h5">
-                Пока нет смет
-              </Title>
-              <Text size="sm" c="dimmed">
-                Создайте первую смету — она откроется в редакторе. Разделы,
-                позиции и итог появятся там.
-              </Text>
-              <Group gap="sm" wrap="wrap">
-                <Form method="post">
-                  <input type="hidden" name="intent" value="create" />
-                  <Button type="submit" loading={creating}>
-                    Создать смету
+          <Stack gap="md">
+            <Paper withBorder p="xl" radius="md">
+              <Stack align="flex-start" gap="md">
+                <Title order={2} size="h5">
+                  Пока нет смет
+                </Title>
+                <Text size="sm" c="dimmed">
+                  Начните с готового шаблона или с чистого листа. Шаблон создаст
+                  разделы и примерные цены — их можно сразу поправить под свой
+                  объект.
+                </Text>
+                <Group gap="sm" wrap="wrap">
+                  <Form method="post">
+                    <input type="hidden" name="intent" value="create" />
+                    <Button type="submit" loading={creating}>
+                      Создать смету
+                    </Button>
+                  </Form>
+                  <Button
+                    component={Link}
+                    to="/estimates/new"
+                    variant="default"
+                    style={{ minHeight: 44 }}
+                  >
+                    Создать из шаблона
                   </Button>
-                </Form>
-                <Button
-                  component={Link}
-                  to="/estimates/new"
-                  variant="default"
-                  style={{ minHeight: 44 }}
-                >
-                  Создать из шаблона
-                </Button>
-              </Group>
+                </Group>
+              </Stack>
+            </Paper>
+
+            <Stack gap="md">
+              <Stack gap={2}>
+                <Title order={2} size="h4">
+                  Начните с шаблона
+                </Title>
+                <Text size="sm" c="dimmed">
+                  Три готовых набора работ. Цены примерные — проверьте их под
+                  свой объект перед отправкой заказчику.
+                </Text>
+              </Stack>
+              <TemplateStartCards />
             </Stack>
-          </Paper>
+          </Stack>
         )}
       </Stack>
     </Container>
