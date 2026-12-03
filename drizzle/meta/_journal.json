@@ -148,6 +148,13 @@
       "when": 1796285228923,
       "tag": "0020_equal_cloak",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796288796288,
+      "tag": "0021_price-index",
+      "breakpoints": true
     }
   ]
 }

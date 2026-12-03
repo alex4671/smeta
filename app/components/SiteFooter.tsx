@@ -1,6 +1,11 @@
 import { Anchor, Box, Container, Group, Stack, Text } from "@mantine/core";
 import { Link } from "react-router";
 
+/** Product pages reachable without an account, beyond the legal documents. */
+export const PUBLIC_FOOTER_LINKS = [
+  { href: "/ceny", label: "Цены по регионам" },
+] as const;
+
 /**
  * One list for every public surface. The landing, the legal layout and the
  * authenticated shell render the same links, so a document cannot be published
@@ -28,7 +33,7 @@ export function SiteFooter() {
       <Container size="lg">
         <Stack gap="sm">
           <Group gap="md" wrap="wrap">
-            {LEGAL_FOOTER_LINKS.map((link) => (
+            {[...PUBLIC_FOOTER_LINKS, ...LEGAL_FOOTER_LINKS].map((link) => (
               <Anchor
                 key={link.href}
                 component={Link}

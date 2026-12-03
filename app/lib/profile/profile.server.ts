@@ -40,6 +40,7 @@ export async function saveProfile(
         phone: input.phone,
         email: input.email,
         address: input.address,
+        region: input.region ?? null,
       },
     })
     .run();

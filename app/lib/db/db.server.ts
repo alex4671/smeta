@@ -10,6 +10,7 @@ import * as clientsSchema from "./clients-schema";
 import * as estimatesSchema from "./estimates-schema";
 import * as notificationsSchema from "./notifications-schema";
 import * as onboardingSchema from "./onboarding-schema";
+import * as priceIndexSchema from "./price-index-schema";
 import * as priceListSchema from "./price-list-schema";
 
 const databaseUrl = process.env.DATABASE_URL ?? "./data/app.db";
@@ -45,6 +46,7 @@ export const schema = {
   ...clientsSchema,
   ...estimatesSchema,
   ...priceListSchema,
+  ...priceIndexSchema,
   ...notificationsSchema,
   ...onboardingSchema,
 };

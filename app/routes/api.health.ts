@@ -11,6 +11,7 @@ import { sql } from "drizzle-orm";
 import { billingSchedulerStatus } from "../lib/billing/scheduler.server";
 import { db } from "../lib/db/db.server";
 import { notificationSchedulerStatus } from "../lib/notifications/scheduler.server";
+import { priceIndexSchedulerStatus } from "../lib/price-index/scheduler.server";
 
 export function loader() {
   try {
@@ -25,6 +26,7 @@ export function loader() {
         status: "ok",
         billing: billingSchedulerStatus(),
         notifications: notificationSchedulerStatus(),
+        priceIndex: priceIndexSchedulerStatus(),
       },
       { headers: { "Cache-Control": "no-store" } },
     );

@@ -10,6 +10,7 @@ import { renderToPipeableStream } from "react-dom/server";
 import { ensureBillingScheduler } from "./lib/billing/scheduler.server";
 import { ensureNotificationScheduler } from "./lib/notifications/scheduler.server";
 import { ensurePriceImportScheduler } from "./lib/price-list/import-scheduler.server";
+import { ensurePriceIndexScheduler } from "./lib/price-index/scheduler.server";
 import { buildCsp } from "./lib/security/csp";
 import { createNonce, nonceContext } from "./lib/security/nonce";
 
@@ -25,6 +26,7 @@ export function boot(): void {
   ensureBillingScheduler("boot");
   ensureNotificationScheduler("boot");
   ensurePriceImportScheduler("boot");
+  ensurePriceIndexScheduler("boot");
 }
 
 export default function handleRequest(

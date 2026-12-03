@@ -2,6 +2,8 @@
  * Form parsing for the contractor profile. The rules stay in a pure module so
  * the route and the tests agree on the same limits and messages.
  */
+import { findRegion } from "../price-index/regions";
+
 export type ProfileParseResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: string };
@@ -11,6 +13,12 @@ export type ContractorProfileInput = {
   phone: string | null;
   email: string | null;
   address: string | null;
+  /**
+   * A federal-subject code, or null when the contractor opts out. Optional so
+   * the pre-index callers (and their tests) keep compiling; a missing value
+   * reads as "no region".
+   */
+  region?: string | null;
 };
 
 export const PROFILE_NAME_MAX = 200;
@@ -74,5 +82,15 @@ export function parseProfileInput(
     };
   }
 
-  return { ok: true, value: { displayName, phone, email, address } };
+  const rawRegion = text(formData, "region");
+  const region = rawRegion.length === 0 ? null : findRegion(rawRegion)?.code;
+
+  if (rawRegion.length > 0 && !region) {
+    return { ok: false, error: "Выберите регион из списка." };
+  }
+
+  return {
+    ok: true,
+    value: { displayName, phone, email, address, region: region ?? null },
+  };
 }

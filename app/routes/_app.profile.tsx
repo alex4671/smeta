@@ -4,6 +4,7 @@ import {
   Group,
   Image,
   Paper,
+  Select,
   Stack,
   Text,
   Textarea,
@@ -18,6 +19,7 @@ import { Notification } from "../components/Notification";
 import { requireUser } from "../lib/auth/session.server";
 import { getEntitlements } from "../lib/billing/entitlement.server";
 import { parseProfileInput } from "../lib/profile/inputs";
+import { REGIONS } from "../lib/price-index/regions";
 import {
   exceedsProfileRequestLimit,
   LOGO_MAX_BYTES,
@@ -50,6 +52,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 
   return {
     profile,
+    regions: REGIONS,
     pro: entitlements.features.contractorLogo,
     logoMaxKb: Math.round(LOGO_MAX_BYTES / 1024),
   };
@@ -126,7 +129,7 @@ export default function Profile({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { profile, pro, logoMaxKb } = loaderData;
+  const { profile, regions, pro, logoMaxKb } = loaderData;
   const navigation = useNavigation();
   const submitting = (intent: string) =>
     submissionPhase(navigation, { path: "/profile", intent }).phase ===
@@ -211,6 +214,20 @@ export default function Profile({
                 maxLength={300}
                 autosize
                 minRows={2}
+              />
+              <Select
+                name="region"
+                label="Регион"
+                description="Нужен для участия в публичном индексе цен. Без региона ваши цены не агрегируются."
+                placeholder="Не участвовать в индексе"
+                data={regions.map((region) => ({
+                  value: region.code,
+                  label: region.name,
+                }))}
+                defaultValue={profile?.region ?? null}
+                searchable
+                clearable
+                nothingFoundMessage="Регион не найден"
               />
               <Group justify="flex-end">
                 <Button
