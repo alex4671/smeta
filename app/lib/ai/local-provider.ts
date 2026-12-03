@@ -444,5 +444,13 @@ export function createLocalProvider(): AiProvider {
             supported: false,
             reason: "Для проверки нужен разобранный документ.",
           },
+    // The deterministic provider reads text, not pixels or PDF geometry.
+    // Pretending otherwise would be computer-vision theatre, so the page
+    // offers manual room entry beside the uploaded reference file.
+    parseFloorPlan: async () => ({
+      supported: false,
+      reason:
+        "Локальный провайдер не читает фото и PDF. Введите комнаты вручную — загруженный файл останется справочником.",
+    }),
   };
 }

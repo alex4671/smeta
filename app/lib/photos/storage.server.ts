@@ -37,8 +37,12 @@ export function uploadDirectory(): string {
 }
 
 /** A generated flat key such as `1f2e...-.jpg`; no user text is involved. */
+export function createUploadStorageKey(extension: string): string {
+  return randomUUID() + "." + extension;
+}
+
 export function createPhotoStorageKey(mimeType: PhotoMimeType): string {
-  return randomUUID() + "." + photoExtension(mimeType);
+  return createUploadStorageKey(photoExtension(mimeType));
 }
 
 export function isSafeStorageKey(key: string): boolean {
@@ -51,35 +55,35 @@ export function isSafeStorageKey(key: string): boolean {
 }
 
 /** The absolute path for a key, or a loud failure for a forged one. */
-export function photoAbsolutePath(key: string): string {
+export function uploadAbsolutePath(key: string): string {
   if (!isSafeStorageKey(key)) {
-    throw new Error("Unsafe photo storage key");
+    throw new Error("Unsafe upload storage key");
   }
 
   const root = uploadDirectory();
   const target = resolve(root, key);
 
   if (!isInside(root, target)) {
-    throw new Error("Photo storage key escapes the upload directory");
+    throw new Error("Upload storage key escapes the upload directory");
   }
 
   return target;
 }
 
-export async function savePhotoBytes(
+export async function saveUploadBytes(
   key: string,
   bytes: Uint8Array,
 ): Promise<void> {
-  const target = photoAbsolutePath(key);
+  const target = uploadAbsolutePath(key);
 
   await mkdir(uploadDirectory(), { recursive: true });
   await writeFile(target, bytes);
 }
 
 /** Null when the row points at a file that is already gone. */
-export async function readPhotoBytes(key: string): Promise<Buffer | null> {
+export async function readUploadBytes(key: string): Promise<Buffer | null> {
   try {
-    return await readFile(photoAbsolutePath(key));
+    return await readFile(uploadAbsolutePath(key));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
 
@@ -88,12 +92,21 @@ export async function readPhotoBytes(key: string): Promise<Buffer | null> {
 }
 
 /** Deleting a missing file is not an error: the row is the source of truth. */
-export async function deletePhotoBytes(key: string): Promise<void> {
+export async function deleteUploadBytes(key: string): Promise<void> {
   try {
-    await unlink(photoAbsolutePath(key));
+    await unlink(uploadAbsolutePath(key));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
 
     throw error;
   }
 }
+
+/** Photo shims keep the existing callers and tests on the same primitives. */
+export function photoAbsolutePath(key: string): string {
+  return uploadAbsolutePath(key);
+}
+
+export const savePhotoBytes = saveUploadBytes;
+export const readPhotoBytes = readUploadBytes;
+export const deletePhotoBytes = deleteUploadBytes;

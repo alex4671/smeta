@@ -45,6 +45,8 @@ export type EntitlementLimits = {
   aiDraftsPerMonth: number;
   /** Paid full inspections; the free summary is rate-limited, not counted. */
   aiAuditsPerMonth: number;
+  /** Floor-plan parses; manual room entry is not counted. */
+  aiFloorPlansPerMonth: number;
 };
 
 export type Entitlements = {
@@ -119,6 +121,7 @@ const TIERS: Record<Exclude<PlanTier, "free">, TierDefinition> = {
       users: 1,
       aiDraftsPerMonth: 50,
       aiAuditsPerMonth: 20,
+      aiFloorPlansPerMonth: 20,
     },
   },
   pro: {
@@ -128,6 +131,7 @@ const TIERS: Record<Exclude<PlanTier, "free">, TierDefinition> = {
       users: 1,
       aiDraftsPerMonth: 200,
       aiAuditsPerMonth: 50,
+      aiFloorPlansPerMonth: 50,
     },
   },
   team: {
@@ -137,6 +141,7 @@ const TIERS: Record<Exclude<PlanTier, "free">, TierDefinition> = {
       users: 5,
       aiDraftsPerMonth: 500,
       aiAuditsPerMonth: 150,
+      aiFloorPlansPerMonth: 150,
     },
   },
   business: {
@@ -146,6 +151,7 @@ const TIERS: Record<Exclude<PlanTier, "free">, TierDefinition> = {
       users: 20,
       aiDraftsPerMonth: 1_500,
       aiAuditsPerMonth: 500,
+      aiFloorPlansPerMonth: 500,
     },
   },
 };
@@ -171,6 +177,7 @@ export function freeEntitlements(): Entitlements {
       users: 1,
       aiDraftsPerMonth: 3,
       aiAuditsPerMonth: 0,
+      aiFloorPlansPerMonth: 3,
     },
   };
 }

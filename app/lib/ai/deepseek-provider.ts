@@ -172,5 +172,13 @@ export function createDeepSeekProvider(
         usage: usageFrom(result.usage),
       };
     },
+    // The configured model is text-only: it never receives the image bytes.
+    // Claiming to recognise a plan would be a lie, so this adapter reports
+    // "unsupported" and the page keeps the manual room form in reach.
+    parseFloorPlan: async () => ({
+      supported: false,
+      reason:
+        "Распознавание фото и PDF пока недоступно: модель не получает изображение. Введите комнаты вручную — файл останется справочником.",
+    }),
   };
 }

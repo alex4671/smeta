@@ -1,9 +1,10 @@
 /**
  * The AI provider seam.
  *
- * Every model call goes through this interface. The current ticket implements
- * only `draftEstimate`; `parsePriceList` and `auditEstimate` are declared now so tickets 28
- * and 29 can add adapters without changing the route or the logging seam.
+ * Every model call goes through this interface. `draftEstimate`, `auditEstimate`
+ * and `parseFloorPlan` are wired to routes and the logging seam; `parsePriceList`
+ * is still declared for its own ticket. A provider that cannot honestly read a
+ * kind of input returns `supported: false` instead of imitating recognition.
  *
  * A provider returns names, units and quantities, never prices. The mapping
  * below resolves every known line against the owner's catalogue and leaves an
@@ -132,6 +133,36 @@ export type AiAuditResponse = {
 export type AiAuditResult = AiAuditResponse | AiUnsupportedResult;
 
 /**
+ * A room a floor-plan provider returns. It has no price and no estimate line:
+ * the route maps it against the owner's catalogue after the contractor has
+ * checked every measurement.
+ */
+export type AiFloorPlanRoom = {
+  name: string;
+  /** Integer thousandths of a square metre: 20.5 m² is 20500. */
+  areaMilli: number;
+  doors: number;
+  windows: number;
+  arches: number;
+};
+
+export type AiFloorPlanInput = {
+  fileName: string;
+  mimeType: string;
+  bytes: Uint8Array;
+};
+
+export type AiFloorPlanResponse = {
+  supported?: true;
+  title: string;
+  rooms: AiFloorPlanRoom[];
+  questions: string[];
+  usage: AiDraftUsage;
+};
+
+export type AiFloorPlanResult = AiFloorPlanResponse | AiUnsupportedResult;
+
+/**
  * The one interface the route and the logger use. A future ticket may add
  * options (file kind, audit depth) without a second provider factory.
  */
@@ -141,6 +172,7 @@ export interface AiProvider {
   draftEstimate(input: AiDraftInput): Promise<AiDraftResponse>;
   parsePriceList(input: AiParsePriceListInput): Promise<AiUnsupportedResult>;
   auditEstimate(input: AiAuditEstimateInput): Promise<AiAuditResult>;
+  parseFloorPlan(input: AiFloorPlanInput): Promise<AiFloorPlanResult>;
 }
 
 export const AI_TITLE_MAX = 200;
@@ -315,6 +347,83 @@ export function parseAuditContent(value: unknown): {
 /** Validate a complete audit answer, including its accounting. */
 export function parseAuditResponse(value: unknown): AiAuditResponse {
   const content = parseAuditContent(value);
+  const usage = z
+    .object({
+      inputTokens: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+      outputTokens: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    })
+    .parse((value as { usage?: unknown }).usage ?? {});
+
+  return { ...content, usage };
+}
+
+/** More than 50 rooms would be a building, not a private flat. */
+export const AI_FLOOR_PLAN_MAX_ROOMS = 50;
+export const AI_FLOOR_PLAN_NAME_MAX = 80;
+export const AI_FLOOR_PLAN_MAX_AREA_MILLI = 10_000_000;
+export const AI_FLOOR_PLAN_MAX_OPENINGS = 50;
+export const AI_FLOOR_PLAN_MAX_QUESTIONS = 3;
+
+const floorPlanRoomSchema = z.object({
+  name: z.string().trim().min(1).max(AI_FLOOR_PLAN_NAME_MAX),
+  areaMilli: z.coerce.number().int().min(1).max(AI_FLOOR_PLAN_MAX_AREA_MILLI),
+  doors: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(AI_FLOOR_PLAN_MAX_OPENINGS)
+    .default(0),
+  windows: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(AI_FLOOR_PLAN_MAX_OPENINGS)
+    .default(0),
+  arches: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(AI_FLOOR_PLAN_MAX_OPENINGS)
+    .default(0),
+});
+
+/**
+ * The structured shape a floor-plan provider must return. A room has area and
+ * openings only; a money field does not exist, so a model cannot invent a
+ * price here.
+ */
+export const floorPlanObjectSchema = z.object({
+  title: z.string().trim().max(AI_TITLE_MAX).default(""),
+  rooms: z.array(floorPlanRoomSchema).max(AI_FLOOR_PLAN_MAX_ROOMS).default([]),
+  questions: z
+    .array(z.string().trim().min(1).max(500))
+    .max(AI_FLOOR_PLAN_MAX_QUESTIONS)
+    .default([]),
+});
+
+export function parseFloorPlanContent(value: unknown): {
+  title: string;
+  rooms: AiFloorPlanRoom[];
+  questions: string[];
+} {
+  const parsed = floorPlanObjectSchema.parse(value);
+
+  return {
+    title: parsed.title,
+    rooms: parsed.rooms.map((room) => ({
+      name: room.name,
+      areaMilli: room.areaMilli,
+      doors: room.doors,
+      windows: room.windows,
+      arches: room.arches,
+    })),
+    questions: parsed.questions,
+  };
+}
+
+/** Validate a complete provider answer, including its accounting. */
+export function parseFloorPlanResponse(value: unknown): AiFloorPlanResponse {
+  const content = parseFloorPlanContent(value);
   const usage = z
     .object({
       inputTokens: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER),

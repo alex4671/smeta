@@ -197,6 +197,7 @@ function fakeProvider(): AiProvider & {
     }),
     parsePriceList: async () => ({ supported: false, reason: "later" }),
     auditEstimate,
+    parseFloorPlan: async () => ({ supported: false, reason: "later" }),
   };
 }
 
@@ -586,6 +587,7 @@ describe("audit storage, quota and provider call", () => {
       auditEstimate: async () => {
         throw new Error("provider exploded");
       },
+      parseFloorPlan: async () => ({ supported: false, reason: "later" }),
     };
 
     const result = await auditServer.runAiAudit("user-a", created.token, {

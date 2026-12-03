@@ -161,8 +161,8 @@ function shortError(error: unknown): string {
 
 export async function recordAiCall(values: {
   userId: string;
-  /** draft | audit; a future parse_price_list uses its own value. */
-  kind?: "draft" | "audit";
+  /** draft | audit | floor_plan; a future parse_price_list uses its own value. */
+  kind?: "draft" | "audit" | "floor_plan";
   provider: string;
   model: string;
   status: "ok" | "error";

@@ -314,6 +314,22 @@ the only reachable phase; in the provider mode the stored state is the phase,
 and a blocked receipt leaves the operation in its existing state instead of
 sending without one.
 
+## Floor plan
+
+A reference file the contractor uploads — a photo or a PDF — plus the rooms
+they confirm by hand. The file is auxiliary, never a source of truth: no part
+of the product pretends to read its geometry, and the parse seam answers
+"unsupported" unless a provider explicitly supplies rooms. A room carries a
+name, an area in integer thousandths of a square metre, and counts of doors,
+windows and arches. A draft estimate is then built from the owner's catalogue,
+one section per room: a work in м² takes the room's area, a work in шт. takes
+its openings, and any other unit is named as skipped rather than multiplied by
+a guess. The result is always a draft the contractor checks and edits; nothing
+is sent to the customer automatically. The file is stored outside public/ under
+a generated key, expires with the plan after 30 days, and is unlinked when the
+plan is deleted. Owned by app/lib/floor-plan/floor-plan.ts (rules) and
+app/lib/floor-plan/floor-plan.server.ts (storage and orchestration).
+
 ## Free estimate limit
 
 The server-side rule that a free account may own at most three estimates; the

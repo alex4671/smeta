@@ -84,6 +84,10 @@ function fakeProvider(
       supported: false as const,
       reason: "later ticket",
     }),
+    parseFloorPlan: async () => ({
+      supported: false as const,
+      reason: "later ticket",
+    }),
   };
 }
 
@@ -127,6 +131,7 @@ describe("AI draft quota and logging", () => {
       draftEstimate,
       parsePriceList: async () => ({ supported: false, reason: "later" }),
       auditEstimate: async () => ({ supported: false, reason: "later" }),
+      parseFloorPlan: async () => ({ supported: false, reason: "later" }),
     };
 
     await ai.runAiDraft(
@@ -216,6 +221,7 @@ describe("AI draft quota and logging", () => {
       },
       parsePriceList: async () => ({ supported: false, reason: "later" }),
       auditEstimate: async () => ({ supported: false, reason: "later" }),
+      parseFloorPlan: async () => ({ supported: false, reason: "later" }),
     };
 
     const result = await ai.runAiDraft(
