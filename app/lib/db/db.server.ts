@@ -19,6 +19,7 @@ import * as notificationsSchema from "./notifications-schema";
 import * as onboardingSchema from "./onboarding-schema";
 import * as paymentsSchema from "./payments-schema";
 import * as portalSchema from "./portal-schema";
+import * as procurementSchema from "./procurement-schema";
 import * as priceIndexSchema from "./price-index-schema";
 import * as priceListSchema from "./price-list-schema";
 import * as salesSchema from "./sales-schema";
@@ -68,6 +69,7 @@ export const schema = {
   ...onboardingSchema,
   ...paymentsSchema,
   ...portalSchema,
+  ...procurementSchema,
   ...growthSchema,
   ...invoicesSchema,
   ...telegramSchema,

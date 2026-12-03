@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c5c5bde9-18e5-404e-8400-3a7f7d86dad9",
+  "id": "26e618b0-7005-432b-9038-2583b0327147",
   "prevId": "786b1f5e-1e09-4b86-b999-73c4439a7bd4",
   "tables": {
     "account": {
@@ -5790,134 +5790,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "sales_followup": {
-      "name": "sales_followup",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "estimate_id": {
-          "name": "estimate_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "channel": {
-          "name": "channel",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'none'"
-        },
-        "message": {
-          "name": "message",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "''"
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'template'"
-        },
-        "request_id": {
-          "name": "request_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
-        }
-      },
-      "indexes": {
-        "sales_followup_requestId_unique": {
-          "name": "sales_followup_requestId_unique",
-          "columns": [
-            "request_id"
-          ],
-          "isUnique": true
-        },
-        "sales_followup_estimate_created_idx": {
-          "name": "sales_followup_estimate_created_idx",
-          "columns": [
-            "estimate_id",
-            "created_at"
-          ],
-          "isUnique": false
-        },
-        "sales_followup_userId_created_idx": {
-          "name": "sales_followup_userId_created_idx",
-          "columns": [
-            "user_id",
-            "created_at"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "sales_followup_user_id_user_id_fk": {
-          "name": "sales_followup_user_id_user_id_fk",
-          "tableFrom": "sales_followup",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "sales_followup_estimate_id_estimate_id_fk": {
-          "name": "sales_followup_estimate_id_estimate_id_fk",
-          "tableFrom": "sales_followup",
-          "tableTo": "estimate",
-          "columnsFrom": [
-            "estimate_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "notification_delivery": {
       "name": "notification_delivery",
       "columns": {
@@ -6930,6 +6802,337 @@
           "tableTo": "user",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "estimate_procurement_item": {
+      "name": "estimate_procurement_item",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "estimate_id": {
+          "name": "estimate_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'needed'"
+        },
+        "quantity_milli": {
+          "name": "quantity_milli",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "supplier": {
+          "name": "supplier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "snapshot_name": {
+          "name": "snapshot_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "snapshot_unit": {
+          "name": "snapshot_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "snapshot_category": {
+          "name": "snapshot_category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "snapshot_supplier": {
+          "name": "snapshot_supplier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "snapshot_quantity_milli": {
+          "name": "snapshot_quantity_milli",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "estimate_procurement_item_estimate_item_unique": {
+          "name": "estimate_procurement_item_estimate_item_unique",
+          "columns": [
+            "estimate_id",
+            "item_id"
+          ],
+          "isUnique": true,
+          "where": "\"estimate_procurement_item\".\"item_id\" is not null"
+        },
+        "estimate_procurement_item_estimate_idx": {
+          "name": "estimate_procurement_item_estimate_idx",
+          "columns": [
+            "estimate_id"
+          ],
+          "isUnique": false
+        },
+        "estimate_procurement_item_userId_idx": {
+          "name": "estimate_procurement_item_userId_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        },
+        "estimate_procurement_item_itemId_idx": {
+          "name": "estimate_procurement_item_itemId_idx",
+          "columns": [
+            "item_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "estimate_procurement_item_user_id_user_id_fk": {
+          "name": "estimate_procurement_item_user_id_user_id_fk",
+          "tableFrom": "estimate_procurement_item",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "estimate_procurement_item_estimate_id_estimate_id_fk": {
+          "name": "estimate_procurement_item_estimate_id_estimate_id_fk",
+          "tableFrom": "estimate_procurement_item",
+          "tableTo": "estimate",
+          "columnsFrom": [
+            "estimate_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "estimate_procurement_item_item_id_estimate_item_id_fk": {
+          "name": "estimate_procurement_item_item_id_estimate_item_id_fk",
+          "tableFrom": "estimate_procurement_item",
+          "tableTo": "estimate_item",
+          "columnsFrom": [
+            "item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "estimate_procurement_offer": {
+      "name": "estimate_procurement_offer",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "estimate_id": {
+          "name": "estimate_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "procurement_item_id": {
+          "name": "procurement_item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "supplier": {
+          "name": "supplier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "price_minor": {
+          "name": "price_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "estimate_procurement_offer_item_idx": {
+          "name": "estimate_procurement_offer_item_idx",
+          "columns": [
+            "procurement_item_id",
+            "price_minor"
+          ],
+          "isUnique": false
+        },
+        "estimate_procurement_offer_estimate_idx": {
+          "name": "estimate_procurement_offer_estimate_idx",
+          "columns": [
+            "estimate_id"
+          ],
+          "isUnique": false
+        },
+        "estimate_procurement_offer_userId_idx": {
+          "name": "estimate_procurement_offer_userId_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "estimate_procurement_offer_user_id_user_id_fk": {
+          "name": "estimate_procurement_offer_user_id_user_id_fk",
+          "tableFrom": "estimate_procurement_offer",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "estimate_procurement_offer_estimate_id_estimate_id_fk": {
+          "name": "estimate_procurement_offer_estimate_id_estimate_id_fk",
+          "tableFrom": "estimate_procurement_offer",
+          "tableTo": "estimate",
+          "columnsFrom": [
+            "estimate_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "estimate_procurement_offer_procurement_item_id_estimate_procurement_item_id_fk": {
+          "name": "estimate_procurement_offer_procurement_item_id_estimate_procurement_item_id_fk",
+          "tableFrom": "estimate_procurement_offer",
+          "tableTo": "estimate_procurement_item",
+          "columnsFrom": [
+            "procurement_item_id"
           ],
           "columnsTo": [
             "id"

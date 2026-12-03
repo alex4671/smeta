@@ -613,6 +613,39 @@ row. Codes are stable and generated once per account. Owned by
 `app/lib/growth/referral.ts` (rules) and `app/lib/growth/referral.server.ts`
 (codes, qualification and payout).
 
+## Procurement list
+
+The owner's shopping list for one estimate: every material line of the active
+budget variant with the quantity the estimate produces — the work quantity
+times the norm, increased by waste — grouped by supplier and then by category.
+The list is not a second copy of the estimate. A material line supplies its
+name, unit, quantity and planned purchase price on every read, while the
+decision row stores only the owner's mark: status, an optional manual quantity,
+the chosen supplier and a note. It is keyed by the line, so changing the work
+quantity keeps the mark, and deleting the line clears the key but keeps the row
+as «removed from the estimate» with its manual offers. The page is behind the
+authenticated shell and never reaches the customer's page, PDF or export.
+Owned by `app/lib/procurement/procurement.ts` (pure rules) and
+`app/lib/procurement/procurement.server.ts` (ownership and persistence).
+
+## Procurement status
+
+The named case of one purchase position: `needed` (default), `ordered`,
+`purchased` or `not_needed`. The stored column is free text, so an unknown
+value reads as `needed` rather than breaking the list. A status says what the
+owner decided; it never changes the estimate, its quantity or its client
+total.
+
+## Supplier offer
+
+One manually typed price for one procurement position: supplier, price per unit
+in kopeck and an optional note. Offers are a hand-kept comparison, not a shop
+integration — the page states that no store is parsed — and the cheapest
+distinct price is marked as the best one. Choosing an offer only fills the
+position's supplier; it does not rewrite the estimate's purchase price. Offers
+belong to the procurement position, so a deleted material keeps them in the
+removed section. Owned by the procurement module.
+
 ## Rate limit
 
 A fixed-window counter that slows repeated credential attempts. Keyed by IP,
