@@ -489,6 +489,20 @@ describe("audit storage, quota and provider call", () => {
     ).toBeNull();
   });
 
+  it("deletes an uploaded document after the retention window", async () => {
+    expect(
+      await auditServer.createEstimateAudit({
+        userId: "user-a",
+        input: input(),
+      }),
+    ).toBeTruthy();
+
+    expect(
+      await auditServer.pruneEstimateAudits(new Date(Date.now() + 31 * DAY_MS)),
+    ).toBe(1);
+    expect(await db.select().from(auditSchema.estimateAudit)).toHaveLength(0);
+  });
+
   it("refuses the full report on the free tier without calling the provider", async () => {
     const created = await auditServer.createEstimateAudit({
       userId: "user-a",

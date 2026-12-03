@@ -17,6 +17,7 @@ import IconLock from "@tabler/icons-react/icons/IconLock";
 import { Link } from "react-router";
 
 import type { Route } from "./+types/audit.$token";
+import { ensureAuditScheduler } from "../lib/ai/audit-scheduler.server";
 import { SiteFooter } from "../components/SiteFooter";
 import {
   readAuditSummaryReport,
@@ -161,6 +162,7 @@ function QuestionItem({ question }: { question: AuditQuestion }) {
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
+  ensureAuditScheduler();
   const limit = consumeAuditRateLimit("page", request, params.token);
 
   if (!limit.allowed) tooManyRequests(limit.retryAfterSeconds);

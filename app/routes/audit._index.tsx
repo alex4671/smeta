@@ -22,6 +22,7 @@ import IconSearch from "@tabler/icons-react/icons/IconSearch";
 import { data, Form, Link, redirect } from "react-router";
 
 import type { Route } from "./+types/audit._index";
+import { ensureAuditScheduler } from "../lib/ai/audit-scheduler.server";
 import { Notification } from "../components/Notification";
 import { SiteFooter } from "../components/SiteFooter";
 import { AUDIT_FILE_HELP, AUDIT_MAX_BYTES } from "../lib/ai/audit-file";
@@ -60,6 +61,9 @@ export function loader({ request }: Route.LoaderArgs) {
 }
 
 async function auditLoader(request: Request) {
+  // The lead magnet may be the only public page a visitor opens. Start the
+  // retention clock here too; the latch makes every later call a no-op.
+  ensureAuditScheduler();
   const session = await optionalSession(request);
   const regionOptions = REGIONS.map((region) => ({
     value: region.code,
