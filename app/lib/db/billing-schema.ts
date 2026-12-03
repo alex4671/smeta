@@ -120,6 +120,16 @@ export const payment = sqliteTable(
     periodIndex: integer("period_index").default(0).notNull(),
     attempt: integer("attempt").default(1).notNull(),
     providerPaymentId: text("provider_payment_id"),
+    /**
+     * The catalogue plan this attempt was created for. Amounts can be
+     * discounted by a promo, so activation cannot always resolve the plan
+     * from the frozen amount; the identifier is the authoritative hint.
+     * Null on rows written before the column existed: they fall back to
+     * `planForAmount`, which keeps every legacy amount resolvable.
+     */
+    planId: text("plan_id"),
+    /** The promo reservation this attempt carries, if any. */
+    promoCodeId: text("promo_code_id"),
     idempotencyKey: text("idempotency_key").notNull(),
     status: text("status").$type<PaymentStatus>().default("pending").notNull(),
     amountMinor: integer("amount_minor").notNull(),

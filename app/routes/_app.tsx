@@ -108,6 +108,18 @@ export default function AppLayout() {
               >
                 Прайс-лист
               </Anchor>
+              <Anchor
+                component={Link}
+                to="/invite"
+                fw={500}
+                style={{
+                  minHeight: 44,
+                  display: "flex",
+                  alignItems: "center",
+                }}
+              >
+                Пригласить
+              </Anchor>
             </Group>
           </Group>
         </Container>

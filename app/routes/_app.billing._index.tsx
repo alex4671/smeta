@@ -14,6 +14,7 @@ import {
   SimpleGrid,
   Stack,
   Text,
+  TextInput,
   Title,
 } from "@mantine/core";
 import { useEffect } from "react";
@@ -446,6 +447,16 @@ function StartSubscription({
               ))}
             </SimpleGrid>
           </Radio.Group>
+
+          <Divider />
+
+          <TextInput
+            name="promoCode"
+            label="Промокод"
+            placeholder="Например, WINTER20"
+            description="Скидка действует на первый оплаченный период. Со следующего периода списывается обычная цена выбранного тарифа."
+            maxLength={40}
+          />
 
           <Divider />
 

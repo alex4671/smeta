@@ -1,6 +1,7 @@
 import { and, eq, inArray, max } from "drizzle-orm";
 
 import { payment, subscription } from "../db/billing-schema";
+import { promoRedemption } from "../db/growth-schema";
 import { db } from "../db/db.server";
 import { transitionLog } from "../state-machine";
 import {
@@ -18,6 +19,11 @@ import { billingLog } from "./billing-log.server";
 import { billingConfig } from "./config.server";
 import type { ProviderPayment } from "./gateway.server";
 import { getPlan, parseAmountMinor, planForAmount } from "./plans.server";
+import { releasePromoForPayment } from "./promo.server";
+import {
+  payPendingReferralRewards,
+  qualifyReferral,
+} from "../growth/referral.server";
 import { refundStrayPayment } from "./refunds.server";
 import {
   getPaymentById,
@@ -337,7 +343,11 @@ export async function applyProviderPayment(
   // checkout does not rewrite the subscription until this payment succeeds.
   // A legacy amount resolves to its current identifier with the amount that
   // was charged, so activation never re-prices an old payer.
-  const paidPlan = planForAmount(row.amountMinor, row.currency);
+  // A discounted promo payment no longer matches a catalogue amount, so the
+  // Payment carries the plan it was created for. Legacy rows without the
+  // identifier keep resolving from their frozen amount.
+  const paidPlan =
+    getPlan(row.planId ?? null) ?? planForAmount(row.amountMinor, row.currency);
   const initialDecision = decideActivation({
     payment: paymentFacts(row),
     subscription: currentSubscription
@@ -360,6 +370,10 @@ export async function applyProviderPayment(
       providerPayment,
       now,
     );
+
+    // A code is only consumed by money that bought access. A declined,
+    // abandoned or stale attempt gives its reserved use back.
+    await releasePromoForPayment(paymentId, now).catch(() => {});
 
     logActivationDecision(from, initialDecision);
 
@@ -468,6 +482,17 @@ export async function applyProviderPayment(
             settledAt: now,
           })
           .where(and(eq(payment.id, row.id), eq(payment.status, "pending")))
+          .run();
+
+        // The duplicate is refunded, so its promo use was never spent.
+        tx.update(promoRedemption)
+          .set({ status: "released", releasedAt: now, updatedAt: now })
+          .where(
+            and(
+              eq(promoRedemption.paymentId, paymentId),
+              eq(promoRedemption.status, "reserved"),
+            ),
+          )
           .run();
 
         billingLog("payment.mismatch", {
@@ -795,6 +820,20 @@ export async function applyProviderPayment(
       .where(eq(payment.id, row.id))
       .run();
 
+    // The promo use becomes permanent in the same transaction that settles
+    // the money, so a crash cannot make a paid use age out of the counter.
+    if (row.kind === "initial") {
+      tx.update(promoRedemption)
+        .set({ status: "applied", appliedAt: now, updatedAt: now })
+        .where(
+          and(
+            eq(promoRedemption.paymentId, paymentId),
+            eq(promoRedemption.status, "reserved"),
+          ),
+        )
+        .run();
+    }
+
     return {
       outcome: {
         status: "active",
@@ -888,6 +927,35 @@ export async function applyProviderPayment(
   });
 
   logActivationDecision(from, decision);
+
+  // Growth hooks run after the money is settled. The referee's first payment
+  // is what qualifies a referral; the payer's own pending referral rewards are
+  // paid when they start paying. Neither can fail the activation: a missed
+  // payout is a support task, not a reason to deny access that was bought.
+  if (row.kind === "initial") {
+    try {
+      await qualifyReferral({
+        refereeUserId: row.userId,
+        paymentId,
+        paymentMethodId: providerPayment.paymentMethod?.id ?? null,
+        now,
+      });
+    } catch (error) {
+      billingLog("referral.qualify-failed", {
+        paymentId,
+        kind: error instanceof Error ? error.name : "unknown",
+      });
+    }
+
+    try {
+      await payPendingReferralRewards(row.userId, now);
+    } catch (error) {
+      billingLog("referral.reward-failed", {
+        userId: row.userId,
+        kind: error instanceof Error ? error.name : "unknown",
+      });
+    }
+  }
 
   // The money is settled and the state is written. Notices run afterwards,
   // keyed by payment, so the return page, a webhook retry and the sweep all

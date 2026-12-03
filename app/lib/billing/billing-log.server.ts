@@ -35,6 +35,8 @@ export type BillingLogEvent =
   | "refund.batch"
   | "refund.skipped"
   | "receipt.blocked"
+  | "referral.qualify-failed"
+  | "referral.reward-failed"
   | "gateway.error"
   | "webhook.received"
   | "webhook.duplicate"

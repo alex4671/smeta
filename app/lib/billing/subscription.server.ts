@@ -54,7 +54,18 @@ type SubscriptionRowBase = typeof subscription.$inferSelect;
 export type SubscriptionRow = Omit<SubscriptionRowBase, "pendingPlanId"> & {
   pendingPlanId?: string | null;
 };
-export type PaymentRow = typeof payment.$inferSelect;
+/**
+ * A Payment row. `planId` and `promoCodeId` are optional in the type because
+ * test fixtures and pre-migration snapshots predate them; the database columns
+ * are nullable and every real row written after this ticket has them.
+ */
+export type PaymentRow = Omit<
+  typeof payment.$inferSelect,
+  "planId" | "promoCodeId"
+> & {
+  planId?: string | null;
+  promoCodeId?: string | null;
+};
 export type RefundRow = typeof refund.$inferSelect;
 
 const DAY_MS = 24 * 60 * 60 * 1000;

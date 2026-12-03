@@ -233,6 +233,8 @@ async function seedPayment(values: {
     periodIndex: values.periodIndex ?? 0,
     attempt: values.attempt ?? 1,
     providerPaymentId: values.providerPaymentId ?? null,
+    planId: null,
+    promoCodeId: null,
     idempotencyKey: "test:" + id,
     status: values.status ?? "pending",
     amountMinor: values.amountMinor ?? 49_000,
