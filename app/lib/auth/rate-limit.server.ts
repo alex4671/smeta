@@ -65,6 +65,42 @@ export const SHARE_RATE_LIMITS = {
 
 export type ShareRateLimitScope = "page" | "pdf" | "photo" | "action";
 
+/**
+ * The public brigade page has its own budgets. A page render and a photo read
+ * are cheap but numerous; the lead form is the expensive write and gets the
+ * smallest window. Keys include the slug, so one busy page cannot exhaust a
+ * visitor's budget on another.
+ */
+export const BRIGADE_RATE_LIMITS = {
+  pageByViewer: { limit: 120, windowMs: 10 * 60_000 },
+  photoByViewer: { limit: 600, windowMs: 10 * 60_000 },
+  leadByViewer: { limit: 5, windowMs: 10 * 60_000 },
+} satisfies Record<string, RateLimitRule>;
+
+export type BrigadeRateLimitScope = "page" | "photo" | "lead";
+
+/** Consume one visitor's budget on one public page. */
+export function consumeBrigadeRateLimit(
+  scope: BrigadeRateLimitScope,
+  request: Request,
+  slug: string,
+  now = Date.now(),
+): RateLimitResult {
+  const rule =
+    scope === "page"
+      ? BRIGADE_RATE_LIMITS.pageByViewer
+      : scope === "photo"
+        ? BRIGADE_RATE_LIMITS.photoByViewer
+        : BRIGADE_RATE_LIMITS.leadByViewer;
+  const boundedSlug = slug.slice(0, 64);
+
+  return consumeRateLimit(
+    `brigade:${scope}:${clientIp(request)}:${boundedSlug}`,
+    rule,
+    now,
+  );
+}
+
 /** Keep a hostile oversized token from becoming a huge bucket key. */
 const MAX_SHARE_KEY_TOKEN_LENGTH = 64;
 

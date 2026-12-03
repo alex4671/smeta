@@ -105,6 +105,18 @@ export default function AppLayout() {
               >
                 Прайс-лист
               </Anchor>
+              <Anchor
+                component={Link}
+                to="/brigade"
+                fw={500}
+                style={{
+                  minHeight: 44,
+                  display: "flex",
+                  alignItems: "center",
+                }}
+              >
+                Страница
+              </Anchor>
             </Group>
           </Group>
         </Container>

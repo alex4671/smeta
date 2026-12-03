@@ -162,6 +162,13 @@
       "when": 1796288566056,
       "tag": "0022_ticket-16-payment-schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796289495393,
+      "tag": "0023_crazy_justice",
+      "breakpoints": true
     }
   ]
 }

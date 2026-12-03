@@ -6,6 +6,7 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 
 import * as authSchema from "./schema";
 import * as billingSchema from "./billing-schema";
+import * as brigadeSchema from "./brigade-schema";
 import * as clientsSchema from "./clients-schema";
 import * as estimatesSchema from "./estimates-schema";
 import * as notificationsSchema from "./notifications-schema";
@@ -43,6 +44,7 @@ client.function("casefold", { deterministic: true }, (value) =>
 export const schema = {
   ...authSchema,
   ...billingSchema,
+  ...brigadeSchema,
   ...clientsSchema,
   ...estimatesSchema,
   ...priceListSchema,

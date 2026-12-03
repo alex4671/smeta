@@ -136,7 +136,8 @@ describe("entitlements map", () => {
     });
     expect(entitlements.features.pdfWithoutAttribution).toBe(false);
     expect(entitlements.features.contractorLogo).toBe(false);
-    expect(entitlements.features.publicPage).toBe(true);
+    // The public page moved to Бригада/Бизнес in ticket 30 (ADR 0006).
+    expect(entitlements.features.publicPage).toBe(false);
     expect(entitlements.features.api).toBe(false);
   });
 
