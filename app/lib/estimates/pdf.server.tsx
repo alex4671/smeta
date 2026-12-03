@@ -74,6 +74,7 @@ const styles = StyleSheet.create({
   titleBlock: { marginBottom: 14 },
   title: { fontSize: 18, fontWeight: 700, marginBottom: 3 },
   subtitle: { fontSize: 9, color: "#4a5058" },
+  approval: { fontSize: 10, fontWeight: 700, color: "#1a7f37", marginTop: 5 },
   infoGrid: { flexDirection: "row", marginBottom: 16 },
   infoColumn: { width: "50%", paddingRight: 12 },
   infoRow: { flexDirection: "row", marginBottom: 3 },
@@ -238,6 +239,9 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
         <View style={styles.titleBlock}>
           <Text style={styles.title}>{view.title}</Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          {view.approvalLabel ? (
+            <Text style={styles.approval}>{view.approvalLabel}</Text>
+          ) : null}
         </View>
 
         <View style={styles.infoGrid}>

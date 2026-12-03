@@ -22,7 +22,7 @@ import {
   type EstimateAdjustment,
 } from "./totals";
 
-export type RevisionKind = "manual" | "send" | "restore";
+export type RevisionKind = "manual" | "send" | "approval" | "restore";
 
 export const REVISION_LABEL_MAX = 200;
 

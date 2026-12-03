@@ -24,6 +24,7 @@ import { ownsEstimate } from "./estimates.server";
 export type IssuedShareLink = {
   token: string;
   createdAt: Date;
+  expiresAt: Date | null;
 };
 
 export type ResolvedShareLink = {
@@ -34,6 +35,11 @@ export type ResolvedShareLink = {
 export type ShareLinkStatus = {
   active: boolean;
   createdAt: Date | null;
+};
+
+export type IssueShareLinkOptions = {
+  /** Null or omitted means the link does not expire on its own. */
+  expiresAt?: Date | null;
 };
 
 /** A base64url token of 32 random bytes is always 43 characters long. */
@@ -63,12 +69,14 @@ function sameHash(leftHex: string, rightHex: string): boolean {
 export async function issueShareLink(
   userId: string,
   estimateId: string,
+  options: IssueShareLinkOptions = {},
 ): Promise<IssuedShareLink | null> {
   if (!(await ownsEstimate(userId, estimateId))) return null;
 
   const token = createShareToken();
   const tokenHash = hashShareToken(token);
   const now = new Date();
+  const expiresAt = options.expiresAt ?? null;
 
   db.transaction((tx) => {
     tx.update(shareLink)
@@ -79,19 +87,26 @@ export async function issueShareLink(
       .run();
 
     tx.insert(shareLink)
-      .values({ id: randomUUID(), estimateId, tokenHash, createdAt: now })
+      .values({
+        id: randomUUID(),
+        estimateId,
+        tokenHash,
+        createdAt: now,
+        expiresAt,
+      })
       .run();
   });
 
-  return { token, createdAt: now };
+  return { token, createdAt: now, expiresAt };
 }
 
 /** Replace the current link with a fresh one; the old token stops working. */
 export async function regenerateShareLink(
   userId: string,
   estimateId: string,
+  options: IssueShareLinkOptions = {},
 ): Promise<IssuedShareLink | null> {
-  return issueShareLink(userId, estimateId);
+  return issueShareLink(userId, estimateId, options);
 }
 
 /** Revoke every active link of an owned estimate. False means foreign or unknown. */
@@ -150,6 +165,7 @@ export async function resolveShareLink(
       tokenHash: shareLink.tokenHash,
       estimateId: shareLink.estimateId,
       userId: estimate.userId,
+      expiresAt: shareLink.expiresAt,
     })
     .from(shareLink)
     .innerJoin(estimate, eq(shareLink.estimateId, estimate.id))
@@ -157,6 +173,11 @@ export async function resolveShareLink(
     .limit(1);
 
   if (!row || !sameHash(row.tokenHash, tokenHash)) return null;
+
+  // Expiry is checked on every read, so a link stops working without a job.
+  if (row.expiresAt !== null && row.expiresAt.getTime() <= Date.now()) {
+    return null;
+  }
 
   return { estimateId: row.estimateId, userId: row.userId };
 }

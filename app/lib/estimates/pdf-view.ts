@@ -138,6 +138,12 @@ export type EstimatePdfView = {
   hasContractor: boolean;
   /** A discreet footer line for a free document, not a page overlay. */
   watermark: boolean;
+  /** "Согласовано 03.12.2026" for the version the customer approved. */
+  approvalLabel: string | null;
+};
+
+export type EstimatePdfApproval = {
+  approvedAt: Date;
 };
 
 function optional(value: string | null | undefined): string | null {
@@ -160,6 +166,7 @@ export function buildEstimatePdfView(
   estimate: PdfEstimateSource,
   profile: PdfProfileSource | null,
   access: PdfAccess = { pro: true },
+  approval: EstimatePdfApproval | null = null,
 ): EstimatePdfView {
   const sections = visibleSections(estimate.sections);
   const totals = computeEstimateDocument(
@@ -214,6 +221,9 @@ export function buildEstimatePdfView(
     contractor,
     hasContractor: Object.values(contractor).some((value) => value !== null),
     watermark: access.watermark ?? !access.pro,
+    approvalLabel: approval
+      ? "Согласовано " + formatRuDate(approval.approvedAt)
+      : null,
   };
 }
 

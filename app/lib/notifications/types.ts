@@ -41,6 +41,22 @@ export type NotificationPayloads = {
     clientName?: string;
     occurredAt?: string;
   };
+  "estimate.rejected": {
+    estimateTitle: string;
+    estimateUrl: string;
+    /** The customer's reason; already trimmed and bounded by the route. */
+    reason: string;
+    clientName?: string;
+    occurredAt?: string;
+  };
+  "estimate.question": {
+    estimateTitle: string;
+    estimateUrl: string;
+    /** The customer's question; already trimmed and bounded by the route. */
+    comment: string;
+    clientName?: string;
+    occurredAt?: string;
+  };
   "payment.received": {
     /** Pre-formatted amount, e.g. "40 000 ₽". */
     amountLabel: string;
@@ -60,6 +76,8 @@ export type NotificationPayload<T extends NotificationEventType> =
 export const NOTIFICATION_EVENT_TYPES = [
   "estimate.viewed",
   "estimate.approved",
+  "estimate.rejected",
+  "estimate.question",
   "payment.received",
 ] as const satisfies readonly NotificationEventType[];
 

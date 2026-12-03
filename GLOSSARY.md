@@ -156,6 +156,22 @@ applies the snapshot in one transaction and appends a new revision instead of
 rewriting history. Owned by `app/lib/estimates/revisions.ts` (pure snapshot,
 comparison and PDF source) and `revisions.server.ts` (storage and restore).
 
+## Estimate approval
+
+The append-only evidence that a customer acted on one immutable estimate
+revision from the public link: approved, rejected or asked a question. A row
+stores the estimate, owner, revision id and number, the customer's name and
+phone, an optional email used only for the copy, the comment or rejection
+reason, the exact consent wording and its version, the server-observed time,
+IP and user agent. The revision rule is: link the latest saved version, or
+snapshot the live document first when the estimate has none. A repeat approval
+of the same version returns the existing row, so a double tap or retried POST
+never creates a second record. The public action goes through the same status
+machine as the owner flow (view, approve, reject); a question writes no
+status. Owned by app/lib/estimates/approval.ts (validation and labels) and
+approval.server.ts (revision linking, evidence, notification and the
+best-effort customer copy).
+
 ## Estimate status
 
 The explicit lifecycle of an estimate: `draft → sent → viewed → approved →

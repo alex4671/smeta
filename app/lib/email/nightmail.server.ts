@@ -1,4 +1,7 @@
-import { sendEmail as requestSendEmail } from "@nightmail/sdk";
+import {
+  sendEmail as requestSendEmail,
+  uploadAttachment as requestUploadAttachment,
+} from "@nightmail/sdk";
 import { createClient } from "@nightmail/sdk/client";
 import type { SendEmailInput } from "@nightmail/sdk";
 
@@ -79,4 +82,32 @@ export async function sendEmail(
     console.error("Nightmail send failed", error);
     throw new EmailDeliveryError({ cause: error });
   }
+}
+
+/**
+ * Upload one file and return the provider id a send can reference. The PDF
+ * approval copy is the first caller; the idempotency key makes a retried
+ * upload return the same attachment instead of storing a second copy.
+ */
+export async function uploadEmailAttachment(input: {
+  filename: string;
+  contentType: string;
+  bytes: Uint8Array;
+  idempotencyKey?: string;
+}) {
+  const { data } = await requestUploadAttachment({
+    client: nightmail,
+    body: {
+      filename: input.filename,
+      contentType: input.contentType,
+      disposition: "attachment",
+      content: Buffer.from(input.bytes).toString("base64"),
+    },
+    headers: input.idempotencyKey
+      ? { "Idempotency-Key": input.idempotencyKey }
+      : undefined,
+    throwOnError: true,
+  });
+
+  return data;
 }

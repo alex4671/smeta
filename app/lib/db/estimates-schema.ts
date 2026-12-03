@@ -216,7 +216,7 @@ export const estimateRevision = sqliteTable(
     number: integer("number").notNull(),
     /** Optional human note; an empty string renders as "Версия N". */
     label: text("label").default("").notNull(),
-    /** manual | send | restore; the later send/approval flows reuse the value. */
+    /** manual | send | approval | restore; approval snapshots are made on approval. */
     kind: text("kind").default("manual").notNull(),
     /** The immutable EstimateRevisionSnapshot as JSON. */
     snapshot: text("snapshot").notNull(),
@@ -231,6 +231,65 @@ export const estimateRevision = sqliteTable(
       table.estimateId,
       table.createdAt,
     ),
+  ],
+);
+
+/**
+ * One piece of approval evidence: a customer approved, rejected or asked a
+ * question about one immutable version. Rows are append-only; a repeat of the
+ * same approval is answered from the existing row, never inserted twice.
+ *
+ * The estimate id is nullable so the evidence survives a hard delete of the
+ * live document; the revision snapshot it points at already does. The owner
+ * and the revision stay required, because evidence without either is not
+ * evidence. IP and user agent are the request's observed values, never the
+ * browser's claims.
+ */
+export const estimateApproval = sqliteTable(
+  "estimate_approval",
+  {
+    id: text("id").primaryKey(),
+    /** Null after the live estimate is hard-deleted. */
+    estimateId: text("estimate_id").references(() => estimate.id, {
+      onDelete: "set null",
+    }),
+    /** The owner, so the proof can still be listed after a delete. */
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    revisionId: text("revision_id")
+      .notNull()
+      .references(() => estimateRevision.id, { onDelete: "cascade" }),
+    /** Denormalised for display when the live estimate is gone. */
+    revisionNumber: integer("revision_number").notNull(),
+    /** approved | rejected | question; derived on the server from the intent. */
+    kind: text("kind").notNull(),
+    name: text("name").notNull(),
+    phone: text("phone").notNull(),
+    /** Optional; only used to send the customer a copy. */
+    email: text("email"),
+    comment: text("comment").default("").notNull(),
+    /** The exact wording shown and the version it belonged to. */
+    consentText: text("consent_text").notNull(),
+    consentVersion: text("consent_version").notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    /** Set for an approval only. */
+    approvedAt: timestamp("approved_at"),
+    /** Set for a rejection only; the reason sits in comment. */
+    rejectedAt: timestamp("rejected_at"),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("estimate_approval_estimate_created_idx").on(
+      table.estimateId,
+      table.createdAt,
+    ),
+    index("estimate_approval_revision_idx").on(table.revisionId),
+    // Repeat approval of the same version is idempotent at the database level.
+    uniqueIndex("estimate_approval_approved_revision_unique")
+      .on(table.estimateId, table.revisionId)
+      .where(sql`${table.kind} = 'approved'`),
   ],
 );
 
@@ -250,6 +309,8 @@ export const shareLink = sqliteTable(
     /** Lowercase hex SHA-256 of the base64url token. */
     tokenHash: text("token_hash").notNull(),
     createdAt: createdAt(),
+    /** Null means the link never expires; an expired link reads as a 404. */
+    expiresAt: timestamp("expires_at"),
     revokedAt: timestamp("revoked_at"),
   },
   (table) => [
