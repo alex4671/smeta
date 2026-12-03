@@ -101,22 +101,24 @@ const PRO_FEATURES: Record<EntitlementFeature, boolean> = {
   ...START_FEATURES,
   variants: true,
   materials: true,
-};
-
-const TEAM_FEATURES: Record<EntitlementFeature, boolean> = {
-  ...PRO_FEATURES,
+  // The approved 1 490 ₽ offer is the money cycle, not a wider editor:
+  // approval, acts, payments, photos and Telegram belong here.
   approval: true,
   act: true,
   payments: true,
   photos: true,
   telegram: true,
+};
+
+const TEAM_FEATURES: Record<EntitlementFeature, boolean> = {
+  ...PRO_FEATURES,
   publicPage: true,
   teamRoles: true,
+  api: true,
 };
 
 const BUSINESS_FEATURES: Record<EntitlementFeature, boolean> = {
   ...TEAM_FEATURES,
-  api: true,
   whiteLabel: true,
 };
 

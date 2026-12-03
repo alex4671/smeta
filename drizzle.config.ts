@@ -32,6 +32,7 @@ export default defineConfig({
     "./app/lib/db/estimates-schema.ts",
     "./app/lib/db/estimate-import-schema.ts",
     "./app/lib/db/floor-plan-schema.ts",
+    "./app/lib/db/integrations-schema.ts",
     "./app/lib/db/price-list-schema.ts",
     "./app/lib/db/price-index-schema.ts",
     "./app/lib/db/sales-schema.ts",

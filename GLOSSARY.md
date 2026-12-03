@@ -35,6 +35,30 @@ session revocation and account deletion. Owned by
 `app/lib/auth/account.server.ts`; the route parses an `intent` and renders the
 outcome, but does not call Better Auth itself.
 
+## API key
+
+One bearer credential for the public API, owned by a contractor account and
+scoped per resource and direction: `estimates:read`, `estimates:write`,
+`clients:read`, `clients:write`, `objects:read`, `objects:write`. The
+plaintext key is returned once by the creation action and never stored; the
+row keeps a SHA-256 hash and a masked prefix for display. Revocation sets a
+timestamp, so a delivery or an audit line can still name the credential. A key
+is honoured only while its owner has the `api` capability: a downgrade turns
+every request into `403 plan_required` without deleting the key. Owned by
+`app/lib/integrations/api-key.ts` (scopes), `api-keys.server.ts` (storage,
+lookup and revocation) and the `api_key` table.
+
+## Integration API
+
+The owner-scoped HTTP surface under `/api/v1`: estimates (list, read, create,
+edit the document block), clients and objects (list, read, create, edit), a
+credential check, and a CSV view of the estimate list. Money is integer
+kopeck, quantity is integer thousandths, timestamps are ISO strings, lists use
+opaque keyset cursors and every error is `{ error: { code, message } }`. The
+API never returns cost price or margin. It cannot move an estimate through the
+status machine; that stays in the product, where the transitions are checked.
+Owned by `app/routes/api.v1.*` and `app/lib/integrations/api-*.ts`.
+
 ## Billing event
 
 One bookkeeping row in `billing_event`, unique on event type plus object id,
@@ -961,6 +985,34 @@ rejected outcome with a named reason. Persistence stays in the flow module,
 which also keeps the conditional SQL guard that protects against races. Every
 applied and rejected transition emits one structured log line carrying machine,
 from, event, to and outcome, with no card data or payment-method identifier.
+
+## Webhook endpoint
+
+One owner-configured HTTPS receiver for product events, with a signing secret,
+an event subscription (`*` or a subset) and an active switch. The secret is
+generated on the server, shown once at creation or rotation and never returned
+by a loader. The URL must be HTTPS and may not point at a literal private or
+loopback host; that is a first line, not a complete SSRF defence, so outbound
+traffic should also sit behind an egress policy. Owned by
+`app/lib/integrations/webhooks.server.ts`, `webhook-url.ts` and the
+`webhook_endpoint` table.
+
+## Webhook delivery
+
+One queued POST of one product event to one endpoint. Rows are unique on
+endpoint plus product event, so fan-out is idempotent even if the process dies
+between queueing and moving the bookmark. The payload is a JSON snapshot taken
+at fan-out; the delivery id in `X-Smeta-Delivery` is stable across retries and
+is also the receiver's idempotency key. A request is signed with
+`X-Smeta-Signature: t=<unix>,v1=<hex HMAC>` over `<unix>.<raw body>`. Only a
+2xx is success; every other response is retried on the ladder 1 min, 5 min,
+30 min, 2 h, 6 h and then stays failed. The row keeps the attempt count, the
+next retry, the response status and a bounded excerpt. Fan-out reads the
+`product_event` stream through the `webhook_cursor` bookmark, so every estimate
+creation, send, open, approval, payment and act is covered without each route
+emitting a second event. Owned by `webhooks.server.ts`, `webhook.ts` (event
+names, signing format and retry policy), the scheduler and the
+`webhook_delivery` table.
 
 ## ИИ-черновик
 

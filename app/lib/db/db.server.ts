@@ -15,6 +15,7 @@ import * as contractsSchema from "./contracts-schema";
 import * as estimateImportSchema from "./estimate-import-schema";
 import * as estimatesSchema from "./estimates-schema";
 import * as growthSchema from "./growth-schema";
+import * as integrationsSchema from "./integrations-schema";
 import * as invoicesSchema from "./invoices-schema";
 import * as notificationsSchema from "./notifications-schema";
 import * as onboardingSchema from "./onboarding-schema";
@@ -74,6 +75,7 @@ export const schema = {
   ...portalSchema,
   ...procurementSchema,
   ...growthSchema,
+  ...integrationsSchema,
   ...invoicesSchema,
   ...telegramSchema,
   ...teamSchema,

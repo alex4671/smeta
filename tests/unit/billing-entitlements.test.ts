@@ -101,7 +101,7 @@ describe("entitlements from a subscription", () => {
         pdfWithoutAttribution: true,
         contractorLogo: true,
         materials: true,
-        approval: false,
+        approval: true,
       },
     });
   });
@@ -140,7 +140,7 @@ describe("entitlements from a subscription", () => {
 
     expect(await billing.getEntitlements("team")).toMatchObject({
       tier: "team",
-      features: { approval: true, telegram: true, api: false },
+      features: { approval: true, telegram: true, api: true },
       limits: { users: 5 },
     });
     expect(await billing.getEntitlements("business")).toMatchObject({
