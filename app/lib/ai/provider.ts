@@ -12,6 +12,11 @@
  */
 import { z } from "zod";
 
+import type {
+  EstimateImportColumns,
+  EstimateImportFormat,
+} from "./estimate-import";
+
 export const AI_PROVIDER_IDS = ["local", "deepseek"] as const;
 
 export type AiProviderId = (typeof AI_PROVIDER_IDS)[number];
@@ -163,6 +168,25 @@ export type AiFloorPlanResponse = {
 export type AiFloorPlanResult = AiFloorPlanResponse | AiUnsupportedResult;
 
 /**
+ * The header row of an uploaded old estimate and nothing else. The model is
+ * asked to label columns; it never receives the document's data rows, its
+ * prices or a client's name. The deterministic reader then parses every cell
+ * on the server.
+ */
+export type AiEstimateFileInput = {
+  format: EstimateImportFormat;
+  headers: readonly string[];
+};
+
+export type AiEstimateFileResponse = {
+  supported?: true;
+  columns: EstimateImportColumns;
+  usage: AiDraftUsage;
+};
+
+export type AiEstimateFileResult = AiEstimateFileResponse | AiUnsupportedResult;
+
+/**
  * The one interface the route and the logger use. A future ticket may add
  * options (file kind, audit depth) without a second provider factory.
  */
@@ -173,6 +197,11 @@ export interface AiProvider {
   parsePriceList(input: AiParsePriceListInput): Promise<AiUnsupportedResult>;
   auditEstimate(input: AiAuditEstimateInput): Promise<AiAuditResult>;
   parseFloorPlan(input: AiFloorPlanInput): Promise<AiFloorPlanResult>;
+  /**
+   * Optional: a provider that cannot label a table leaves the deterministic
+   * header heuristic in place, and the import still works without a model.
+   */
+  parseEstimateFile?(input: AiEstimateFileInput): Promise<AiEstimateFileResult>;
 }
 
 export const AI_TITLE_MAX = 200;
@@ -432,4 +461,50 @@ export function parseFloorPlanResponse(value: unknown): AiFloorPlanResponse {
     .parse((value as { usage?: unknown }).usage ?? {});
 
   return { ...content, usage };
+}
+
+/**
+ * The flat structured-output shape for column labels. Indexes are zero-based
+ * positions in the header row; null means "not found". There is no field for a
+ * row, a price or a document name, so the model cannot return them.
+ */
+export const estimateImportColumnsObjectSchema = z.object({
+  name: z.coerce.number().int().min(0).max(500).nullable(),
+  unit: z.coerce.number().int().min(0).max(500).nullable(),
+  quantity: z.coerce.number().int().min(0).max(500).nullable(),
+  price: z.coerce.number().int().min(0).max(500).nullable(),
+  section: z.coerce.number().int().min(0).max(500).nullable(),
+  kind: z.coerce.number().int().min(0).max(500).nullable(),
+});
+
+export function parseEstimateFileContent(
+  value: unknown,
+): EstimateImportColumns {
+  const parsed = estimateImportColumnsObjectSchema.parse(value);
+
+  return {
+    name: parsed.name,
+    unit: parsed.unit,
+    quantity: parsed.quantity,
+    price: parsed.price,
+    section: parsed.section,
+    kind: parsed.kind,
+  };
+}
+
+/** Validate a complete column-labelling answer, including its accounting. */
+export function parseEstimateFileResponse(
+  value: unknown,
+): AiEstimateFileResponse {
+  const columns = parseEstimateFileContent(
+    (value as { columns?: unknown }).columns ?? value,
+  );
+  const usage = z
+    .object({
+      inputTokens: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+      outputTokens: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    })
+    .parse((value as { usage?: unknown }).usage ?? {});
+
+  return { columns, usage };
 }

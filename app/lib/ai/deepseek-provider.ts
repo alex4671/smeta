@@ -17,11 +17,14 @@ import {
   AI_MAX_QUESTIONS,
   auditObjectSchema,
   draftObjectSchema,
+  estimateImportColumnsObjectSchema,
   parseAuditContent,
   parseDraftContent,
+  parseEstimateFileContent,
   type AiAuditDocument,
   type AiAuditResponse,
   type AiDraftInput,
+  type AiEstimateFileResult,
   type AiDraftResponse,
   type AiProvider,
 } from "./provider";
@@ -89,6 +92,28 @@ function auditUserPrompt(input: AiAuditDocument): string {
     "факты: " + (input.factKinds.join(", ") || "нет"),
     "предположения: " + (input.assumptionKinds.join(", ") || "нет"),
   ].join("\n\n");
+}
+
+const ESTIMATE_IMPORT_SYSTEM_PROMPT = [
+  "Ты размечаешь колонки старой сметы частной строительной бригады.",
+  "Тебе дают ТОЛЬКО строку заголовков. Строк сметы, цен и данных заказчика у тебя нет и они не нужны.",
+  "Верни только JSON с полями name, unit, quantity, price, section, kind.",
+  "Каждое поле — индекс колонки с нуля или null, если такой колонки нет.",
+  "Правила:",
+  "1. name — название работы или материала.",
+  "2. unit — единица измерения.",
+  "3. quantity — количество или объём.",
+  "4. price — цена за единицу, а не сумма строки.",
+  "5. section — раздел или этап, если он есть отдельной колонкой.",
+  "6. kind — колонка вида «работа/материал», если она есть.",
+  "7. Не придумывай колонки, которых нет в заголовках.",
+].join("\n");
+
+function estimateImportUserPrompt(headers: readonly string[]): string {
+  return (
+    "Заголовки колонок (нумерация с нуля):\n" +
+    JSON.stringify(headers.map((header, index) => ({ index, header })))
+  );
 }
 
 function tokenNumber(value: number | undefined): number {
@@ -180,5 +205,33 @@ export function createDeepSeekProvider(
       reason:
         "Распознавание фото и PDF пока недоступно: модель не получает изображение. Введите комнаты вручную — файл останется справочником.",
     }),
+    // Only the header labels are sent. The model maps columns; the server
+    // reads every quantity and price from the user's own cells.
+    async parseEstimateFile(input): Promise<AiEstimateFileResult> {
+      if (input.headers.length === 0) {
+        return {
+          supported: false,
+          reason: "В файле нет строки заголовков для разметки колонок.",
+        };
+      }
+
+      const result = await generateText({
+        model: deepseek(config.model),
+        system: ESTIMATE_IMPORT_SYSTEM_PROMPT,
+        prompt: estimateImportUserPrompt(input.headers),
+        temperature: 0,
+        maxRetries: 1,
+        timeout: config.requestTimeoutMs,
+        output: Output.object({
+          schema: estimateImportColumnsObjectSchema,
+        }),
+        providerOptions: { deepseek: { thinking: { type: "disabled" } } },
+      });
+
+      return {
+        columns: parseEstimateFileContent(result.output),
+        usage: usageFrom(result.usage),
+      };
+    },
   };
 }

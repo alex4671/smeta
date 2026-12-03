@@ -47,6 +47,8 @@ export type EntitlementLimits = {
   aiAuditsPerMonth: number;
   /** Floor-plan parses; manual room entry is not counted. */
   aiFloorPlansPerMonth: number;
+  /** Old-estimate imports labelled and parsed by the AI seam. */
+  aiImportsPerMonth: number;
 };
 
 export type Entitlements = {
@@ -122,6 +124,7 @@ const TIERS: Record<Exclude<PlanTier, "free">, TierDefinition> = {
       aiDraftsPerMonth: 50,
       aiAuditsPerMonth: 20,
       aiFloorPlansPerMonth: 20,
+      aiImportsPerMonth: 20,
     },
   },
   pro: {
@@ -132,6 +135,7 @@ const TIERS: Record<Exclude<PlanTier, "free">, TierDefinition> = {
       aiDraftsPerMonth: 200,
       aiAuditsPerMonth: 50,
       aiFloorPlansPerMonth: 50,
+      aiImportsPerMonth: 50,
     },
   },
   team: {
@@ -142,6 +146,7 @@ const TIERS: Record<Exclude<PlanTier, "free">, TierDefinition> = {
       aiDraftsPerMonth: 500,
       aiAuditsPerMonth: 150,
       aiFloorPlansPerMonth: 150,
+      aiImportsPerMonth: 150,
     },
   },
   business: {
@@ -152,6 +157,7 @@ const TIERS: Record<Exclude<PlanTier, "free">, TierDefinition> = {
       aiDraftsPerMonth: 1_500,
       aiAuditsPerMonth: 500,
       aiFloorPlansPerMonth: 500,
+      aiImportsPerMonth: 500,
     },
   },
 };
@@ -178,6 +184,7 @@ export function freeEntitlements(): Entitlements {
       aiDraftsPerMonth: 3,
       aiAuditsPerMonth: 0,
       aiFloorPlansPerMonth: 3,
+      aiImportsPerMonth: 3,
     },
   };
 }
