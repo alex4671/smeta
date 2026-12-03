@@ -29,6 +29,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   seller: { flexGrow: 1, paddingRight: 12 },
+  logo: { width: 110, height: 46, objectFit: "contain", marginBottom: 4 },
   sellerName: { fontSize: 12, fontWeight: 700 },
   sellerLine: { fontSize: 8, color: "#4a5058", marginTop: 2 },
   titleBlock: { marginBottom: 14 },
@@ -195,12 +196,15 @@ function ActPdfDocument({ view }: { view: ActPdfView }) {
   return (
     <Document
       title={"Акт № " + view.number}
-      author={view.seller.name ?? "Смета"}
+      author={view.brand?.name ?? view.seller.name ?? "Смета"}
       language="ru-RU"
     >
       <Page size="A4" style={styles.page} wrap>
         <View style={styles.header} wrap={false}>
           <View style={styles.seller}>
+            {view.brand?.logo ? (
+              <Image src={view.brand.logo} style={styles.logo} />
+            ) : null}
             {view.seller.name ? (
               <Text style={styles.sellerName}>{view.seller.name}</Text>
             ) : null}
@@ -216,7 +220,16 @@ function ActPdfDocument({ view }: { view: ActPdfView }) {
         </View>
 
         <View style={styles.titleBlock} wrap={false}>
-          <Text style={styles.title}>Акт выполненных работ</Text>
+          <Text
+            style={[
+              styles.title,
+              view.brand?.accentColor
+                ? { color: view.brand.accentColor }
+                : undefined,
+            ]}
+          >
+            Акт выполненных работ
+          </Text>
           <Text style={styles.subtitle}>
             № {view.number} от {view.documentDateLabel}
           </Text>

@@ -1,7 +1,8 @@
 import type { Route } from "./+types/_app.estimates_.$id.invoices.$invoiceId.pdf";
 import { appLink } from "../lib/auth/urls";
 import { requireUser } from "../lib/auth/session.server";
-import { getEntitlements } from "../lib/billing/entitlement.server";
+import { brandPdfAssets } from "../lib/brand/brand";
+import { loadBrand } from "../lib/brand/brand-settings.server";
 import { pdfAccessFromEntitlements } from "../lib/estimates/pdf-access";
 import { pdfContentDisposition } from "../lib/estimates/pdf-view";
 import { getActiveShareLink } from "../lib/estimates/share-token.server";
@@ -42,11 +43,12 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const share = shareUrl
     ? { url: shareUrl, qrDataUrl: qrPngDataUrl(shareUrl) }
     : null;
-  const entitlements = await getEntitlements(user.id);
+  const brand = await loadBrand(user.id);
   const view = buildInvoicePdfView(
     row,
     share,
-    pdfAccessFromEntitlements(entitlements),
+    pdfAccessFromEntitlements(brand.entitlements),
+    brandPdfAssets(brand.view),
   );
 
   if (!view) {

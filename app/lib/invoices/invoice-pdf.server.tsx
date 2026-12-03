@@ -29,6 +29,7 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   seller: { flexGrow: 1, paddingRight: 12 },
+  logo: { width: 110, height: 46, objectFit: "contain", marginRight: 12 },
   sellerName: { fontSize: 12, fontWeight: 700 },
   sellerLine: { fontSize: 8, color: "#4a5058", marginTop: 2 },
   titleBlock: { marginBottom: 16 },
@@ -146,11 +147,14 @@ function InvoicePdfDocument({ view }: { view: InvoicePdfView }) {
   return (
     <Document
       title={"Счёт № " + view.number}
-      author={view.seller.name ?? "Смета"}
+      author={view.brand?.name ?? view.seller.name ?? "Смета"}
       language="ru-RU"
     >
       <Page size="A4" style={styles.page} wrap>
         <View style={styles.header}>
+          {view.brand?.logo ? (
+            <Image src={view.brand.logo} style={styles.logo} />
+          ) : null}
           <View style={styles.seller}>
             {view.seller.name ? (
               <Text style={styles.sellerName}>{view.seller.name}</Text>
@@ -167,7 +171,16 @@ function InvoicePdfDocument({ view }: { view: InvoicePdfView }) {
         </View>
 
         <View style={styles.titleBlock}>
-          <Text style={styles.title}>Счёт на оплату</Text>
+          <Text
+            style={[
+              styles.title,
+              view.brand?.accentColor
+                ? { color: view.brand.accentColor }
+                : undefined,
+            ]}
+          >
+            Счёт на оплату
+          </Text>
           <Text style={styles.subtitle}>
             № {view.number} от {view.documentDateLabel}
           </Text>
@@ -195,7 +208,18 @@ function InvoicePdfDocument({ view }: { view: InvoicePdfView }) {
         <Text style={styles.purpose}>{view.purpose}</Text>
         <Text style={styles.basisText}>Основание: {basis}</Text>
 
-        <View style={styles.amountTable} wrap={false}>
+        <View
+          style={[
+            styles.amountTable,
+            view.brand?.accentColor
+              ? {
+                  borderTopColor: view.brand.accentColor,
+                  borderBottomColor: view.brand.accentColor,
+                }
+              : undefined,
+          ]}
+          wrap={false}
+        >
           <Text style={styles.amountLabel}>Сумма к оплате</Text>
           <Text style={styles.amountValue}>{view.amountLabel}</Text>
         </View>

@@ -15,12 +15,15 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import { Link } from "react-router";
+import { Link, redirect } from "react-router";
 
 import type { Route } from "./+types/_index";
 import { ServiceWorkerRegistration } from "../components/ServiceWorkerRegistration";
 import { SiteFooter } from "../components/SiteFooter";
 import { optionalSession } from "../lib/auth/session.server";
+import { findVerifiedBrandByHost } from "../lib/brand/brand-settings.server";
+import { normalizeHost } from "../lib/brand/domain";
+import { getPageForUser } from "../lib/brigade/brigade.server";
 import { billingConfig } from "../lib/billing/config.server";
 import { planTiers } from "../lib/billing/plans.server";
 import { landingMeta } from "../lib/landing/meta";
@@ -80,7 +83,7 @@ const WORKS = [
   "Онлайн-оплата заказчиком по ссылке и чек",
 ] as const;
 
-const SOON = ["Команда и роли", "API, white-label и свой домен"] as const;
+const SOON = ["Команда и роли", "API и интеграции"] as const;
 
 type LandingExample = {
   title: string;
@@ -94,6 +97,20 @@ type LandingExample = {
 };
 
 export async function loader({ request }: Route.LoaderArgs) {
+  // A verified custom domain opens the owner's public page instead of the
+  // marketing site. The Host header is the only input; there is no wildcard
+  // DNS automation, and a downgraded owner stops matching on the next request.
+  const host = normalizeHost(
+    request.headers.get("host") ?? new URL(request.url).host,
+  );
+  const custom = await findVerifiedBrandByHost(host);
+
+  if (custom) {
+    const page = await getPageForUser(custom.userId);
+
+    if (page?.enabled) throw redirect("/b/" + page.slug);
+  }
+
   const session = await optionalSession(request);
   const sample = buildLandingSampleView();
   const config = billingConfig();

@@ -65,6 +65,37 @@ than claiming access. Owned by `app/lib/billing/billing-view.server.ts`; the
 pages switch on the union instead of combining `status`, `cancelAtPeriodEnd`
 and `hasProAccess` themselves.
 
+## Brand kit
+
+The owner's white-label appearance: a brand name, one accent colour and a
+custom domain. The logo, contacts, signature and seal are not copied into it;
+they stay on the contractor profile and are read through the same brand view.
+The kit is inert on every tier below «Бизнес»: the billing map's `whiteLabel`
+feature decides whether the saved name and colour replace the profile identity,
+and a downgrade leaves the row in place but returns the default identity on the
+next request. Owned by `app/lib/brand/brand.ts`; `loadBrand` is the one read a
+client surface or a PDF route uses.
+
+## Custom domain
+
+A hostname an owner proved control of, stored lower-case without a scheme, a
+path or a port. Its phases are `none` (no domain saved), `pending` (saved with a
+fresh proof token) and `verified` (the token was seen). A verified domain whose
+owner still has `whiteLabel` answers at the apex and at the other `www` spelling;
+the root of that host opens the owner's public brigade page, while share and
+PDF links keep working on the same host. Owned by `app/lib/brand/domain.ts` and
+`app/lib/brand/brand-settings.server.ts`.
+
+## Domain ownership proof
+
+The explicit check that turns a pending custom domain into a verified one: a DNS
+TXT record named `_smeta.<domain>` or a file at
+`/.well-known/smeta-verification.txt`, both carrying the stored token. The check
+runs only when the owner presses the button; there is no background DNS
+automation, and a failed or unreachable check leaves the domain pending. Owned
+by the domain module's verifiers; the settings route renders the instructions
+and the outcome.
+
 ## Checkout return view
 
 The one named result the return page renders after the provider sends the

@@ -18,6 +18,7 @@ import { data, Form } from "react-router";
 
 import type { Route } from "./+types/b.$slug";
 import { optionalSession } from "../lib/auth/session.server";
+import { SERVICE_ATTRIBUTION } from "../lib/estimates/pdf-view";
 import {
   consumeBrigadeRateLimit,
   rateLimitMessage,
@@ -246,7 +247,16 @@ export default function PublicBrigade({
           </Alert>
         ) : null}
 
-        <Paper withBorder p="md" radius="md">
+        <Paper
+          withBorder
+          p="md"
+          radius="md"
+          style={
+            view.accentColor
+              ? { borderTop: "3px solid " + view.accentColor }
+              : undefined
+          }
+        >
           <Stack gap="sm">
             {view.logo ? (
               <Image
@@ -258,7 +268,14 @@ export default function PublicBrigade({
                 style={{ alignSelf: "flex-start" }}
               />
             ) : null}
-            <Title order={1} size="h3" style={{ overflowWrap: "anywhere" }}>
+            <Title
+              order={1}
+              size="h3"
+              style={{
+                overflowWrap: "anywhere",
+                color: view.accentColor ?? undefined,
+              }}
+            >
               {view.name}
             </Title>
             {view.description ? (
@@ -485,6 +502,12 @@ export default function PublicBrigade({
         ) : null}
 
         {!view.show.leadForm && !hasContacts ? null : <Divider my={0} />}
+
+        {view.showServiceBrand ? (
+          <Text size="xs" c="dimmed" ta="center">
+            {SERVICE_ATTRIBUTION}
+          </Text>
+        ) : null}
       </Stack>
     </Container>
   );

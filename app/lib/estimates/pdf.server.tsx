@@ -227,7 +227,14 @@ function ContractorHeader({ view }: { view: EstimatePdfView }) {
       )}
       <View style={styles.contractorBlock}>
         {contractor.name ? (
-          <Text style={styles.contractorName}>{contractor.name}</Text>
+          <Text
+            style={[
+              styles.contractorName,
+              view.accentColor ? { color: view.accentColor } : undefined,
+            ]}
+          >
+            {contractor.name}
+          </Text>
         ) : null}
         {contractor.phone ? (
           <Text style={styles.contractorLine}>{contractor.phone}</Text>
@@ -322,7 +329,14 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
         {view.hasContractor ? <ContractorHeader view={view} /> : null}
 
         <View style={styles.titleBlock}>
-          <Text style={styles.title}>{view.title}</Text>
+          <Text
+            style={[
+              styles.title,
+              view.accentColor ? { color: view.accentColor } : undefined,
+            ]}
+          >
+            {view.title}
+          </Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
           {view.approvalLabel ? (
             <Text style={styles.approval}>{view.approvalLabel}</Text>
@@ -353,7 +367,18 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
             {tableHeader()}
             {view.sections.map((section) => (
               <View key={section.number}>
-                <View style={styles.sectionRow} minPresenceAhead={36}>
+                <View
+                  style={[
+                    styles.sectionRow,
+                    view.accentColor
+                      ? {
+                          borderLeftWidth: 3,
+                          borderLeftColor: view.accentColor,
+                        }
+                      : undefined,
+                  ]}
+                  minPresenceAhead={36}
+                >
                   <Text style={styles.sectionTitle}>
                     {section.number}. {section.title}
                   </Text>

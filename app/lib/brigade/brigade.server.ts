@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 
-import { getEntitlements } from "../billing/entitlement.server";
+import type { BrandView } from "../brand/brand";
+import { loadBrand } from "../brand/brand-settings.server";
+import type { PdfProfileSource } from "../estimates/pdf-view";
 import { db } from "../db/db.server";
 import {
   brigadeLead,
@@ -11,14 +13,9 @@ import {
   brigadeReview,
 } from "../db/brigade-schema";
 import { siteObject } from "../db/clients-schema";
-import {
-  contractorProfile,
-  estimate,
-  estimateAttachment,
-} from "../db/estimates-schema";
+import { estimate, estimateAttachment } from "../db/estimates-schema";
 import { priceItem } from "../db/price-list-schema";
 import { user } from "../db/schema";
-import { getProfileForUser } from "../profile/profile.server";
 import { formatRuDate } from "../utils/dates";
 import { formatRub } from "../utils/money";
 import type { LeadInput, PageSettingsInput, ReviewInput } from "./inputs";
@@ -330,8 +327,9 @@ export async function setPortfolioObjects(
 export type ResolvedBrigade = {
   page: BrigadePageRow;
   ownerName: string;
-  profile: typeof contractorProfile.$inferSelect | null;
+  profile: PdfProfileSource | null;
   entitled: boolean;
+  brand: BrandView;
 };
 
 /**
@@ -355,16 +353,14 @@ export async function resolveBrigadeBySlug(
 
   if (!row) return null;
 
-  const [profile, entitlements] = await Promise.all([
-    getProfileForUser(row.page.userId),
-    getEntitlements(row.page.userId),
-  ]);
+  const brand = await loadBrand(row.page.userId);
 
   return {
     page: row.page,
     ownerName: row.ownerName,
-    profile,
-    entitled: entitlements.features.publicPage,
+    profile: brand.profile,
+    entitled: brand.entitlements.features.publicPage,
+    brand: brand.view,
   };
 }
 
@@ -408,6 +404,10 @@ export type PublicBrigadeView = {
     contacts: boolean;
     leadForm: boolean;
   };
+  /** A white-label accent for the page header, or null. */
+  accentColor: string | null;
+  /** True shows «Сделано в Смете» below the page. */
+  showServiceBrand: boolean;
 };
 
 async function priceHighlights(userId: string): Promise<PublicBrigadePrice[]> {
@@ -521,7 +521,7 @@ async function publicReviews(userId: string): Promise<PublicBrigadeReview[]> {
 export async function buildPublicBrigadeView(
   resolved: ResolvedBrigade,
 ): Promise<PublicBrigadeView> {
-  const { page, profile, ownerName } = resolved;
+  const { page, profile, ownerName, brand } = resolved;
 
   const [prices, portfolio, reviews] = await Promise.all([
     page.showPrices ? priceHighlights(page.userId) : Promise.resolve([]),
@@ -551,6 +551,8 @@ export async function buildPublicBrigadeView(
       contacts: page.showContacts,
       leadForm: page.showLeadForm,
     },
+    accentColor: brand.accentColor,
+    showServiceBrand: brand.showServiceBrand,
   };
 }
 

@@ -5,7 +5,7 @@
 import { formatRuDate } from "../utils/dates";
 import { formatRub } from "../utils/money";
 import { budgetVariantLabel } from "../estimates/variants";
-import type { PdfAccess } from "../estimates/pdf-view";
+import type { PdfAccess, PdfBrand } from "../estimates/pdf-view";
 import { invoiceStatusLabel, parseInvoiceSnapshot } from "./invoice";
 
 export type InvoicePdfShare = {
@@ -56,6 +56,8 @@ export type InvoicePdfView = {
   /** The public estimate page and its QR, or null when the link was revoked. */
   share: InvoicePdfShare | null;
   watermark: boolean;
+  /** The white-label accent and logo, or null for the default document. */
+  brand: PdfBrand | null;
 };
 
 function optional(value: string | null | undefined): string | null {
@@ -78,6 +80,7 @@ export function buildInvoicePdfView(
   source: InvoicePdfSource,
   share: InvoicePdfShare | null,
   access: PdfAccess = { pro: true },
+  brand: PdfBrand | null = null,
 ): InvoicePdfView | null {
   const snapshot = parseInvoiceSnapshot(source.snapshot);
 
@@ -113,5 +116,6 @@ export function buildInvoicePdfView(
     address: optional(snapshot.address),
     share,
     watermark: access.watermark ?? !access.pro,
+    brand,
   };
 }
