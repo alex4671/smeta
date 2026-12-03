@@ -15,11 +15,12 @@ import {
 import IconSend from "@tabler/icons-react/icons/IconSend";
 import { useFetcher } from "react-router";
 
+import type { Locale } from "../../lib/i18n/locale";
+import { t } from "../../lib/i18n/messages";
 import {
   PORTAL_MESSAGE_BODY_MAX,
   PORTAL_MESSAGE_NAME_MAX,
 } from "../../lib/portal/messages";
-import { ESTIMATE_APPROVAL_CONSENT_TEXT } from "../../lib/legal/consent-text";
 
 export type PortalThreadMessage = {
   id: string;
@@ -36,6 +37,7 @@ export type PortalMessageActionData = {
 
 type PublicPortalMessagesProps = {
   action: string;
+  locale: Locale;
   /** One random id per page render; makes a repeated POST one message. */
   requestId: string;
   canMessage: boolean;
@@ -53,6 +55,7 @@ const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
  */
 export function PublicPortalMessages({
   action,
+  locale,
   requestId,
   canMessage,
   clientName,
@@ -73,17 +76,16 @@ export function PublicPortalMessages({
       <Stack gap="md">
         <Stack gap={2}>
           <Title order={2} size="h5">
-            Сообщения
+            {t(locale, "approval.messagesTitle")}
           </Title>
           <Text size="sm" c="dimmed">
-            Напишите исполнителю по смете, актам или срокам. Ответ появится
-            здесь — страницу можно открыть снова по этой же ссылке.
+            {t(locale, "approval.messagesHint")}
           </Text>
         </Stack>
 
         {messages.length === 0 ? (
           <Text size="sm" c="dimmed">
-            Пока сообщений нет.
+            {t(locale, "approval.messagesEmpty")}
           </Text>
         ) : (
           <Stack gap="sm">
@@ -127,8 +129,8 @@ export function PublicPortalMessages({
               <input type="hidden" name="requestId" value={requestId} />
               <TextInput
                 name="name"
-                label="Имя"
-                placeholder="Как к вам обращаться"
+                label={t(locale, "approval.nameLabel")}
+                placeholder={t(locale, "approval.namePlaceholder")}
                 required
                 maxLength={PORTAL_MESSAGE_NAME_MAX}
                 defaultValue={clientName ?? ""}
@@ -136,8 +138,8 @@ export function PublicPortalMessages({
               />
               <Textarea
                 name="body"
-                label="Сообщение"
-                placeholder="Например: можно ли начать работы в понедельник?"
+                label={t(locale, "approval.messageLabel")}
+                placeholder={t(locale, "approval.messagePlaceholder")}
                 required
                 autosize
                 minRows={3}
@@ -149,16 +151,16 @@ export function PublicPortalMessages({
                 required
                 label={
                   <>
-                    {ESTIMATE_APPROVAL_CONSENT_TEXT}{" "}
+                    {t(locale, "approval.consent")}{" "}
                     <Anchor href="/legal/privacy" target="_blank" size="sm">
-                      Политика конфиденциальности
+                      {t(locale, "approval.privacy")}
                     </Anchor>
                   </>
                 }
               />
               {result?.error ? <Alert color="red">{result.error}</Alert> : null}
               {result?.ok ? (
-                <Alert color="green" title="Отправлено">
+                <Alert color="green" title={t(locale, "approval.sent")}>
                   {result.ok}
                 </Alert>
               ) : null}
@@ -169,15 +171,14 @@ export function PublicPortalMessages({
                   leftSection={<IconSend size={18} stroke={2} />}
                   style={{ minHeight: 44 }}
                 >
-                  Отправить сообщение
+                  {t(locale, "approval.sendMessage")}
                 </Button>
               </Group>
             </Stack>
           </fetcher.Form>
         ) : (
           <Text size="sm" c="dimmed">
-            Сообщения доступны по ссылке для согласования. Попросите исполнителя
-            прислать такую ссылку.
+            {t(locale, "approval.messagesUnavailable")}
           </Text>
         )}
       </Stack>

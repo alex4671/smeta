@@ -23,6 +23,7 @@ import { renderEstimatePdf } from "../lib/estimates/pdf.server";
 import { getActiveShareLink } from "../lib/estimates/share-token.server";
 import { qrPngDataUrl } from "../lib/estimates/share-qr.server";
 import { markPdfDownloaded } from "../lib/onboarding/onboarding.server";
+import { resolveLocale } from "../lib/i18n/locale";
 import { getProfileForUser } from "../lib/profile/profile.server";
 
 /**
@@ -36,6 +37,7 @@ import { getProfileForUser } from "../lib/profile/profile.server";
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const user = requireUser(context);
+  const locale = resolveLocale(request);
   const method = request.method.toUpperCase();
 
   if (method !== "GET" && method !== "HEAD") {
@@ -109,9 +111,10 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       ? { approvedAt: approvalForView.approvedAt }
       : null,
     share,
+    locale,
   );
   const buffer = await renderEstimatePdf(view);
-  const filename = estimatePdfFilename(document);
+  const filename = estimatePdfFilename(document, locale);
 
   if (method !== "HEAD") {
     await markPdfDownloaded(user.id);

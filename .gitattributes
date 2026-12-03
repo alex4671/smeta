@@ -9,6 +9,7 @@
 *.webp binary
 *.woff binary
 *.woff2 binary
+*.jar binary
 
 # Windows scripts keep CRLF.
 *.bat text eol=crlf

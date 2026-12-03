@@ -1,5 +1,6 @@
 import type { Route } from "./+types/s.$token_.pdf";
 import { consumeShareRateLimit } from "../lib/auth/rate-limit.server";
+import { resolveLocale } from "../lib/i18n/locale";
 import { appLink } from "../lib/auth/urls";
 import { getEntitlements } from "../lib/billing/entitlement.server";
 import {
@@ -68,6 +69,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     });
   }
 
+  const locale = resolveLocale(request);
   const limit = consumeShareRateLimit("pdf", request, params.token);
 
   if (!limit.allowed) return tooManyRequests(limit.retryAfterSeconds);
@@ -124,9 +126,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       ? { approvedAt: approvalForView.approvedAt }
       : null,
     { url: shareUrl, qrDataUrl: qrPngDataUrl(shareUrl) },
+    locale,
   );
   const buffer = await renderEstimatePdf(view);
-  const filename = estimatePdfFilename(document);
+  const filename = estimatePdfFilename(document, locale);
 
   const headers = {
     ...SHARE_PDF_HEADERS,
