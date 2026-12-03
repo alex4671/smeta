@@ -3,6 +3,31 @@
 The project's domain language. Entries name concepts, not files; the owning
 module is noted so the same word means the same thing in code and in issues.
 
+## Act of performed work
+
+One immutable document that bills the actual volume of selected estimate lines
+for a period. It is issued against the version the customer approved, otherwise
+the latest saved version, and only when neither exists does issuing save a
+fresh snapshot first; the estimate and its versions are never edited. The
+printed number is sequential per owner and document year (`АКТ-2026-0001`) and
+unique on owner plus number. The JSON snapshot keeps the seller requisites, the
+buyer, the estimate heading and variant, the period, the selected lines with
+their planned and fact quantities, the line amounts and the totals, so a later
+estimate edit never rewrites a delivered act.
+
+A fact quantity closes the line: the sum of every act of the estimate cannot
+exceed the planned volume, so the remaining volume is derived, not stored.
+Completion is derived from the issued acts too: each line has a volume
+percentage, and the document percentage is the billed act totals against the
+document total, forced to exactly 100% once every line is closed so the kopeck
+rounding of partial acts cannot leave a finished estimate at 99,99%. Issuing an
+act for a period that already has one returns a duplicate warning and writes
+only after the owner confirms it explicitly. The public page shows the same
+progress and serves each act's PDF through the active share link. Owned by
+`app/lib/acts/act.ts` (pure money, progress, snapshot and PDF view rules),
+`acts.server.ts` (basis, remaining volume, numbering and storage) and the
+`estimate_act` table.
+
 ## Account flow
 
 The mutations behind `/account`: profile, email change, password change,
