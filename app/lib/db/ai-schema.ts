@@ -27,7 +27,7 @@ export const aiCall = sqliteTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** draft | parse_price_list | audit; only draft exists in this ticket. */
     kind: text("kind").default("draft").notNull(),
-    /** local | openai-compatible. */
+    /** local | deepseek. */
     provider: text("provider").notNull(),
     model: text("model").notNull(),
     /** ok | error; a quota refusal never reaches the provider. */

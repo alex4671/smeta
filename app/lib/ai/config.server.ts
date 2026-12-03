@@ -1,10 +1,10 @@
 /**
  * AI configuration, read once per call from the server environment.
  *
- * The provider is OpenAI-compatible: any endpoint that accepts
- * `POST /chat/completions` with a bearer key works. Without a key the app uses the
- * deterministic local provider, so development and the whole unit suite never
- * need a model or a network.
+ * The adapter is DeepSeek through the Vercel AI SDK. Without a key the app
+ * uses the deterministic local provider, so development and the whole unit
+ * suite never need a model or a network. `AI_*` names remain as fallbacks for
+ * deployments configured before the switch to DeepSeek.
  */
 export type AiConfig = {
   baseUrl: string;
@@ -16,10 +16,17 @@ export type AiConfig = {
   outputPriceMicrosPerMillion: number;
 };
 
-function text(value: string | undefined, fallback: string): string {
-  const trimmed = value?.trim() ?? "";
+function firstText(
+  values: Array<string | undefined>,
+  fallback: string,
+): string {
+  for (const value of values) {
+    const trimmed = value?.trim() ?? "";
 
-  return trimmed.length > 0 ? trimmed : fallback;
+    if (trimmed.length > 0) return trimmed;
+  }
+
+  return fallback;
 }
 
 function integer(
@@ -33,24 +40,24 @@ function integer(
 }
 
 export function aiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
-  const apiKey = env.AI_API_KEY?.trim() ?? "";
+  const apiKey = firstText([env.DEEPSEEK_API_KEY, env.AI_API_KEY], "");
 
   return {
-    baseUrl: text(env.AI_BASE_URL, "https://api.openai.com/v1").replace(
-      /\/+$/u,
-      "",
-    ),
+    baseUrl: firstText(
+      [env.DEEPSEEK_BASE_URL, env.AI_BASE_URL],
+      "https://api.deepseek.com",
+    ).replace(/\/+$/u, ""),
     apiKey: apiKey.length > 0 ? apiKey : null,
-    model: text(env.AI_MODEL, "gpt-4o-mini"),
+    model: firstText([env.DEEPSEEK_MODEL, env.AI_MODEL], "deepseek-v4-flash"),
     requestTimeoutMs: integer(env.AI_REQUEST_TIMEOUT_MS, 45_000, 1_000),
     inputPriceMicrosPerMillion: integer(
       env.AI_INPUT_PRICE_MICROS_PER_MILLION,
-      15_000_000,
+      22_000_000,
       0,
     ),
     outputPriceMicrosPerMillion: integer(
       env.AI_OUTPUT_PRICE_MICROS_PER_MILLION,
-      60_000_000,
+      34_000_000,
       0,
     ),
   };

@@ -4,7 +4,7 @@ import {
   createLocalProvider,
   localDraft,
 } from "../../app/lib/ai/local-provider";
-import { createOpenAiCompatibleProvider } from "../../app/lib/ai/openai-provider";
+import { createDeepSeekProvider } from "../../app/lib/ai/deepseek-provider";
 import {
   mapDraftResponse,
   parseDraftResponse,
@@ -262,14 +262,14 @@ describe("provider selection", () => {
     expect(aiProviderFromEnv({}).id).toBe("local");
   });
 
-  it("uses the OpenAI-compatible adapter when base URL, key and model exist", () => {
+  it("uses the DeepSeek adapter when the key and model exist", () => {
     const provider = aiProviderFromEnv({
-      AI_BASE_URL: "https://llm.example/v1",
-      AI_API_KEY: "secret",
-      AI_MODEL: "test-model",
+      DEEPSEEK_BASE_URL: "https://llm.example/v1",
+      DEEPSEEK_API_KEY: "secret",
+      DEEPSEEK_MODEL: "test-model",
     });
 
-    expect(provider.id).toBe("openai-compatible");
+    expect(provider.id).toBe("deepseek");
     expect(provider.model).toBe("test-model");
   });
 
@@ -303,7 +303,7 @@ describe("provider selection", () => {
           { status: 200, headers: { "content-type": "application/json" } },
         ),
     );
-    const provider = createOpenAiCompatibleProvider(CONFIG, fetchImpl);
+    const provider = createDeepSeekProvider(CONFIG, { fetchImpl });
 
     const draft = await provider.draftEstimate({
       description: DESCRIPTION,
@@ -320,10 +320,13 @@ describe("provider selection", () => {
       RequestInit,
     ];
     expect(url).toBe("https://llm.example/v1/chat/completions");
-    expect((init.headers as Record<string, string>).authorization).toBe(
+    expect(new Headers(init.headers).get("authorization")).toBe(
       "Bearer secret",
     );
     expect(String(init.body)).toContain('"model":"test-model"');
+    expect(String(init.body)).toContain(
+      '"response_format":{"type":"json_object"}',
+    );
   });
 
   it("keeps the parse and audit seams available for later tickets", async () => {

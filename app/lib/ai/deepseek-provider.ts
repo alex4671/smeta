@@ -1,27 +1,25 @@
 /**
- * One adapter for an OpenAI-compatible chat-completions endpoint.
+ * The DeepSeek adapter, built on the Vercel AI SDK.
  *
  * The model receives the description and the *names* of the owner's catalogue,
- * never client contacts. It must answer with JSON; the schema is validated
- * before anything reaches the preview. Prices are not part of its answer:
- * catalogue prices are joined in by `mapDraftResponse`.
+ * never client contacts. `generateText` with a structured output schema makes
+ * the SDK request JSON and validate the answer before it reaches the preview.
+ * Prices are not part of its answer: catalogue prices are joined in by
+ * `mapDraftResponse`.
  */
+import { generateText, Output, type LanguageModelUsage } from "ai";
+import { createDeepSeek } from "@ai-sdk/deepseek";
+
 import {
   AI_MAX_LINES,
   AI_MAX_QUESTIONS,
+  draftObjectSchema,
   parseDraftContent,
   type AiDraftInput,
   type AiDraftResponse,
   type AiProvider,
 } from "./provider";
 import type { AiConfig } from "./config.server";
-
-type FetchLike = typeof fetch;
-
-type CompletionPayload = {
-  choices?: Array<{ message?: { content?: unknown } }>;
-  usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
-};
 
 function compactCatalogue(input: AiDraftInput): string {
   return JSON.stringify(
@@ -38,8 +36,7 @@ function compactCatalogue(input: AiDraftInput): string {
 const SYSTEM_PROMPT = [
   "Ты помощник частной строительной бригады.",
   "Собери черновик сметы из описания объекта и прайс-листа.",
-  "Верни только JSON вида:",
-  '{"title":"...","questions":["..."],"lines":[{"priceItemId":"id или null","kind":"work|material","name":"...","unit":"...","quantityMilli":1000,"section":"..."}]}',
+  "Верни только JSON с полями title, questions и lines.",
   "Правила:",
   "1. Для позиции из прайса обязательно верни её priceItemId, а name, unit и kind возьми из прайса.",
   "2. Если позиции нет в прайсе, верни priceItemId: null, придумай короткое название и единицу, но НИКОГДА не возвращай цену.",
@@ -61,68 +58,54 @@ function userPrompt(input: AiDraftInput): string {
   ].join("\n\n");
 }
 
-function tokenNumber(value: unknown): number {
-  const number = Number(value);
-
-  return Number.isSafeInteger(number) && number >= 0 ? number : 0;
+function tokenNumber(value: number | undefined): number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+    ? value
+    : 0;
 }
 
-export function createOpenAiCompatibleProvider(
-  config: AiConfig,
-  fetchImpl: FetchLike = fetch,
-): AiProvider {
+function usageFrom(usage: LanguageModelUsage): {
+  inputTokens: number;
+  outputTokens: number;
+} {
   return {
-    id: "openai-compatible",
+    inputTokens: tokenNumber(usage.inputTokens),
+    outputTokens: tokenNumber(usage.outputTokens),
+  };
+}
+
+export function createDeepSeekProvider(
+  config: AiConfig,
+  deps: { fetchImpl?: typeof fetch } = {},
+): AiProvider {
+  if (!config.apiKey) throw new Error("AI provider is not configured.");
+
+  const deepseek = createDeepSeek({
+    apiKey: config.apiKey,
+    baseURL: config.baseUrl,
+    fetch: deps.fetchImpl,
+  });
+
+  return {
+    id: "deepseek",
     model: config.model,
     async draftEstimate(input: AiDraftInput): Promise<AiDraftResponse> {
-      if (!config.apiKey) throw new Error("AI provider is not configured.");
-
-      const response = await fetchImpl(config.baseUrl + "/chat/completions", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: "Bearer " + config.apiKey,
-        },
-        body: JSON.stringify({
-          model: config.model,
-          temperature: 0.2,
-          response_format: { type: "json_object" },
-          messages: [
-            { role: "system", content: SYSTEM_PROMPT },
-            { role: "user", content: userPrompt(input) },
-          ],
-        }),
-        signal: AbortSignal.timeout(config.requestTimeoutMs),
+      const result = await generateText({
+        model: deepseek(config.model),
+        system: SYSTEM_PROMPT,
+        prompt: userPrompt(input),
+        temperature: 0.2,
+        maxRetries: 1,
+        timeout: config.requestTimeoutMs,
+        output: Output.object({ schema: draftObjectSchema }),
+        providerOptions: { deepseek: { thinking: { type: "disabled" } } },
       });
-
-      if (!response.ok) {
-        throw new Error("AI provider answered " + response.status + ".");
-      }
-
-      const payload = (await response.json()) as CompletionPayload;
-      const content = payload.choices?.[0]?.message?.content;
-
-      if (typeof content !== "string" || content.trim().length === 0) {
-        throw new Error("AI provider returned an empty answer.");
-      }
-
-      let json: unknown;
-
-      try {
-        json = JSON.parse(content);
-      } catch {
-        throw new Error("AI provider returned invalid JSON.");
-      }
-
-      const parsed = parseDraftContent(json);
+      const parsed = parseDraftContent(result.output);
 
       return {
         ...parsed,
         questions: parsed.questions.slice(0, AI_MAX_QUESTIONS),
-        usage: {
-          inputTokens: tokenNumber(payload.usage?.prompt_tokens),
-          outputTokens: tokenNumber(payload.usage?.completion_tokens),
-        },
+        usage: usageFrom(result.usage),
       };
     },
     parsePriceList: async () => ({

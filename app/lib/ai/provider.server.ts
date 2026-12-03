@@ -1,5 +1,5 @@
+import { createDeepSeekProvider } from "./deepseek-provider";
 import { createLocalProvider } from "./local-provider";
-import { createOpenAiCompatibleProvider } from "./openai-provider";
 import type { AiProvider } from "./provider";
 import { aiConfig } from "./config.server";
 
@@ -16,5 +16,5 @@ export function aiProviderFromEnv(
 
   if (!config.apiKey) return createLocalProvider();
 
-  return createOpenAiCompatibleProvider(config, deps.fetchImpl);
+  return createDeepSeekProvider(config, deps);
 }

@@ -227,9 +227,9 @@ describe("AI estimate route", () => {
   });
 
   it("keeps the user's description when the provider fails", async () => {
-    vi.stubEnv("AI_API_KEY", "test-key");
-    vi.stubEnv("AI_BASE_URL", "https://llm.example/v1");
-    vi.stubEnv("AI_MODEL", "test-model");
+    vi.stubEnv("DEEPSEEK_API_KEY", "test-key");
+    vi.stubEnv("DEEPSEEK_BASE_URL", "https://llm.example/v1");
+    vi.stubEnv("DEEPSEEK_MODEL", "test-model");
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {

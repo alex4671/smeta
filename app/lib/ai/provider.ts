@@ -11,7 +11,7 @@
  */
 import { z } from "zod";
 
-export const AI_PROVIDER_IDS = ["local", "openai-compatible"] as const;
+export const AI_PROVIDER_IDS = ["local", "deepseek"] as const;
 
 export type AiProviderId = (typeof AI_PROVIDER_IDS)[number];
 
@@ -118,7 +118,12 @@ const lineSchema = z.object({
   section: z.string().trim().max(AI_SECTION_MAX).default(""),
 });
 
-const contentSchema = z.object({
+/**
+ * The structured-output schema handed to the AI SDK. The provider returns
+ * exactly this shape; `parseDraftContent` normalises defaults once more so a
+ * hand-written fixture and a real model answer go through the same checks.
+ */
+export const draftObjectSchema = z.object({
   title: z.string().trim().max(AI_TITLE_MAX).default(""),
   questions: z
     .array(z.string().trim().min(1).max(500))
@@ -137,7 +142,7 @@ export function parseDraftContent(value: unknown): {
   questions: string[];
   lines: AiRawDraftLine[];
 } {
-  const parsed = contentSchema.parse(value);
+  const parsed = draftObjectSchema.parse(value);
 
   return {
     title: parsed.title,
