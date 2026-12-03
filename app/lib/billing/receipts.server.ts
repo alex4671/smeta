@@ -92,9 +92,12 @@ function refundDescription(
     : base;
 }
 
+/** The fields the decision reads; a caller may carry more. */
+type ReceiptDecisionInput = Omit<ReceiptBaseInput, "planName">;
+
 /** The one tax item every receipt carries, or the reason it cannot. */
 function buildReceipt(
-  input: ReceiptBaseInput,
+  input: ReceiptDecisionInput,
   description: string,
 ): ReceiptDecision {
   const config = input.config ?? billingConfig();
@@ -155,13 +158,45 @@ export function refundReceipt(input: RefundReceiptInput): ReceiptDecision {
 }
 
 /**
+ * The receipt for a customer's estimate payment or its refund. The payer is
+ * the contractor's customer, not a subscriber, so the description comes from
+ * the estimate and the item total is the exact amount that moves. Everything
+ * else — the fiscal mode, the email requirement and the tax item — is the same
+ * builder the subscription uses, so a receipt cannot drift between the two.
+ */
+export type EstimateReceiptInput = {
+  amountMinor: number;
+  currency: string;
+  customerEmail: string | null;
+  description: string;
+  config?: BillingConfig;
+};
+
+export function estimatePaymentReceipt(
+  input: EstimateReceiptInput,
+): ReceiptDecision {
+  return buildReceipt(input, input.description);
+}
+
+export function estimateRefundReceipt(
+  input: EstimateReceiptInput,
+): ReceiptDecision {
+  return buildReceipt(input, input.description);
+}
+
+/**
  * Log one receipt decision with the phase it produces. A blocked decision
  * leaves the operation in the phase it already had: checkout refuses before
  * any row exists, renewal records a failed attempt, and a refund stays
  * pending for the retry. Nothing is ever sent without the receipt.
  */
 export function logReceiptDecision(input: {
-  flow: "checkout" | "renewal" | "refund";
+  flow:
+    | "checkout"
+    | "renewal"
+    | "refund"
+    | "estimate-payment"
+    | "estimate-refund";
   from: ReceiptPhase;
   decision: ReceiptDecision;
 }): ReceiptPhase {

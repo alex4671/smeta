@@ -218,6 +218,13 @@
       "when": 1796314072641,
       "tag": "0030_ticket-25-telegram",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1796315293572,
+      "tag": "0031_ticket-17-online-payment",
+      "breakpoints": true
     }
   ]
 }

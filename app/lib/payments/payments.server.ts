@@ -119,7 +119,7 @@ export async function listPaymentTotalsByEstimate(
   const rows = await db
     .select({
       estimateId: estimatePayment.estimateId,
-      receivedMinor: sql<number>`coalesce(sum(case when ${estimatePayment.status} = 'succeeded' then ${estimatePayment.amountMinor} else 0 end), 0)`,
+      receivedMinor: sql<number>`coalesce(sum(case when ${estimatePayment.status} = 'succeeded' then max(0, ${estimatePayment.amountMinor} - ${estimatePayment.refundedMinor}) else 0 end), 0)`,
     })
     .from(estimatePayment)
     .where(eq(estimatePayment.userId, userId))
@@ -327,7 +327,7 @@ export async function addPayment(
     const totalMinor = safeAmount(row.totalMinor, "Estimate total");
     const [receivedRow] = tx
       .select({
-        receivedMinor: sql<number>`coalesce(sum(case when ${estimatePayment.status} = 'succeeded' then ${estimatePayment.amountMinor} else 0 end), 0)`,
+        receivedMinor: sql<number>`coalesce(sum(case when ${estimatePayment.status} = 'succeeded' then max(0, ${estimatePayment.amountMinor} - ${estimatePayment.refundedMinor}) else 0 end), 0)`,
       })
       .from(estimatePayment)
       .where(
@@ -385,6 +385,29 @@ export async function deletePayment(
       .all();
 
     if (!owned) return;
+
+    const [payment] = tx
+      .select({
+        method: estimatePayment.method,
+        providerPaymentId: estimatePayment.providerPaymentId,
+      })
+      .from(estimatePayment)
+      .where(
+        and(
+          eq(estimatePayment.id, paymentId),
+          eq(estimatePayment.estimateId, estimateId),
+          eq(estimatePayment.userId, userId),
+        ),
+      )
+      .limit(1)
+      .all();
+
+    // An online charge exists at the provider; deleting our row would hide
+    // real money and leave the books unable to refund it. The owner returns it
+    // through the refund path instead.
+    if (!payment || payment.method === "online" || payment.providerPaymentId) {
+      return;
+    }
 
     const result = tx
       .delete(estimatePayment)

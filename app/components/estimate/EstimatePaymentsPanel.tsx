@@ -48,6 +48,16 @@ type PaymentView = {
   status: string;
   statusLabel: string;
   comment: string;
+  refundedLabel: string | null;
+  refundableInput: string;
+  canRefund: boolean;
+};
+
+type RefundView = {
+  id: string;
+  amountLabel: string;
+  statusLabel: string;
+  createdAtLabel: string;
 };
 
 type SummaryView = {
@@ -67,6 +77,7 @@ type Props = {
   action: string;
   milestones: MilestoneView[];
   payments: PaymentView[];
+  refunds: RefundView[];
   summary: SummaryView;
   todayInput: string;
 };
@@ -246,8 +257,8 @@ function NewPaymentForm({
           Записать платёж
         </Title>
         <Text size="sm" c="dimmed">
-          Сумма, дата, способ и комментарий. Онлайн-оплата заказчиком появится в
-          следующем обновлении.
+          Сумма, дата, способ и комментарий. Онлайн-оплату заказчик делает сам
+          по публичной ссылке; здесь она появляется автоматически.
         </Text>
         {error ? (
           <Notification
@@ -327,6 +338,7 @@ export function EstimatePaymentsPanel({
   action,
   milestones,
   payments,
+  refunds,
   summary,
   todayInput,
 }: Props) {
@@ -559,22 +571,103 @@ export function EstimatePaymentsPanel({
                       {payment.comment}
                     </Text>
                   ) : null}
-                  <Form method="post" action={action}>
-                    <input type="hidden" name="intent" value="delete-payment" />
-                    <input type="hidden" name="paymentId" value={payment.id} />
-                    <Button
-                      type="submit"
-                      color="red"
-                      variant="subtle"
-                      style={{ minHeight: 44 }}
-                    >
-                      Удалить платёж
-                    </Button>
-                  </Form>
+                  {payment.refundedLabel ? (
+                    <Text size="xs" c="orange">
+                      Возвращено: {payment.refundedLabel}
+                    </Text>
+                  ) : null}
+
+                  {payment.canRefund ? (
+                    <Form method="post" action={action}>
+                      <input
+                        type="hidden"
+                        name="intent"
+                        value="refund-payment"
+                      />
+                      <input
+                        type="hidden"
+                        name="paymentId"
+                        value={payment.id}
+                      />
+                      <Stack gap="sm">
+                        <TextInput
+                          label="Сумма возврата"
+                          name="amount"
+                          inputMode="decimal"
+                          defaultValue={payment.refundableInput}
+                          styles={TOUCH_INPUT}
+                        />
+                        <TextInput
+                          label="Причина возврата"
+                          name="reason"
+                          styles={TOUCH_INPUT}
+                        />
+                        <Group>
+                          <Button
+                            type="submit"
+                            color="orange"
+                            variant="light"
+                            style={{ minHeight: 44 }}
+                          >
+                            Оформить возврат
+                          </Button>
+                        </Group>
+                      </Stack>
+                    </Form>
+                  ) : null}
+
+                  {payment.method === "online" ? (
+                    <Text size="xs" c="dimmed">
+                      Онлайн-платёж нельзя удалить: верните деньги через
+                      возврат.
+                    </Text>
+                  ) : (
+                    <Form method="post" action={action}>
+                      <input
+                        type="hidden"
+                        name="intent"
+                        value="delete-payment"
+                      />
+                      <input
+                        type="hidden"
+                        name="paymentId"
+                        value={payment.id}
+                      />
+                      <Button
+                        type="submit"
+                        color="red"
+                        variant="subtle"
+                        style={{ minHeight: 44 }}
+                      >
+                        Удалить платёж
+                      </Button>
+                    </Form>
+                  )}
                 </Stack>
               </Paper>
             ))
           )}
+
+          {refunds.length > 0 ? (
+            <Stack gap={4}>
+              <Text size="sm" fw={600}>
+                Возвраты
+              </Text>
+              {refunds.map((refund) => (
+                <Group
+                  key={refund.id}
+                  justify="space-between"
+                  gap="sm"
+                  wrap="wrap"
+                >
+                  <Text size="sm">{refund.amountLabel}</Text>
+                  <Text size="xs" c="dimmed">
+                    {refund.createdAtLabel} · {refund.statusLabel}
+                  </Text>
+                </Group>
+              ))}
+            </Stack>
+          ) : null}
 
           <NewPaymentForm action={action} todayInput={todayInput} />
         </Stack>

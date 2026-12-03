@@ -102,6 +102,11 @@ import {
 import { listHistorySuggestions } from "../lib/estimates/history.server";
 import { emitNotification } from "../lib/notifications/outbox.server";
 import {
+  getEstimatePaymentForUser,
+  listEstimateRefunds,
+  requestEstimatePaymentRefund,
+} from "../lib/payments/online.server";
+import {
   addMilestone,
   addPayment,
   deleteMilestone,
@@ -443,6 +448,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     objects,
     money,
     invoiceRows,
+    refundRows,
   ] = await Promise.all([
     getShareLinkDetails(user.id, params.id),
     getShareViewSummary(user.id, params.id),
@@ -457,6 +463,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     listObjectOptions(user.id),
     getEstimateMoney(user.id, params.id),
     listInvoices(user.id, params.id),
+    listEstimateRefunds(user.id, params.id),
   ]);
 
   if (!money) notFound();
@@ -653,17 +660,45 @@ export async function loader({ params, context }: Route.LoaderArgs) {
           ),
         };
       }),
-      payments: money.payments.map((payment) => ({
-        id: payment.id,
-        amountInput: formatRublesInput(payment.amountMinor),
-        amountLabel: formatRub(payment.amountMinor),
-        paidAtInput: formatDateInput(payment.paidAt),
-        paidAtLabel: formatRuDate(payment.paidAt),
-        method: payment.method,
-        methodLabel: paymentMethodLabel(payment.method),
-        status: payment.status,
-        statusLabel: paymentStatusLabel(payment.status),
-        comment: payment.comment,
+      payments: money.payments.map((payment) => {
+        const refundedMinor = Math.max(0, payment.refundedMinor);
+        const refundableMinor = Math.max(
+          0,
+          payment.amountMinor - refundedMinor,
+        );
+
+        return {
+          id: payment.id,
+          amountInput: formatRublesInput(payment.amountMinor),
+          amountLabel: formatRub(payment.amountMinor),
+          paidAtInput: formatDateInput(payment.paidAt),
+          paidAtLabel: formatRuDate(payment.paidAt),
+          method: payment.method,
+          methodLabel: paymentMethodLabel(payment.method),
+          status: payment.status,
+          statusLabel: paymentStatusLabel(payment.status),
+          comment: payment.comment,
+          refundedLabel: refundedMinor > 0 ? formatRub(refundedMinor) : null,
+          refundableInput: formatRublesInput(refundableMinor),
+          canRefund:
+            payment.method === "online" &&
+            payment.status === "succeeded" &&
+            payment.providerPaymentId !== null &&
+            refundableMinor > 0,
+        };
+      }),
+      refunds: refundRows.map((row) => ({
+        id: row.id,
+        amountLabel: formatRub(row.amountMinor),
+        statusLabel:
+          row.status === "succeeded"
+            ? "Возврат выполнен"
+            : row.status === "pending"
+              ? "Возврат в ожидании"
+              : row.status === "failed"
+                ? "Возврат не выполнен"
+                : "Возврат отменён",
+        createdAtLabel: formatRuDate(row.createdAt),
       })),
       summary: {
         receivedLabel: formatRub(money.summary.receivedMinor),
@@ -745,6 +780,7 @@ const intentSchema = z.enum([
   "save-milestone",
   "delete-milestone",
   "add-payment",
+  "refund-payment",
   "delete-payment",
   "issue-invoice",
   "cancel-invoice",
@@ -1371,10 +1407,72 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       return ok("Платёж записан.");
     }
 
+    case "refund-payment": {
+      const paymentId = requiredId(formData, "paymentId");
+
+      if (!paymentId) return badRequest("Не указан платёж.");
+
+      const rawAmount = String(formData.get("amount") ?? "").trim();
+      let amountMinor: number | null = null;
+
+      if (rawAmount.length > 0) {
+        const parsedAmount = parseRubMinor(rawAmount);
+
+        if (parsedAmount === null || parsedAmount <= 0) {
+          return badRequest("Укажите сумму возврата больше нуля.");
+        }
+
+        amountMinor = parsedAmount;
+      }
+
+      const refund = await requestEstimatePaymentRefund({
+        userId: user.id,
+        estimateId: params.id,
+        paymentId,
+        amountMinor,
+        reason: String(formData.get("reason") ?? ""),
+      });
+
+      if (!refund.ok) {
+        switch (refund.reason) {
+          case "not_found":
+            notFound();
+          case "not_refundable":
+            return data(
+              {
+                error: "По этому платежу возврат уже оформлен или недоступен.",
+              },
+              { status: 409 },
+            );
+          case "amount":
+            return badRequest(refund.error);
+          case "receipt":
+          case "provider":
+            return data({ error: refund.error }, { status: 409 });
+        }
+      }
+
+      return ok(
+        refund.status === "succeeded"
+          ? "Возврат выполнен."
+          : "Возврат отправлен в платёжный сервис и ожидает подтверждения.",
+      );
+    }
+
     case "delete-payment": {
       const paymentId = requiredId(formData, "paymentId");
 
       if (!paymentId) return badRequest("Не выбран платёж.");
+      const existing = await getEstimatePaymentForUser(
+        user.id,
+        params.id,
+        paymentId,
+      );
+
+      if (!existing) notFound();
+      if (existing.method === "online" || existing.providerPaymentId) {
+        return badRequest("Онлайн-платёж нельзя удалить. Оформите возврат.");
+      }
       if (!(await deletePayment(user.id, params.id, paymentId))) notFound();
 
       return ok("Платёж удалён.");
@@ -1474,6 +1572,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
         intent === "save-milestone" ||
         intent === "delete-milestone" ||
         intent === "add-payment" ||
+        intent === "refund-payment" ||
         intent === "delete-payment" ||
         intent === "issue-invoice")
     );
@@ -1909,6 +2008,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
             action={actionPath}
             milestones={money.milestones}
             payments={money.payments}
+            refunds={money.refunds}
             summary={money.summary}
             todayInput={money.todayInput}
           />
