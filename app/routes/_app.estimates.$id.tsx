@@ -35,6 +35,7 @@ import {
 } from "../components/estimate/EstimateItemRow";
 import { EstimateMetaForm } from "../components/estimate/EstimateMetaForm";
 import { EstimateApprovalPanel } from "../components/estimate/EstimateApprovalPanel";
+import { EstimateContractsPanel } from "../components/estimate/EstimateContractsPanel";
 import { EstimatePortalMessagesPanel } from "../components/portal/EstimatePortalMessagesPanel";
 import type { PortalThreadMessage } from "../components/portal/PublicPortalMessages";
 import { EstimateActsPanel } from "../components/estimate/EstimateActsPanel";
@@ -69,6 +70,21 @@ import { appLink } from "../lib/auth/urls";
 import { estimatePaywallFrom } from "../lib/estimates/access-view";
 import { listEstimateApprovals } from "../lib/estimates/approval.server";
 import { approvalKindLabel } from "../lib/estimates/approval";
+import {
+  parseContractSnapshot,
+  parseContractTermination,
+} from "../lib/contracts/contract";
+import {
+  contractHashShort,
+  contractSignatureMethodLabel,
+  contractStatusLabel,
+  readContractStatus,
+} from "../lib/contracts/contract-status";
+import {
+  createContract,
+  listContracts,
+  terminateContract,
+} from "../lib/contracts/contract.server";
 import { EstimateLimitError } from "../lib/estimates/estimate-access.server";
 import {
   addItem,
@@ -479,6 +495,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     portalMessageRows,
     materialActualRows,
     aiGenerated,
+    contractRows,
   ] = await Promise.all([
     getShareLinkDetails(user.id, params.id),
     getShareViewSummary(user.id, params.id),
@@ -498,6 +515,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     listPortalMessages(user.id, params.id),
     listMaterialActuals(user.id, params.id),
     isAiGeneratedEstimate(user.id, params.id),
+    listContracts(user.id, params.id),
   ]);
 
   if (!money) notFound();
@@ -554,6 +572,46 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       userAgent: approval.userAgent,
       consentVersion: approval.consentVersion,
     })),
+    contracts: contractRows.map((contract) => {
+      const snapshot = parseContractSnapshot(contract.snapshot);
+
+      return {
+        id: contract.id,
+        number: contract.number,
+        documentDateLabel: formatRuDate(contract.documentDate),
+        status: readContractStatus(contract.status),
+        statusLabel: contractStatusLabel(contract.status),
+        amountLabel: formatRub(snapshot?.amountMinor ?? 0),
+        revisionNumber: contract.revisionNumber,
+        hash: contract.contentHash,
+        hashShort: contractHashShort(contract.contentHash),
+        pdfHref:
+          "/estimates/" + params.id + "/contracts/" + contract.id + "/pdf",
+        signature:
+          contract.signedAt && contract.signerName && contract.signerPhone
+            ? {
+                name: contract.signerName,
+                phone: contract.signerPhone,
+                email: contract.signerEmail,
+                methodLabel: contractSignatureMethodLabel(
+                  contract.signatureMethod,
+                ),
+                signedAtLabel: dateTimeLabel(contract.signedAt),
+                ipAddress: contract.signatureIp,
+                userAgent: contract.signatureUserAgent,
+                consentVersion: contract.consentVersion ?? "—",
+                signatureHash: contract.signatureHash,
+              }
+            : null,
+        termination: contract.terminatedAt
+          ? {
+              terminatedAtLabel: dateTimeLabel(contract.terminatedAt),
+              reason:
+                contract.terminationReason?.trim() || "Причина не указана",
+            }
+          : null,
+      };
+    }),
     portalMessages: (portalMessageRows ?? []).map<PortalThreadMessage>(
       (message) => ({
         id: message.id,
@@ -956,6 +1014,8 @@ const intentSchema = z.enum([
   "issue-invoice",
   "cancel-invoice",
   "issue-act",
+  "create-contract",
+  "terminate-contract",
 ]);
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -1754,6 +1814,51 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
       return ok("Акт " + issued.act.number + " сформирован.");
     }
+
+    case "create-contract": {
+      const created = await createContract(user.id, params.id);
+
+      if (!created.ok) {
+        if (created.reason === "not_found") notFound();
+
+        if (created.reason === "missing_party") {
+          return badRequest(
+            "Заполните имя и телефон заказчика в смете и название исполнителя в профиле — без сторон договор не сформировать.",
+          );
+        }
+
+        return badRequest("Не удалось сформировать договор из этой сметы.");
+      }
+
+      return ok(
+        created.created
+          ? "Договор " + created.contract.number + " сформирован."
+          : "Договор " + created.contract.number + " уже сформирован.",
+      );
+    }
+
+    case "terminate-contract": {
+      const contractId = requiredId(formData, "contractId");
+
+      if (!contractId) return badRequest("Не выбран договор.");
+
+      const parsed = parseContractTermination(formData);
+
+      if (!parsed.ok) return badRequest(parsed.error);
+
+      const terminated = await terminateContract({
+        userId: user.id,
+        estimateId: params.id,
+        contractId,
+        reason: parsed.value.reason,
+      });
+
+      if (!terminated.ok) notFound();
+
+      return ok(
+        terminated.created ? "Договор расторгнут." : "Договор уже расторгнут.",
+      );
+    }
   }
 }
 
@@ -1769,6 +1874,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
     statusLabel,
     statusColor,
     approvals,
+    contracts,
     portalMessages,
     portalMessageRequestId,
     estimate,
@@ -1829,6 +1935,8 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
         intent === "delete-payment" ||
         intent === "issue-invoice" ||
         intent === "issue-act" ||
+        intent === "create-contract" ||
+        intent === "terminate-contract" ||
         intent === "add-material-fact" ||
         intent === "delete-material-fact")
     );
@@ -2344,6 +2452,12 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
             progress={actBasis.progress}
             lines={actBasis.lines}
             acts={actBasis.acts}
+          />
+
+          <EstimateContractsPanel
+            action={actionPath}
+            contracts={contracts}
+            saving={savingEstimate}
           />
 
           <EstimateApprovalPanel approvals={approvals} />

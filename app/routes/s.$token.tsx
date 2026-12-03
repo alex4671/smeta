@@ -21,6 +21,7 @@ import { data, redirect } from "react-router";
 
 import type { Route } from "./+types/s.$token";
 import { PublicApprovalPanel } from "../components/estimate/PublicApprovalPanel";
+import { PublicContractPanel } from "../components/estimate/PublicContractPanel";
 import {
   PublicPortalMessages,
   type PortalThreadMessage,
@@ -31,6 +32,23 @@ import { PublicPaymentPanel } from "../components/estimate/PublicPaymentPanel";
 import { PublicVariantSwitcher } from "../components/estimate/PublicVariantSwitcher";
 import { clientIp, consumeShareRateLimit } from "../lib/auth/rate-limit.server";
 import { appLink } from "../lib/auth/urls";
+import {
+  parseContractEmail,
+  parseContractSignature,
+  parseContractSnapshot,
+} from "../lib/contracts/contract";
+import {
+  canSignContract,
+  contractHashShort,
+  contractSignatureMethodLabel,
+  contractStatusLabel,
+  readContractStatus,
+} from "../lib/contracts/contract-status";
+import {
+  getLatestContractForEstimate,
+  requestContractSignatureCode,
+  signContract,
+} from "../lib/contracts/contract.server";
 import {
   billingConfig,
   checkoutConfigurationError,
@@ -71,6 +89,7 @@ import {
   photoKindLabel,
 } from "../lib/photos/photo-kind";
 import { listClientVisiblePhotos } from "../lib/photos/photos.server";
+import { notificationEmailConfigured } from "../lib/notifications/config.server";
 import { emitNotification } from "../lib/notifications/outbox.server";
 import {
   canPayEstimate,
@@ -172,6 +191,11 @@ function portalTimeLabel(value: Date): string {
   return formatRuDate(value) + ", " + hours + ":" + minutes + " UTC";
 }
 
+/** The same shape for signature and termination evidence. */
+function evidenceTimeLabel(value: Date): string {
+  return portalTimeLabel(value);
+}
+
 export async function loader({ request, params }: Route.LoaderArgs) {
   const limit = consumeShareRateLimit("page", request, params.token);
 
@@ -257,14 +281,21 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // hides the document, so analytics cannot take the public page down.
   await recordShareView({ estimateId: share.estimateId, request });
 
-  const [profile, entitlements, photoRows, actProgress, portalRows] =
-    await Promise.all([
-      getProfileForUser(share.userId),
-      getEntitlements(share.userId),
-      listClientVisiblePhotos(share.estimateId),
-      getPublicActProgress(share.estimateId, progressSource),
-      listPortalMessagesForEstimate(share.estimateId),
-    ]);
+  const [
+    profile,
+    entitlements,
+    photoRows,
+    actProgress,
+    portalRows,
+    contractRow,
+  ] = await Promise.all([
+    getProfileForUser(share.userId),
+    getEntitlements(share.userId),
+    listClientVisiblePhotos(share.estimateId),
+    getPublicActProgress(share.estimateId, progressSource),
+    listPortalMessagesForEstimate(share.estimateId),
+    getLatestContractForEstimate(share.estimateId),
+  ]);
   const canDecide =
     (estimate.status === "sent" || estimate.status === "viewed") &&
     (!revisionId || revisionId === latestRevision?.id);
@@ -424,6 +455,56 @@ export async function loader({ request, params }: Route.LoaderArgs) {
               pdfHref: "/s/" + params.token + "/acts/" + row.id + "/pdf",
             })),
           },
+    contract: contractRow
+      ? (() => {
+          const snapshot = parseContractSnapshot(contractRow.snapshot);
+          const status = readContractStatus(contractRow.status);
+
+          return {
+            id: contractRow.id,
+            number: contractRow.number,
+            documentDateLabel: formatRuDate(contractRow.documentDate),
+            status,
+            statusLabel: contractStatusLabel(contractRow.status),
+            amountLabel: formatRub(snapshot?.amountMinor ?? 0),
+            revisionNumber: contractRow.revisionNumber,
+            hash: contractRow.contentHash,
+            hashShort: contractHashShort(contractRow.contentHash),
+            pdfHref:
+              "/s/" + params.token + "/contracts/" + contractRow.id + "/pdf",
+            canSign:
+              canSignContract(contractRow.status) &&
+              shareLinkAllowsPurpose(share.purpose, "approval") &&
+              revisionId === null,
+            emailAvailable: notificationEmailConfigured(),
+            clientName: snapshot?.buyer.name ?? estimate.clientName,
+            clientPhone: snapshot?.buyer.phone ?? estimate.clientPhone,
+            signature:
+              contractRow.signedAt &&
+              contractRow.signerName &&
+              contractRow.signerPhone
+                ? {
+                    name: contractRow.signerName,
+                    phone: contractRow.signerPhone,
+                    methodLabel: contractSignatureMethodLabel(
+                      contractRow.signatureMethod,
+                    ),
+                    signedAtLabel: evidenceTimeLabel(contractRow.signedAt),
+                  }
+                : null,
+            termination: contractRow.terminatedAt
+              ? {
+                  terminatedAtLabel: evidenceTimeLabel(
+                    contractRow.terminatedAt,
+                  ),
+                  reason:
+                    contractRow.terminationReason?.trim() ||
+                    "Причина не указана",
+                }
+              : null,
+          };
+        })()
+      : null,
     paymentMilestones,
     payment: {
       enabled: paymentsEnabled,
@@ -487,6 +568,129 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const formData = await request.formData();
   const intent = formData.get("intent");
+
+  if (intent === "contract-code" || intent === "sign-contract") {
+    if (!shareLinkAllowsPurpose(share.purpose, "approval")) {
+      return data(
+        { error: "Эта ссылка не предназначена для подписания договора." },
+        { status: 403 },
+      );
+    }
+
+    const contractLimit = consumeShareRateLimit(
+      "action",
+      request,
+      params.token,
+    );
+
+    if (!contractLimit.allowed) {
+      throw tooManyRequests(contractLimit.retryAfterSeconds);
+    }
+
+    const contract = await getLatestContractForEstimate(share.estimateId);
+
+    if (!contract) notFound();
+
+    if (intent === "contract-code") {
+      const parsed = parseContractEmail(formData);
+
+      if (!parsed.ok) return data({ error: parsed.error }, { status: 400 });
+
+      const issued = await requestContractSignatureCode({
+        userId: share.userId,
+        estimateId: share.estimateId,
+        contractId: contract.id,
+        email: parsed.value.email,
+      });
+
+      if (!issued.ok) {
+        switch (issued.reason) {
+          case "not_found":
+            notFound();
+          case "already_signed":
+            return data({ ok: "Договор уже подписан." });
+          case "invalid_email":
+            return data(
+              { error: "Укажите корректный адрес электронной почты." },
+              { status: 400 },
+            );
+          case "terminated":
+            return data(
+              { error: "Договор расторгнут, подписать его нельзя." },
+              { status: 409 },
+            );
+          case "email_unavailable":
+            return data(
+              {
+                error:
+                  "Почтовый канал не настроен, поэтому код не отправить. Подпишите договор кликом.",
+              },
+              { status: 409 },
+            );
+          case "email_failed":
+            return data(
+              {
+                error:
+                  "Не удалось отправить письмо с кодом. Попробуйте ещё раз или подпишите кликом.",
+              },
+              { status: 409 },
+            );
+        }
+      }
+
+      return data({
+        codeSent: true,
+        ok: "Код отправлен на " + parsed.value.email + ". Проверьте почту.",
+      });
+    }
+
+    const parsed = parseContractSignature(formData, formData.get("method"));
+
+    if (!parsed.ok) return data({ error: parsed.error }, { status: 400 });
+
+    const signed = await signContract({
+      ...parsed.value,
+      userId: share.userId,
+      estimateId: share.estimateId,
+      contractId: contract.id,
+      ipAddress: clientIp(request),
+      userAgent: request.headers.get("user-agent"),
+    });
+
+    if (!signed.ok) {
+      switch (signed.reason) {
+        case "not_found":
+          notFound();
+        case "terminated":
+          return data(
+            { error: "Договор расторгнут, подписать его нельзя." },
+            { status: 409 },
+          );
+        case "code_expired":
+          return data(
+            {
+              error:
+                "Код истёк. Запросите новый код или подпишите договор кликом.",
+            },
+            { status: 400 },
+          );
+        case "code_invalid":
+          return data(
+            { error: "Код не подошёл. Проверьте цифры и попробуйте снова." },
+            { status: 400 },
+          );
+        case "missing_email":
+          return data(
+            { error: "Укажите email, на который отправлен код." },
+            { status: 400 },
+          );
+      }
+    }
+
+    return data({
+      ok: signed.created ? "Договор подписан." : "Договор уже подписан.",
+    });
+  }
 
   if (intent === "pay") {
     if (!shareLinkAllowsPurpose(share.purpose, "payment")) {
@@ -743,6 +947,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
     estimate,
     photoGroups,
     acts,
+    contract,
     paymentMilestones,
     payment,
     clientName,
@@ -1050,6 +1255,10 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
           clientName={clientName}
           clientPhone={clientPhone}
         />
+
+        {contract ? (
+          <PublicContractPanel action={"/s/" + token} contract={contract} />
+        ) : null}
 
         <PublicPortalMessages
           action={"/s/" + token}

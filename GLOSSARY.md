@@ -330,6 +330,44 @@ status. Owned by app/lib/estimates/approval.ts (validation and labels) and
 approval.server.ts (revision linking, evidence, notification and the
 best-effort customer copy).
 
+## Contract of work
+
+One immutable document formed from one estimate revision: the seller's
+requisites and signature images, the buyer, the subject, the section summary
+with the amount, and the resolved terms. Forming copies the document into a
+JSON snapshot and stores its SHA-256; signing and termination never rewrite
+that snapshot. A contract is numbered per owner and document year
+(`ДГ-2026-0001`) and is unique per owner plus number and per estimate plus
+revision. The basis is the version the customer approved, otherwise the latest
+saved version, otherwise a fresh snapshot saved for the contract. The printed
+number and date are inside the hashed body. Forming a contract also issues the
+stable public link when the estimate has none. The public page shows the
+newest contract, its PDF and the signature status; revoking the link closes
+both. Owned by `app/lib/contracts/contract.ts` (pure rules, snapshot and
+numbering), `contract.server.ts` (basis, storage, signing and termination) and
+the `estimate_contract` table.
+
+## Simple electronic signature
+
+The customer's confirmation of a contract by a conscious click or a one-time
+code sent to an email address. A signature appends the signer's name, phone,
+email, method, server time, observed IP and user agent, the exact consent
+wording and its version, the document revision and two hashes: the SHA-256 of
+the stored snapshot and a SHA-256 over the document hash plus the evidence.
+The contract snapshot is never touched, so a repeat signature returns the
+existing record and a second tap cannot create a second signature. The click
+method records the same evidence without a code. The code method stores only
+an HMAC of a six-digit code, expires it after ten minutes, allows five
+attempts and consumes it on the first success; a new code invalidates the
+previous one. Email reuses the Nightmail channel, so when that channel is not
+configured the page says so honestly and offers the click method instead. SMS
+is not implemented and is never simulated. `terminated` is a separate status
+with its own reason and timestamp; it neither deletes the contract nor changes
+the signature, and a terminated contract cannot be signed again. The signed
+PDF prints the evidence and the document hash, and stays downloadable through
+the active public link. Owned by `app/lib/contracts/` and the
+`estimate_contract` / `contract_signature_code` tables.
+
 ## Estimate status
 
 The explicit lifecycle of an estimate: `draft → sent → viewed → approved →

@@ -4,6 +4,9 @@ import { createElement, type ReactElement } from "react";
 import ChargeFailedEmail, {
   type ChargeFailedEmailProps,
 } from "@emails/charge-failed";
+import ContractSignatureCodeEmail, {
+  type ContractSignatureCodeEmailProps,
+} from "@emails/contract-signature-code";
 import ChargeSucceededEmail, {
   type ChargeSucceededEmailProps,
 } from "@emails/charge-succeeded";
@@ -69,6 +72,7 @@ type TemplatePropsMap = {
   welcome: WelcomeEmailProps;
   "password-reset": PasswordResetEmailProps;
   "verify-email": VerifyEmailEmailProps;
+  "contract-signature-code": ContractSignatureCodeEmailProps;
   "confirm-email-change": ConfirmEmailChangeEmailProps;
   "email-changed": EmailChangedEmailProps;
   "password-changed": PasswordChangedEmailProps;
@@ -105,6 +109,10 @@ const templates: {
   "verify-email": {
     component: VerifyEmailEmail,
     subject: () => "Подтверждение адреса электронной почты",
+  },
+  "contract-signature-code": {
+    component: ContractSignatureCodeEmail,
+    subject: ({ contractNumber }) => `Код подписи договора № ${contractNumber}`,
   },
   "confirm-email-change": {
     component: ConfirmEmailChangeEmail,

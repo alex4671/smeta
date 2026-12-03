@@ -17,3 +17,13 @@ export const ESTIMATE_APPROVAL_CONSENT_VERSION = "2026-12-03";
 
 export const ESTIMATE_APPROVAL_CONSENT_TEXT =
   "Я согласен на обработку моих персональных данных (имя, телефон и, если указан, адрес электронной почты) для рассмотрения и согласования сметы, а также подтверждаю, что ознакомился с условиями сметы и Политикой конфиденциальности.";
+
+/**
+ * The exact words the customer accepts when signing the contract of work with
+ * a simple electronic signature. The evidence stores this text and its
+ * version, never a value sent by the browser.
+ */
+export const ESTIMATE_CONTRACT_CONSENT_VERSION = "2026-12-03";
+
+export const ESTIMATE_CONTRACT_CONSENT_TEXT =
+  "Я ознакомился с условиями договора подряда и сметой, подтверждаю своё согласие с ними и подписываю договор простой электронной подписью. Я также согласен на обработку моих персональных данных (имя, телефон и, если указан, адрес электронной почты) на условиях Политики конфиденциальности.";

@@ -27,6 +27,7 @@ export default defineConfig({
     "./app/lib/db/billing-schema.ts",
     "./app/lib/db/brigade-schema.ts",
     "./app/lib/db/clients-schema.ts",
+    "./app/lib/db/contracts-schema.ts",
     "./app/lib/db/estimates-schema.ts",
     "./app/lib/db/estimate-import-schema.ts",
     "./app/lib/db/floor-plan-schema.ts",
