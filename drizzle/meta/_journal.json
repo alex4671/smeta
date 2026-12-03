@@ -288,6 +288,20 @@
       "when": 1796324166227,
       "tag": "0040_ticket-33-procurement",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1796324742943,
+      "tag": "0041_ticket-32-schedule-tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "6",
+      "when": 1796325118844,
+      "tag": "0042_ticket-41-ai-sales",
+      "breakpoints": true
     }
   ]
 }

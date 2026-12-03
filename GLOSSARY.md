@@ -729,6 +729,29 @@ live on the profile and are not overridden per estimate. Owned by
 `app/lib/estimates/pdf-view.ts` (render shape) and
 `app/lib/estimates/pdf.server.tsx` (page 2 layout).
 
+## Sales follow-up
+
+A suggestion for the contractor to nudge one customer who opened an estimate
+but has not approved or paid it. It is derived, never a stored flag: the
+estimate must be `sent` or `viewed`, have a first-open timestamp at least a
+day old, carry no settled money, and not be approved, rejected, completed or
+archived. A reminder is offered at most three times per estimate, with a week
+between sends; a dismissal hides the estimate until the customer opens it
+again, and a later open makes it eligible anew. The ready message is built from
+facts the server already holds — the client name from the estimate, its title,
+object, client total, the contractor display name and the live share link —
+without discounts, deadlines or other promises. An optional AI pass rephrases
+that text through the shared provider seam, is recorded in `ai_call` as
+`sales_followup` against its own monthly limit, has any model-written link
+removed, and gets the real link appended by the server; a provider failure
+returns the deterministic template. The product never messages a customer on
+its own: the owner copies the text or opens WhatsApp/Telegram, then confirms
+that it was sent. One `sales_followup` row records the sent or dismissed
+action, the channel, the exact text, its source and a unique request id, so a
+double submit is a no-op. Owned by `app/lib/sales/follow-up.ts` (rules and
+wording), `follow-up.server.ts` (selection, limits and storage) and
+`ai.server.ts` (the optional model wording).
+
 ## Service attribution
 
 The line «Сделано в Смете» that marks a document produced on the free plan. It
@@ -931,3 +954,23 @@ card or SBP from that page, and a received payment that covers the invoice
 marks it `paid`. Owned by `app/lib/invoices/invoice.ts`
 (numbering, snapshot and view rules), `invoices.server.ts` (issue, list,
 cancel and ownership) and the `invoice` table.
+
+## Work schedule
+
+The planner attached to one estimate: stages and tasks with a start date, a
+due date, optional predecessors, an optional estimate section and an optional
+act that closed them. Its named phases are `planned`, `in_progress`,
+`blocked` (a predecessor is still open), `overdue` (the due date passed while
+the task was open), `done` and `canceled`; overdue wins over blocked because
+the missed date is the urgent fact. A stage carries a crew-only note and a
+`clientVisible` switch; the public portal sees only visible stages, their
+dates, phase and the titles of visible predecessors.
+
+Completion is planning evidence, not customer progress: the portal's
+percentage stays derived from issued acts, so marking every stage done cannot
+raise it. Each task may opt into one reminder per deadline, delivered through
+the product outbox under the stable key of task, due date and offset, so a
+repeated tick never sends twice. Deleting the linked estimate section nulls the
+link but keeps the stage and its copied section title. Owned by
+`app/lib/schedule/schedule.ts` (rules) and
+`app/lib/schedule/schedule.server.ts` (reads, writes, reminder pass).

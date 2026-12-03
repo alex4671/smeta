@@ -20,6 +20,7 @@ if (url !== ":memory:") {
 export default defineConfig({
   schema: [
     "./app/lib/db/schema.ts",
+    "./app/lib/db/schedule-schema.ts",
     "./app/lib/db/acts-schema.ts",
     "./app/lib/db/analytics-schema.ts",
     "./app/lib/db/ai-schema.ts",
@@ -32,6 +33,7 @@ export default defineConfig({
     "./app/lib/db/floor-plan-schema.ts",
     "./app/lib/db/price-list-schema.ts",
     "./app/lib/db/price-index-schema.ts",
+    "./app/lib/db/sales-schema.ts",
     "./app/lib/db/notifications-schema.ts",
     "./app/lib/db/onboarding-schema.ts",
     "./app/lib/db/payments-schema.ts",

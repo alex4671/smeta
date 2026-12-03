@@ -49,6 +49,8 @@ export type EntitlementLimits = {
   aiFloorPlansPerMonth: number;
   /** Old-estimate imports labelled and parsed by the AI seam. */
   aiImportsPerMonth: number;
+  /** Sales follow-up messages prepared by the AI seam. */
+  aiFollowUpsPerMonth: number;
 };
 
 export type Entitlements = {
@@ -125,6 +127,7 @@ const TIERS: Record<Exclude<PlanTier, "free">, TierDefinition> = {
       aiAuditsPerMonth: 20,
       aiFloorPlansPerMonth: 20,
       aiImportsPerMonth: 20,
+      aiFollowUpsPerMonth: 30,
     },
   },
   pro: {
@@ -136,6 +139,7 @@ const TIERS: Record<Exclude<PlanTier, "free">, TierDefinition> = {
       aiAuditsPerMonth: 50,
       aiFloorPlansPerMonth: 50,
       aiImportsPerMonth: 50,
+      aiFollowUpsPerMonth: 100,
     },
   },
   team: {
@@ -147,6 +151,7 @@ const TIERS: Record<Exclude<PlanTier, "free">, TierDefinition> = {
       aiAuditsPerMonth: 150,
       aiFloorPlansPerMonth: 150,
       aiImportsPerMonth: 150,
+      aiFollowUpsPerMonth: 250,
     },
   },
   business: {
@@ -158,6 +163,7 @@ const TIERS: Record<Exclude<PlanTier, "free">, TierDefinition> = {
       aiAuditsPerMonth: 500,
       aiFloorPlansPerMonth: 500,
       aiImportsPerMonth: 500,
+      aiFollowUpsPerMonth: 750,
     },
   },
 };
@@ -185,6 +191,7 @@ export function freeEntitlements(): Entitlements {
       aiAuditsPerMonth: 0,
       aiFloorPlansPerMonth: 3,
       aiImportsPerMonth: 3,
+      aiFollowUpsPerMonth: 3,
     },
   };
 }
