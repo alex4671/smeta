@@ -52,6 +52,27 @@ export type AiDraftUsage = {
   outputTokens: number;
 };
 
+/**
+ * Facts a follow-up message may use. There is no phone, email, address or
+ * share token here: the model writes the wording, while the server appends the
+ * real link and never hands a bearer URL to the provider.
+ */
+export type AiSalesFollowUpInput = {
+  contractorName: string | null;
+  clientName: string | null;
+  estimateTitle: string;
+  objectName: string | null;
+  /** Already formatted, e.g. "120 000 ₽". */
+  amountLabel: string;
+  /** Whole days since the first open, or null when it is unknown. */
+  daysSinceView: number | null;
+};
+
+export type AiSalesFollowUpResponse = {
+  message: string;
+  usage: AiDraftUsage;
+};
+
 /** What a provider returns after validation, before catalogue mapping. */
 export type AiDraftResponse = {
   title: string;
@@ -197,6 +218,13 @@ export interface AiProvider {
   parsePriceList(input: AiParsePriceListInput): Promise<AiUnsupportedResult>;
   auditEstimate(input: AiAuditEstimateInput): Promise<AiAuditResult>;
   parseFloorPlan(input: AiFloorPlanInput): Promise<AiFloorPlanResult>;
+  /**
+   * Optional: a provider that cannot write a follow-up leaves the
+   * deterministic template in place, and the panel still works without a model.
+   */
+  draftSalesFollowUp?(
+    input: AiSalesFollowUpInput,
+  ): Promise<AiSalesFollowUpResponse>;
   /**
    * Optional: a provider that cannot label a table leaves the deterministic
    * header heuristic in place, and the import still works without a model.
@@ -490,6 +518,30 @@ export function parseEstimateFileContent(
     section: parsed.section,
     kind: parsed.kind,
   };
+}
+
+export const AI_FOLLOW_UP_MESSAGE_MAX = 1_000;
+
+/**
+ * A follow-up answer has exactly one field: the message. There is no price,
+ * date, discount or link field, so a model cannot invent one.
+ */
+export const salesFollowUpObjectSchema = z.object({
+  message: z.string().trim().min(1).max(AI_FOLLOW_UP_MESSAGE_MAX),
+});
+
+export function parseSalesFollowUpResponse(
+  value: unknown,
+): AiSalesFollowUpResponse {
+  const parsed = salesFollowUpObjectSchema.parse(value);
+  const usage = z
+    .object({
+      inputTokens: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+      outputTokens: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    })
+    .parse((value as { usage?: unknown }).usage ?? {});
+
+  return { message: parsed.message, usage };
 }
 
 /** Validate a complete column-labelling answer, including its accounting. */

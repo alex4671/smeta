@@ -162,8 +162,13 @@ function shortError(error: unknown): string {
 
 export async function recordAiCall(values: {
   userId: string;
-  /** draft | audit | floor_plan | estimate_import; parse_price_list is a stub. */
-  kind?: "draft" | "audit" | "floor_plan" | "estimate_import";
+  /** draft | audit | floor_plan | estimate_import | sales_followup. */
+  kind?:
+    | "draft"
+    | "audit"
+    | "floor_plan"
+    | "estimate_import"
+    | "sales_followup";
   provider: string;
   model: string;
   status: "ok" | "error";

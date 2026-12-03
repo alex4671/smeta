@@ -33,6 +33,7 @@ export default defineConfig({
     "./app/lib/db/floor-plan-schema.ts",
     "./app/lib/db/price-list-schema.ts",
     "./app/lib/db/price-index-schema.ts",
+    "./app/lib/db/sales-schema.ts",
     "./app/lib/db/notifications-schema.ts",
     "./app/lib/db/onboarding-schema.ts",
     "./app/lib/db/payments-schema.ts",

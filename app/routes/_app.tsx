@@ -101,6 +101,18 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
             <Group gap="md" wrap="wrap">
               <Anchor
                 component={Link}
+                to="/sales"
+                fw={500}
+                style={{
+                  minHeight: 44,
+                  display: "flex",
+                  alignItems: "center",
+                }}
+              >
+                Продажи
+              </Anchor>
+              <Anchor
+                component={Link}
                 to="/clients"
                 fw={500}
                 style={{
