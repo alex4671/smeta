@@ -342,7 +342,7 @@ describe("sending the outbox", () => {
     expect(mail.sendTemplateEmail).not.toHaveBeenCalled();
   });
 
-  it("skips configured Telegram and push transports that are not built yet", async () => {
+  it("skips Telegram without a linked chat and push while its transport is not built", async () => {
     vi.stubEnv("TELEGRAM_BOT_TOKEN", "telegram-token");
     vi.stubEnv("WEB_PUSH_PUBLIC_KEY", "public-key");
     vi.stubEnv("WEB_PUSH_PRIVATE_KEY", "private-key");
@@ -372,7 +372,7 @@ describe("sending the outbox", () => {
 
     expect(after.find((row) => row.channel === "telegram")).toMatchObject({
       state: "skipped",
-      lastError: "not_implemented",
+      lastError: "not_linked",
     });
     expect(after.find((row) => row.channel === "push")).toMatchObject({
       state: "skipped",

@@ -60,10 +60,7 @@ export function notificationEmailConfigured(): boolean {
   );
 }
 
-/**
- * Ticket 25 owns the Telegram bot. Until then the token only tells the
- * outbox that the channel is configured; the sender itself is a stub.
- */
+/** The bot token is enough for the outbox to create a pending delivery. */
 export function notificationTelegramConfigured(): boolean {
   return Boolean(stringEnv("TELEGRAM_BOT_TOKEN"));
 }

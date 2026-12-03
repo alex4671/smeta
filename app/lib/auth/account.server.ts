@@ -5,7 +5,12 @@ import { z } from "zod";
 import { runBillingAction } from "../billing/checkout.server";
 import { prepareAccountDeletion } from "../billing/subscription.server";
 import { db } from "../db/db.server";
-import { saveNotificationPreferences } from "../notifications/preferences.server";
+import {
+  getNotificationPreferences,
+  saveNotificationPreferences,
+} from "../notifications/preferences.server";
+import { telegramConfig } from "../telegram/config.server";
+import { issueTelegramLinkCode, unlinkTelegram } from "../telegram/link.server";
 import * as schema from "../db/schema";
 import { auth, type Session } from "./auth.server";
 import { callAuthApi, type AuthFailure } from "./auth-error.server";
@@ -39,6 +44,8 @@ const intents = z.enum([
   "revoke-others",
   "resend-verification",
   "notifications",
+  "telegram-link",
+  "telegram-unlink",
   "delete",
   // The billing page's "stop paying" controls also work from here; the cases
   // below delegate to the one billing flow.
@@ -61,6 +68,8 @@ export type AccountActionData = {
    * account row still holds the old address until the new one is confirmed.
    */
   phase?: EmailChangePhase;
+  /** The one-time Telegram code, shown once; never read back from the DB. */
+  telegramCode?: string;
 };
 
 export type AccountOutcome =
@@ -463,6 +472,44 @@ export async function runAccountAction(
       audit("account.notifications-updated", { userId, ip });
 
       return result({ ok: "Настройки уведомлений сохранены." });
+    }
+
+    case "telegram-link": {
+      const limit = consumeRateLimit("account:telegram-link:" + userId, {
+        limit: telegramConfig().linkCodesPerHour,
+        windowMs: 60 * 60_000,
+      });
+      if (rateLimitOutcome(limit).phase === "blocked") return blocked(limit);
+
+      const issued = await issueTelegramLinkCode(userId);
+
+      audit("account.telegram-link-code", { userId, ip });
+
+      return result({
+        ok: "Код для привязки Telegram создан.",
+        telegramCode: issued.formattedCode,
+      });
+    }
+
+    case "telegram-unlink": {
+      const removed = await unlinkTelegram(userId);
+
+      if (removed) {
+        const preferences = await getNotificationPreferences(userId);
+
+        if (preferences.telegramEnabled) {
+          await saveNotificationPreferences(userId, {
+            ...preferences,
+            telegramEnabled: false,
+          });
+        }
+      }
+
+      audit("account.telegram-unlinked", { userId, ip });
+
+      return result({
+        ok: removed ? "Telegram отвязан." : "Telegram уже не был привязан.",
+      });
     }
 
     case "cancel-at-period-end":

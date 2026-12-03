@@ -8,6 +8,7 @@ import {
 } from "../db/notifications-schema";
 import { db } from "../db/db.server";
 import { user } from "../db/schema";
+import { deliverTelegramNotification } from "../telegram/notification.server";
 import { deliverStubChannel } from "./channels.server";
 import {
   notificationChannelConfigured,
@@ -394,6 +395,12 @@ async function processDelivery(
         });
         outcome = { status: "sent" };
       }
+    } else if (delivery.channel === "telegram") {
+      outcome = await deliverTelegramNotification({
+        userId: delivery.userId,
+        eventType: event.eventType,
+        payload,
+      });
     } else {
       outcome = await deliverStubChannel(delivery.channel);
     }

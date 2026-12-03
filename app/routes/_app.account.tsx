@@ -30,6 +30,8 @@ import { autopaymentConsentLabel } from "../lib/billing/consent.server";
 import { formatRub } from "../lib/billing/plans.server";
 import { getBillingState } from "../lib/billing/subscription.server";
 import { getNotificationPreferences } from "../lib/notifications/preferences.server";
+import { telegramConfig } from "../lib/telegram/config.server";
+import { getTelegramLinkStatus } from "../lib/telegram/link.server";
 import { submissionPhase } from "../lib/utils/forms";
 
 export function meta() {
@@ -41,13 +43,20 @@ export function meta() {
 
 export async function loader({ context }: Route.LoaderArgs) {
   const session = requireSession(context);
-  const [sessions, hasPassword, billing, notificationPreferences] =
-    await Promise.all([
-      listSessionsForUser(session.user.id, session.session.token),
-      userHasPassword(session.user.id),
-      getBillingState(session.user.id),
-      getNotificationPreferences(session.user.id),
-    ]);
+  const telegram = telegramConfig();
+  const [
+    sessions,
+    hasPassword,
+    billing,
+    notificationPreferences,
+    telegramLink,
+  ] = await Promise.all([
+    listSessionsForUser(session.user.id, session.session.token),
+    userHasPassword(session.user.id),
+    getBillingState(session.user.id),
+    getNotificationPreferences(session.user.id),
+    getTelegramLinkStatus(session.user.id),
+  ]);
 
   // The page renders these two machines, not the booleans behind them. The
   // deletion phase is the same rule prepareAccountDeletion applies on submit.
@@ -83,6 +92,12 @@ export async function loader({ context }: Route.LoaderArgs) {
     notice,
     resumeTerms: autopaymentConsentLabel(),
     notificationPreferences,
+    telegram: {
+      linked: telegramLink.linked,
+      username: telegramLink.username,
+      botUsername: telegram.botUsername,
+      codeTtlMinutes: Math.max(1, Math.round(telegram.linkCodeTtlMs / 60_000)),
+    },
     // Formatted in the loader: the .server module stays out of the client
     // bundle, exactly like the billing page's price labels.
     refundHistory: ownedRefunds.map((entry) => ({
@@ -132,6 +147,7 @@ export default function Account({
     notice,
     resumeTerms,
     notificationPreferences,
+    telegram,
     refundHistory,
   } = loaderData;
   const changesPassword = password.phase === "change";
@@ -189,6 +205,8 @@ export default function Account({
 
         <AccountNotificationsSection
           preferences={notificationPreferences}
+          telegram={telegram}
+          code={actionData?.telegramCode}
           submission={submission}
         />
 

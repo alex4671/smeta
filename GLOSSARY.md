@@ -596,6 +596,22 @@ with intent alone. The selector in `app/lib/billing/subscription.server.ts`
 turns the row and the clock into one of those phases, and settlement remains the
 only writer of a clock-driven status.
 
+## Telegram link
+
+The one-to-one binding between a product account and a private Telegram chat,
+created by a one-time code in the account settings and consumed by
+`/start <code>` in the bot. The code is short-lived, stored only as an HMAC,
+replaced when a new one is issued and spent on the first successful bind; a
+repeat from the same chat is idempotent, and a chat already owned by another
+account is refused. One user has one chat and one chat has one user, both
+enforced by unique indexes. The chat id is stored as an HMAC for lookup plus an
+AES-GCM ciphertext for sending, and neither the id nor a code reaches a log or
+the browser after issuance; the bot token lives only in the server
+environment. The bot treats the chat as the credential: every command resolves
+the linked user, and every estimate is read scoped to that user. A Telegram
+delivery with no linked chat is skipped as `not_linked` and is not retried.
+Owned by `app/lib/telegram/`.
+
 ## Transition
 
 A named move from one phase to another in response to an event that already

@@ -100,6 +100,7 @@ import {
   restoreEstimateRevision,
 } from "../lib/estimates/revisions.server";
 import { listHistorySuggestions } from "../lib/estimates/history.server";
+import { emitNotification } from "../lib/notifications/outbox.server";
 import {
   addMilestone,
   addPayment,
@@ -255,6 +256,40 @@ function badRequest(error: string) {
 
 function ok(message: string) {
   return data({ ok: message });
+}
+
+/**
+ * A manual payment is a product event. It is emitted after the row is durable,
+ * with the payment id as the object, so a repeated submit or a double click
+ * cannot write a second notification. A notification failure never undoes the
+ * payment.
+ */
+async function notifyPaymentReceived(
+  userId: string,
+  estimateId: string,
+  paymentId: string,
+  payment: { amountMinor: number; method: string },
+): Promise<void> {
+  try {
+    const estimate = await getEstimateForUser(userId, estimateId);
+
+    if (!estimate) return;
+
+    await emitNotification({
+      userId,
+      eventType: "payment.received",
+      objectId: "payment:" + paymentId,
+      payload: {
+        amountLabel: formatRub(payment.amountMinor),
+        estimateTitle: estimate.title,
+        estimateUrl: appLink("/estimates/" + estimateId),
+        methodLabel: paymentMethodLabel(payment.method),
+        occurredAt: new Date().toISOString(),
+      },
+    });
+  } catch {
+    // The payment is already recorded; a notification is a courtesy.
+  }
 }
 
 function draftConflict() {
@@ -1330,6 +1365,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
             "). Поставьте отметку «Переплата разрешена», если это намеренно.",
         );
       }
+
+      await notifyPaymentReceived(user.id, params.id, added.id, parsed.value);
 
       return ok("Платёж записан.");
     }
