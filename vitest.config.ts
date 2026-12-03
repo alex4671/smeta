@@ -14,6 +14,11 @@ export default defineConfig({
     // database at import time would otherwise read the developer's
     // ./data/app.db and race the other files against it.
     env: { DATABASE_URL: ":memory:" },
+    // `vitest run` defaults to `availableParallelism() - 1` (11 on this
+    // 12-thread machine) and watch mode to half (6). Pin all 12 logical
+    // processors so the gate uses the whole machine; keep isolation on —
+    // `isolate: false` is quicker but leaks state (11 suites fail).
+    maxWorkers: 12,
     // A flaky test trains the agent to retry instead of fix, so fail loudly.
     retry: 0,
     // Each billing suite migrates a throwaway database in `beforeAll`. At the
