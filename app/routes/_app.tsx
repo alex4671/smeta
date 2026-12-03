@@ -73,6 +73,7 @@ export function loader({ context }: Route.LoaderArgs) {
 export default function AppLayout({ loaderData }: Route.ComponentProps) {
   const { workspace } = loaderData;
   const canManageTeam = workspace.permissions.team;
+  const canManageSettings = workspace.permissions.settings;
   const seesPriceList = workspace.permissions.priceList !== "none";
 
   return (
@@ -99,18 +100,20 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
               Смета
             </Anchor>
             <Group gap="md" wrap="wrap">
-              <Anchor
-                component={Link}
-                to="/sales"
-                fw={500}
-                style={{
-                  minHeight: 44,
-                  display: "flex",
-                  alignItems: "center",
-                }}
-              >
-                Продажи
-              </Anchor>
+              {canManageSettings ? (
+                <Anchor
+                  component={Link}
+                  to="/sales"
+                  fw={500}
+                  style={{
+                    minHeight: 44,
+                    display: "flex",
+                    alignItems: "center",
+                  }}
+                >
+                  Продажи
+                </Anchor>
+              ) : null}
               <Anchor
                 component={Link}
                 to="/clients"
