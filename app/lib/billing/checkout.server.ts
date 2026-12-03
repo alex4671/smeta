@@ -30,6 +30,14 @@ import {
   type Plan,
 } from "./plans.server";
 import {
+  PromoReservationError,
+  releasePromoForPayment,
+  releasePromoInTransaction,
+  reservePromo,
+  resolvePromoForCheckout,
+  type PromoRow,
+} from "./promo.server";
+import {
   chargeReceipt,
   logReceiptDecision,
   receiptBlockedMessage,
@@ -69,6 +77,32 @@ export type BillingActionData = {
 export type BillingOutcome =
   | { type: "result"; data: BillingActionData; status: number }
   | { type: "redirect"; response: Response };
+
+/**
+ * The price one checkout attempt is actually for. A promo changes the amount
+ * charged and frozen on the Payment and the Consents, but never the plan: the
+ * Subscription keeps the catalogue terms and the next renewal is the ordinary
+ * price.
+ */
+export type CheckoutPrice = {
+  plan: Plan;
+  amountMinor: number;
+  currency: string;
+  discountMinor: number;
+  promo: PromoRow | null;
+  promoCode: string | null;
+};
+
+function cataloguePrice(plan: Plan): CheckoutPrice {
+  return {
+    plan,
+    amountMinor: plan.amountMinor,
+    currency: plan.currency,
+    discountMinor: 0,
+    promo: null,
+    promoCode: null,
+  };
+}
 
 /**
  * Every mutation the billing section accepts, as one enum. `cancel-now` is the
@@ -247,11 +281,18 @@ function pendingPaymentMatchesPlan(
   current: SubscriptionRow,
   pending: PaymentRow,
   plan: Plan,
+  price: CheckoutPrice = cataloguePrice(plan),
 ): boolean {
   return (
     current.planId === plan.id &&
-    pending.amountMinor === plan.amountMinor &&
-    pending.currency.toUpperCase() === plan.currency.toUpperCase()
+    pending.amountMinor === price.amountMinor &&
+    pending.currency.toUpperCase() === price.currency.toUpperCase() &&
+    // A row written before payment carried a plan identifier is still allowed
+    // to match: its amount already proved which catalogue entry it was for.
+    (pending.planId === null ||
+      pending.planId === undefined ||
+      pending.planId === plan.id) &&
+    (pending.promoCodeId ?? null) === (price.promo?.id ?? null)
   );
 }
 
@@ -266,12 +307,15 @@ export function decideCheckoutPreparation({
   current,
   pending,
   plan,
+  price = cataloguePrice(plan),
   abandonPaymentId = null,
 }: {
   current: SubscriptionRow | null;
   /** The newest pending Initial payment for the subscription, if any. */
   pending: PaymentRow | null;
   plan: Plan;
+  /** The exact amount and promo this request is for. */
+  price?: CheckoutPrice;
   /** A pending attempt the caller has proved unusable at the provider. */
   abandonPaymentId?: string | null;
 }): CheckoutPreparation {
@@ -286,7 +330,7 @@ export function decideCheckoutPreparation({
     current &&
     pending &&
     pending.id !== abandonPaymentId &&
-    pendingPaymentMatchesPlan(current, pending, plan)
+    pendingPaymentMatchesPlan(current, pending, plan, price)
   ) {
     return pending.confirmationUrl && pending.providerPaymentId
       ? {
@@ -327,13 +371,35 @@ type PreparedCheckout =
     }
   | { kind: "fresh"; subscription: SubscriptionRow; payment: PaymentRow };
 
+function pendingInitialPayment(subscriptionId: string): PaymentRow | null {
+  return (
+    db
+      .select()
+      .from(payment)
+      .where(
+        and(
+          eq(payment.subscriptionId, subscriptionId),
+          eq(payment.kind, "initial"),
+          eq(payment.status, "pending"),
+        ),
+      )
+      .orderBy(desc(payment.createdAt))
+      .limit(1)
+      .get() ?? null
+  );
+}
+
 type PrepareCheckoutInput = {
   userId: string;
   plan: Plan;
+  /** The discounted amount and the promo evidence for this request. */
+  price: CheckoutPrice;
   receipt: ReturnType<typeof chargeReceipt>;
   now: Date;
   /** Config for naming the phase the Subscription transition reports. */
   dunningDays: number;
+  ipAddress?: string | null;
+  userAgent?: string | null;
   /**
    * A pending attempt the caller has proved unusable at the provider. It is
    * closed in the same transaction that writes its replacement, so two racing
@@ -354,9 +420,12 @@ function prepareCheckout(
   {
     userId,
     plan,
+    price,
     receipt,
     now,
     dunningDays,
+    ipAddress = null,
+    userAgent = null,
     abandonPaymentId = null,
   }: PrepareCheckoutInput,
 ): PreparedCheckout {
@@ -386,6 +455,7 @@ function prepareCheckout(
     current: current ?? null,
     pending: pending ?? null,
     plan,
+    price,
     abandonPaymentId,
   });
 
@@ -416,6 +486,9 @@ function prepareCheckout(
       })
       .where(eq(payment.id, closing.id))
       .run();
+    // The replaced attempt no longer needs its promo use. Releasing it in the
+    // same transaction means a plan switch cannot leak a limited code.
+    releasePromoInTransaction(tx, closing.id, now);
   }
 
   // A past-due row is still inside its dunning window. Its access, paid
@@ -447,8 +520,10 @@ function prepareCheckout(
     providerPaymentId: null,
     idempotencyKey: "checkout:" + paymentId,
     status: "pending",
-    amountMinor: plan.amountMinor,
-    currency: plan.currency,
+    amountMinor: price.amountMinor,
+    currency: price.currency,
+    planId: plan.id,
+    promoCodeId: price.promo?.id ?? null,
     confirmationUrl: null,
     isTest: false,
     cancellationParty: null,
@@ -461,6 +536,27 @@ function prepareCheckout(
   };
 
   tx.insert(payment).values(pendingPayment).run();
+
+  // The reservation is written in the same transaction as the payment, so the
+  // usage counter cannot be raced by a second checkout and a rolled-back
+  // preparation leaves no ghost use behind.
+  if (price.promo) {
+    reservePromo(tx, {
+      promo: price.promo,
+      code: price.promoCode ?? price.promo.code,
+      userId,
+      paymentId,
+      price: {
+        amountMinor: price.amountMinor,
+        discountMinor: price.discountMinor,
+      },
+      originalAmountMinor: plan.amountMinor,
+      currency: price.currency,
+      now,
+      ipAddress,
+      userAgent,
+    });
+  }
 
   return { kind: "fresh", subscription: row, payment: pendingPayment };
 }
@@ -563,12 +659,6 @@ export async function runBillingAction(
         );
       }
 
-      const configurationError = checkoutConfigurationError(config);
-
-      if (configurationError) {
-        return result({ error: configurationError }, 503);
-      }
-
       const existing = await getSubscriptionForUser(userId);
 
       // Only a live entitlement refuses checkout. A past-due row is exactly
@@ -583,14 +673,53 @@ export async function runBillingAction(
         );
       }
 
+      const now = new Date();
+      // The pending attempt is read before the code is resolved: a double
+      // submit must be allowed to reuse the use it already reserved instead of
+      // being refused by the per-user limit it is itself counted in.
+      const pending = existing ? pendingInitialPayment(existing.id) : null;
+      const promoCode = formString(formData, "promoCode");
+      let price = cataloguePrice(plan);
+
+      if (promoCode) {
+        const resolution = await resolvePromoForCheckout({
+          code: promoCode,
+          userId,
+          plan,
+          now,
+          exemptPaymentId: pending?.id ?? null,
+        });
+
+        if (!resolution.ok) {
+          return result({ error: resolution.error }, 400);
+        }
+
+        price = {
+          plan,
+          amountMinor: resolution.price.amountMinor,
+          currency: plan.currency,
+          discountMinor: resolution.price.discountMinor,
+          promo: resolution.promo,
+          promoCode: resolution.code,
+        };
+      }
+
+      // A typed code is validated before the shop-configured refusal, so the
+      // payer learns about a typo instead of an infrastructure message. No row
+      // or provider call has happened at this point.
+      const configurationError = checkoutConfigurationError(config);
+
+      if (configurationError) {
+        return result({ error: configurationError }, 503);
+      }
+
       // The period the receipt covers starts now and runs one interval. The
       // decision is made before any row or provider call: receipts enabled and
       // no payer address means nothing is charged, so an invalid receipt can
       // never reach the provider.
-      const now = new Date();
       const receipt = chargeReceipt({
-        amountMinor: plan.amountMinor,
-        currency: plan.currency,
+        amountMinor: price.amountMinor,
+        currency: price.currency,
         customerEmail: session.user.email,
         planName: plan.name,
         periodStart: now,
@@ -623,15 +752,31 @@ export async function runBillingAction(
       // The first pass may reuse a pending attempt. Only a provider copy can
       // say whether its hosted page is still usable, so a reused attempt is
       // verified before its confirmation URL is handed back.
-      let prepared = db.transaction((tx) =>
-        prepareCheckout(tx, {
-          userId,
-          plan,
-          receipt,
-          now,
-          dunningDays: config.dunningDays,
-        }),
-      );
+      const ipAddress = clientIp(request);
+      const userAgent = request.headers.get("user-agent");
+
+      let prepared: PreparedCheckout;
+
+      try {
+        prepared = db.transaction((tx) =>
+          prepareCheckout(tx, {
+            userId,
+            plan,
+            price,
+            receipt,
+            now,
+            dunningDays: config.dunningDays,
+            ipAddress,
+            userAgent,
+          }),
+        );
+      } catch (error) {
+        if (error instanceof PromoReservationError) {
+          return result({ error: error.userMessage }, 400);
+        }
+
+        throw error;
+      }
 
       if (prepared.kind === "active") {
         return result(
@@ -751,16 +896,27 @@ export async function runBillingAction(
 
             // The old hosted page is terminal. Close that attempt and write
             // its replacement in one transaction.
-            prepared = db.transaction((tx) =>
-              prepareCheckout(tx, {
-                userId,
-                plan,
-                receipt,
-                now,
-                dunningDays: config.dunningDays,
-                abandonPaymentId: reusable.id,
-              }),
-            );
+            try {
+              prepared = db.transaction((tx) =>
+                prepareCheckout(tx, {
+                  userId,
+                  plan,
+                  price,
+                  receipt,
+                  now,
+                  dunningDays: config.dunningDays,
+                  ipAddress,
+                  userAgent,
+                  abandonPaymentId: reusable.id,
+                }),
+              );
+            } catch (error) {
+              if (error instanceof PromoReservationError) {
+                return result({ error: error.userMessage }, 400);
+              }
+
+              throw error;
+            }
             break;
         }
       }
@@ -782,11 +938,11 @@ export async function runBillingAction(
           const consents = await recordCheckoutConsents({
             userId,
             subscriptionId: subscriptionRow.id,
-            amountMinor: plan.amountMinor,
-            currency: plan.currency,
+            amountMinor: price.amountMinor,
+            currency: price.currency,
             period: formatInterval(plan),
-            ipAddress: clientIp(request),
-            userAgent: request.headers.get("user-agent"),
+            ipAddress,
+            userAgent,
           });
 
           await updateSubscription(subscriptionRow.id, {
@@ -797,8 +953,10 @@ export async function runBillingAction(
             paymentId: paymentRow.id,
             subscriptionId: subscriptionRow.id,
             planId: plan.id,
-            amountMinor: plan.amountMinor,
-            currency: plan.currency,
+            amountMinor: price.amountMinor,
+            currency: price.currency,
+            promoCode: price.promoCode,
+            discountMinor: price.discountMinor,
           });
         } catch (error) {
           await db
@@ -810,6 +968,8 @@ export async function runBillingAction(
               updatedAt: new Date(),
             })
             .where(eq(payment.id, paymentRow.id));
+
+          await releasePromoForPayment(paymentRow.id);
 
           billingLog("checkout.failed", {
             paymentId: paymentRow.id,
@@ -831,8 +991,8 @@ export async function runBillingAction(
 
       try {
         providerPayment = await createInitialPayment({
-          amountMinor: plan.amountMinor,
-          currency: plan.currency,
+          amountMinor: price.amountMinor,
+          currency: price.currency,
           description: planDescription(plan),
           idempotencyKey: paymentRow.idempotencyKey,
           returnUrl: appLink(
@@ -858,6 +1018,8 @@ export async function runBillingAction(
               updatedAt: new Date(),
             })
             .where(eq(payment.id, paymentRow.id));
+
+          if (!error.retryable) await releasePromoForPayment(paymentRow.id);
 
           return gatewayFailure(error);
         }
@@ -926,6 +1088,8 @@ export async function runBillingAction(
             updatedAt: new Date(),
           })
           .where(eq(payment.id, paymentRow.id));
+
+        await releasePromoForPayment(paymentRow.id);
 
         billingLog("checkout.failed", {
           paymentId: paymentRow.id,

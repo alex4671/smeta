@@ -148,6 +148,20 @@
       "when": 1796285228923,
       "tag": "0020_equal_cloak",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796288612800,
+      "tag": "0021_open_magma",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1796288620546,
+      "tag": "0022_dark_tombstone",
+      "breakpoints": true
     }
   ]
 }

@@ -26,6 +26,7 @@ export default defineConfig({
     "./app/lib/db/price-list-schema.ts",
     "./app/lib/db/notifications-schema.ts",
     "./app/lib/db/onboarding-schema.ts",
+    "./app/lib/db/growth-schema.ts",
   ],
   out: "./drizzle",
   dialect: "sqlite",

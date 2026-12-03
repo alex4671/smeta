@@ -14,6 +14,7 @@ export type AuthAuditEvent =
   | "sign-up.failed"
   | "sign-up.rate-limited"
   | "sign-up.consent-failed"
+  | "sign-up.referral-failed"
   | "password-reset.requested"
   | "password-reset.rate-limited"
   | "password-reset.succeeded"

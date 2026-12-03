@@ -24,6 +24,8 @@ import { Notification } from "../components/Notification";
 import { YandexSignInButton } from "../components/YandexSignInButton";
 import { audit } from "../lib/auth/audit.server";
 import { runSignUp } from "../lib/auth/credential-flow.server";
+import { clientIp } from "../lib/auth/rate-limit.server";
+import { recordReferral } from "../lib/growth/referral.server";
 import { personalDataConsentLabel } from "../lib/billing/consent.server";
 import { signupConsentError } from "../lib/legal/consent";
 import { recordSignupConsent } from "../lib/legal/signup-consent.server";
@@ -37,10 +39,15 @@ export function meta() {
   ];
 }
 
-export function loader() {
+export function loader({ request }: Route.LoaderArgs) {
+  // A referral link is /signup?ref=CODE. The code is echoed into a hidden
+  // field so the form still carries it when the browser posts.
+  const referralCode = new URL(request.url).searchParams.get("ref")?.trim();
+
   return {
     legalVersion: currentLegalVersion(),
     consentText: personalDataConsentLabel(),
+    referralCode: referralCode ? referralCode.slice(0, 40) : null,
   };
 }
 
@@ -85,6 +92,29 @@ export async function action({ request }: Route.ActionArgs) {
           userId: run.user.id,
           error: error instanceof Error ? error.message : "unknown",
         });
+      }
+
+      const referralCode =
+        formText(formData, "ref") ||
+        new URL(request.url).searchParams.get("ref") ||
+        "";
+
+      if (referralCode) {
+        try {
+          await recordReferral({
+            refereeUserId: run.user.id,
+            code: referralCode,
+            ipAddress: clientIp(request),
+            userAgent: request.headers.get("user-agent"),
+          });
+        } catch (error) {
+          // A referral is attribution, not a condition of the account. A
+          // failed write is audited and never blocks the signup.
+          audit("sign-up.referral-failed", {
+            userId: run.user.id,
+            error: error instanceof Error ? error.message : "unknown",
+          });
+        }
       }
     }
 
@@ -137,6 +167,14 @@ export default function Signup({
         </Text>
       </Stack>
 
+      {loaderData.referralCode ? (
+        <Notification
+          type="info"
+          title="Вас пригласили"
+          message="Приглашение будет учтено после создания аккаунта. Бонус пригласившему начисляется после вашей первой оплаты."
+        />
+      ) : null}
+
       {demoHandoff ? (
         <Notification
           type="info"
@@ -181,6 +219,11 @@ export default function Signup({
 
       <Form method="post">
         <Stack gap="md">
+          <input
+            type="hidden"
+            name="ref"
+            value={loaderData.referralCode ?? ""}
+          />
           <TextInput
             label="Имя"
             description="Необязательно. Если оставить пустым, будет показано «Аноним»."

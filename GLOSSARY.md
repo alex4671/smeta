@@ -397,6 +397,32 @@ its price and ignores any amount the client sends. Owned by
 adding one interval clamps the day of month so a 31st never rolls into the next
 month.
 
+## Promo code
+
+A limited discount a payer can type at checkout: percent or fixed, with a whole
+active window, an optional total cap and a per-account cap. It applies to the
+first paid period only. The amount actually charged is frozen on the Payment,
+both Consents and the provider request; the Subscription keeps the catalogue
+plan, so the next renewal is the ordinary price. A limited code is reserved in
+the same transaction as the pending payment, released when that attempt dies
+and aged out after a day if it is simply abandoned. A code may not leave less
+than one rouble to pay. Owned by `app/lib/billing/promo.ts` (rules) and
+`app/lib/billing/promo.server.ts` (usage and evidence); operators create codes
+with `scripts/promo-codes.mjs` or the SQL in `docs/ops/promo-codes.md`, never
+through a public page.
+
+## Referral
+
+An invitation from one account to a new one, recorded at signup as a pending
+link and rewarded only after the referee's first successful payment. The reward
+is thirty bonus days on the referrer's paid period; if the referrer has no paid
+period yet the row waits as `qualified` and is paid when they start. A
+self-referral, a referee paying with the referrer's stored card and a referrer
+past five rewards in thirty days are rejected with the evidence kept on the
+row. Codes are stable and generated once per account. Owned by
+`app/lib/growth/referral.ts` (rules) and `app/lib/growth/referral.server.ts`
+(codes, qualification and payout).
+
 ## Rate limit
 
 A fixed-window counter that slows repeated credential attempts. Keyed by IP,
