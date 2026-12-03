@@ -285,12 +285,19 @@ export async function recordEstimateApproval(
 
   if (!estimate) return { ok: false, reason: "not_found" };
 
+  // Evidence ties one version to one offer. A saved version whose active
+  // variant differs from the document now would prove a sum the customer is
+  // not looking at, so the live document is snapshotted again first.
   let revision = await getLatestEstimateRevisionRow(input.estimateId);
-  let snapshot: EstimateRevisionSnapshot | null = null;
+  let snapshot: EstimateRevisionSnapshot | null = revision
+    ? parseRevisionSnapshot(revision.snapshot)
+    : null;
+  const revisionMatchesVariant =
+    revision !== null &&
+    snapshot !== null &&
+    snapshot.estimate.activeVariant === estimate.activeVariant;
 
-  if (revision) {
-    snapshot = parseRevisionSnapshot(revision.snapshot);
-  } else {
+  if (!revisionMatchesVariant) {
     const created = await createEstimateRevision(
       input.userId,
       input.estimateId,
@@ -302,6 +309,10 @@ export async function recordEstimateApproval(
     revision = created.revision;
     snapshot = created.snapshot;
   }
+
+  // The branch above always supplies a version; the guard keeps the evidence
+  // code below legible to TypeScript without a non-null assertion.
+  if (!revision) return { ok: false, reason: "revision_failed" };
 
   if (input.kind === "approved") {
     const existing = await existingApproval(
@@ -333,6 +344,7 @@ export async function recordEstimateApproval(
     userId: input.userId,
     revisionId: revision.id,
     revisionNumber: revision.number,
+    variant: estimate.activeVariant,
     kind: input.kind,
     name: input.name,
     phone: input.phone,

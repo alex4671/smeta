@@ -101,6 +101,12 @@ export const estimate = sqliteTable(
     rejectionReason: text("rejection_reason"),
     /** Archiving hides the estimate from the live list without deleting it. */
     archivedAt: timestamp("archived_at"),
+    /**
+     * The offer the document is showing: standard | comfort | premium. Works
+     * are common; material and free lines carry a group and are counted only
+     * when it matches. An unknown value reads as standard.
+     */
+    activeVariant: text("active_variant").default("standard").notNull(),
     /** One document-level adjustment: none | discount | markup. */
     adjustmentKind: text("adjustment_kind").default("none").notNull(),
     /** Integer basis points: 10% is 1000, 12.5% is 1250. */
@@ -185,6 +191,12 @@ export const estimateItem = sqliteTable(
     wasteBasisPoints: integer("waste_basis_points").default(0).notNull(),
     /** Integer kopeck: the purchase price per unit, never shown to the client. */
     costPriceMinor: integer("cost_price_minor").default(0).notNull(),
+    /**
+     * standard | comfort | premium for a material or free line; null means the
+     * line is common to every variant. A work ignores the column. The group is
+     * part of the line's own snapshot, so a catalogue edit never moves it.
+     */
+    variantGroup: text("variant_group"),
     /**
      * Whether the line appears on the customer's page and PDF. A hidden line
      * is excluded from the client total but still counted in the cost.
@@ -282,6 +294,8 @@ export const estimateRevision = sqliteTable(
     label: text("label").default("").notNull(),
     /** manual | send | approval | restore; approval snapshots are made on approval. */
     kind: text("kind").default("manual").notNull(),
+    /** The active budget variant the snapshot was taken in. */
+    variant: text("variant").default("standard").notNull(),
     /** The immutable EstimateRevisionSnapshot as JSON. */
     snapshot: text("snapshot").notNull(),
     createdAt: createdAt(),
@@ -326,6 +340,8 @@ export const estimateApproval = sqliteTable(
       .references(() => estimateRevision.id, { onDelete: "cascade" }),
     /** Denormalised for display when the live estimate is gone. */
     revisionNumber: integer("revision_number").notNull(),
+    /** The budget variant that was approved, alongside the version. */
+    variant: text("variant").default("standard").notNull(),
     /** approved | rejected | question; derived on the server from the intent. */
     kind: text("kind").notNull(),
     name: text("name").notNull(),

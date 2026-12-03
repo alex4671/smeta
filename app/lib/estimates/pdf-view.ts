@@ -12,6 +12,11 @@ import { formatRub } from "../utils/money";
 import { formatPercentBp } from "../utils/percent";
 import { formatQuantityMilli } from "../utils/quantity";
 import { computeEstimateDocument, type EstimateAdjustment } from "./totals";
+import {
+  lineAppliesToVariant,
+  readBudgetVariant,
+  type BudgetVariant,
+} from "./variants";
 
 export type PdfEstimateSource = {
   title: string;
@@ -25,6 +30,8 @@ export type PdfEstimateSource = {
   note: string | null;
   createdAt: Date;
   adjustment: EstimateAdjustment;
+  /** The offer the customer is looking at; absent reads as standard. */
+  activeVariant?: BudgetVariant | string | null;
   sections: ReadonlyArray<{
     title: string;
     items: ReadonlyArray<{
@@ -37,6 +44,8 @@ export type PdfEstimateSource = {
       clientVisible?: boolean;
       /** Never read by this model: the client document has no cost. */
       costPriceMinor?: number;
+      /** standard | comfort | premium for a material or free line. */
+      variantGroup?: BudgetVariant | string | null;
     }>;
   }>;
 };
@@ -50,11 +59,22 @@ type PdfSectionSource = PdfEstimateSource["sections"][number];
  */
 function visibleSections(
   sections: PdfEstimateSource["sections"],
+  activeVariant: BudgetVariant,
 ): PdfSectionSource[] {
   return sections
     .map((section) => ({
       title: section.title,
-      items: section.items.filter((item) => item.clientVisible !== false),
+      items: section.items.filter(
+        (item) =>
+          item.clientVisible !== false &&
+          lineAppliesToVariant(
+            {
+              kind: item.kind,
+              variantGroup: item.variantGroup,
+            },
+            activeVariant,
+          ),
+      ),
       hadItems: section.items.length > 0,
     }))
     .filter((section) => section.items.length > 0 || !section.hadItems)
@@ -168,7 +188,8 @@ export function buildEstimatePdfView(
   access: PdfAccess = { pro: true },
   approval: EstimatePdfApproval | null = null,
 ): EstimatePdfView {
-  const sections = visibleSections(estimate.sections);
+  const activeVariant = readBudgetVariant(estimate.activeVariant);
+  const sections = visibleSections(estimate.sections, activeVariant);
   const totals = computeEstimateDocument(
     sections.map((section) => ({
       items: section.items.map((item) => ({

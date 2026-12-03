@@ -9,7 +9,16 @@ import { estimate, estimateItem } from "../db/estimates-schema";
  * the subtotal, and the result is clamped at zero. Totals are never stored.
  */
 
-const lineTotalSum = sql`sum((${estimateItem.quantityMilli} * ${estimateItem.unitPriceMinor} + 500) / 1000)`;
+// Works always count. A material or free line counts only when it is common
+// (no group) or belongs to the estimate's active variant, matching
+// lineAppliesToVariant in the pure module.
+const lineApplies = sql`(${estimateItem.kind} not in ('material', 'free')
+  or ${estimateItem.variantGroup} is null
+  or ${estimateItem.variantGroup} not in ('standard', 'comfort', 'premium')
+  or ${estimateItem.variantGroup} = ${estimate.activeVariant})`;
+const lineTotalSum = sql`sum(case when ${lineApplies}
+  then (${estimateItem.quantityMilli} * ${estimateItem.unitPriceMinor} + 500) / 1000
+  else 0 end)`;
 const subtotal = sql`coalesce(${lineTotalSum}, 0)`;
 
 export const estimateTotalSql = sql`case

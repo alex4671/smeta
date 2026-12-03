@@ -21,6 +21,13 @@ import {
   parsePricePackageMeta,
 } from "../lib/price-list/package-inputs";
 import { estimateItemKindLabel } from "../lib/estimates/item-kind";
+import {
+  BUDGET_VARIANTS,
+  BUDGET_VARIANT_LABELS,
+  isBudgetVariant,
+  readVariantGroup,
+  variantGroupLabel,
+} from "../lib/estimates/variants";
 import { listPriceItems } from "../lib/price-list/price-items.server";
 import {
   addPricePackageLine,
@@ -66,6 +73,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       items: found.items.map((item) => ({
         ...item,
         kindLabel: estimateItemKindLabel(item.kind),
+        variantGroup: readVariantGroup(item.variantGroup),
+        variantGroupLabel: variantGroupLabel(item.variantGroup),
         quantityInput: formatQuantityMilli(item.quantityMilli),
         priceLabel: formatRub(item.unitPriceMinor),
         costLabel: formatRub(item.costPriceMinor),
@@ -122,6 +131,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   if (intent === "save-line") {
     const lineId = formData.get("lineId");
     const parsed = parsePackageQuantity(formData);
+    const rawVariant = formData.get("variantGroup");
 
     if (typeof lineId !== "string" || lineId.length === 0) {
       return data({ error: "Не выбрана строка." }, { status: 400 });
@@ -130,11 +140,27 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     if (!parsed.ok) return data({ error: parsed.error }, { status: 400 });
 
     if (
+      rawVariant !== null &&
+      rawVariant !== "" &&
+      !isBudgetVariant(rawVariant)
+    ) {
+      return data({ error: "Неизвестный вариант бюджета." }, { status: 400 });
+    }
+
+    const variantGroup =
+      rawVariant === null
+        ? undefined
+        : isBudgetVariant(rawVariant)
+          ? rawVariant
+          : null;
+
+    if (
       !(await updatePricePackageLineQuantity(
         user.id,
         params.id,
         lineId,
         parsed.value,
+        variantGroup,
       ))
     ) {
       notFound();
@@ -303,6 +329,11 @@ export default function PricePackageDetail({
                             <Badge variant="light" color="gray">
                               {item.kindLabel}
                             </Badge>
+                            {item.kindLabel !== "Работа" ? (
+                              <Badge variant="light" color="blue">
+                                Вариант: {item.variantGroupLabel}
+                              </Badge>
+                            ) : null}
                             {item.archived ? (
                               <Badge variant="light" color="orange">
                                 Позиция в архиве
@@ -347,6 +378,19 @@ export default function PricePackageDetail({
                             defaultValue={item.quantityInput}
                             styles={TOUCH_INPUT}
                             required
+                          />
+                          <NativeSelect
+                            label="Вариант бюджета"
+                            name="variantGroup"
+                            data={[
+                              { value: "", label: "Общий для всех" },
+                              ...BUDGET_VARIANTS.map((variant) => ({
+                                value: variant,
+                                label: BUDGET_VARIANT_LABELS[variant],
+                              })),
+                            ]}
+                            defaultValue={item.variantGroup ?? ""}
+                            styles={TOUCH_INPUT}
                           />
                           <Button
                             type="submit"

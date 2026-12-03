@@ -21,6 +21,7 @@ import {
   type AdjustmentKind,
   type EstimateAdjustment,
 } from "./totals";
+import { readVariantGroup, type BudgetVariant } from "./variants";
 
 export type RevisionKind = "manual" | "send" | "approval" | "restore";
 
@@ -39,6 +40,8 @@ export type RevisionDocument = {
   note: string | null;
   adjustmentKind: AdjustmentKind;
   adjustmentBasisPoints: number;
+  /** The offer the document showed when the version was captured. */
+  activeVariant: BudgetVariant;
   /** When the live estimate itself was created; kept for the PDF header. */
   createdAt: string;
 };
@@ -57,6 +60,8 @@ export type RevisionItem = {
   wasteBasisPoints: number;
   costPriceMinor: number;
   clientVisible: boolean;
+  /** standard | comfort | premium, or null for a common line. */
+  variantGroup: BudgetVariant | null;
   position: number;
 };
 
@@ -97,6 +102,11 @@ const revisionItemSchema = z.object({
   wasteBasisPoints: z.number().int(),
   costPriceMinor: z.number().int(),
   clientVisible: z.boolean(),
+  // A version saved before variants existed has no group: its lines are common.
+  variantGroup: z
+    .enum(["standard", "comfort", "premium"])
+    .nullable()
+    .default(null),
   position: z.number().int(),
 });
 
@@ -122,6 +132,9 @@ const revisionSnapshotSchema: z.ZodType<EstimateRevisionSnapshot> = z.object({
     note: z.string().nullable(),
     adjustmentKind: z.enum(["none", "discount", "markup"]),
     adjustmentBasisPoints: z.number().int(),
+    activeVariant: z
+      .enum(["standard", "comfort", "premium"])
+      .default("standard"),
     createdAt: z.string(),
   }),
   sections: z.array(revisionSectionSchema),
@@ -146,6 +159,8 @@ export type RevisionSource = {
   address: string | null;
   note: string | null;
   adjustment: EstimateAdjustment;
+  /** The offer the live document is showing; the snapshot keeps it. */
+  activeVariant: BudgetVariant;
   createdAt: Date;
   subtotalMinor: number;
   adjustmentMinor: number;
@@ -170,6 +185,8 @@ export type RevisionSource = {
       wasteBasisPoints: number;
       costPriceMinor: number;
       clientVisible: boolean;
+      /** The stored value is free text; the builder normalises it. */
+      variantGroup: string | null;
       position: number;
     }>;
   }>;
@@ -199,6 +216,7 @@ export function buildRevisionSnapshot(
       note: source.note,
       adjustmentKind: source.adjustment.kind,
       adjustmentBasisPoints: source.adjustment.basisPoints,
+      activeVariant: source.activeVariant,
       createdAt: source.createdAt.toISOString(),
     },
     sections: source.sections.map((section) => ({
@@ -219,6 +237,7 @@ export function buildRevisionSnapshot(
         wasteBasisPoints: item.wasteBasisPoints,
         costPriceMinor: item.costPriceMinor,
         clientVisible: item.clientVisible,
+        variantGroup: readVariantGroup(item.variantGroup),
         position: item.position,
       })),
     })),
@@ -261,7 +280,8 @@ export type RevisionChangeField =
   | "visibility"
   | "kind"
   | "norm"
-  | "waste";
+  | "waste"
+  | "variantGroup";
 
 export type RevisionLine = {
   id: string;
@@ -312,6 +332,7 @@ export const REVISION_FIELD_LABELS: Record<RevisionChangeField, string> = {
   kind: "Вид строки",
   norm: "Норма материала",
   waste: "Отходы",
+  variantGroup: "Вариант бюджета",
 };
 
 function changedFields(
@@ -341,6 +362,9 @@ function changedFields(
   }
   if (before.item.wasteBasisPoints !== after.item.wasteBasisPoints) {
     fields.push("waste");
+  }
+  if (before.item.variantGroup !== after.item.variantGroup) {
+    fields.push("variantGroup");
   }
 
   return fields;
@@ -506,6 +530,7 @@ export function revisionSnapshotToPdfSource(
           ? 0
           : snapshot.estimate.adjustmentBasisPoints,
     },
+    activeVariant: snapshot.estimate.activeVariant,
     sections: snapshot.sections.map((section) => ({
       title: section.title,
       items: section.items.map((item) => ({
@@ -516,6 +541,7 @@ export function revisionSnapshotToPdfSource(
         kind: item.kind,
         clientVisible: item.clientVisible,
         costPriceMinor: item.costPriceMinor,
+        variantGroup: item.variantGroup,
       })),
     })),
   };
@@ -558,5 +584,7 @@ export function revisionFieldValue(
       return formatQuantityMilli(item.normQuantityMilli);
     case "waste":
       return `${(item.wasteBasisPoints / 100).toFixed(2)}%`;
+    case "variantGroup":
+      return item.variantGroup ?? "Общий";
   }
 }

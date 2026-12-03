@@ -22,6 +22,7 @@ import { z } from "zod";
 import type { Route } from "./+types/_app.estimates.$id";
 import { AddSectionForm } from "../components/estimate/AddSectionForm";
 import { AdjustmentPanel } from "../components/estimate/AdjustmentPanel";
+import { BudgetVariantPanel } from "../components/estimate/BudgetVariantPanel";
 import { EditorOfflineDraftProvider } from "../components/estimate/EditorOfflineDraft";
 import { OfflineDraftBanner } from "../components/estimate/OfflineDraftBanner";
 import { ServiceWorkerRegistration } from "../components/ServiceWorkerRegistration";
@@ -90,6 +91,15 @@ import {
 } from "../lib/estimates/status";
 import { moveEstimateStatus } from "../lib/estimates/status.server";
 import {
+  BUDGET_VARIANTS,
+  BUDGET_VARIANT_LABELS,
+  budgetVariantLabel,
+  isBudgetVariant,
+  readVariantGroup,
+  variantGroupLabel,
+} from "../lib/estimates/variants";
+import { setEstimateVariant } from "../lib/estimates/variants.server";
+import {
   COMMON_UNITS,
   formatDateInput,
   parseAdjustmentInput,
@@ -100,6 +110,7 @@ import {
   parseSectionTitle,
 } from "../lib/estimates/inputs";
 import type { ItemNumberDraft } from "../lib/estimates/editor-types";
+import { lineAppliesToVariant } from "../lib/estimates/variants";
 import {
   estimateItemKindLabel,
   readEstimateItemKind,
@@ -370,6 +381,16 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return {
     clients,
     objects,
+    variants: BUDGET_VARIANTS.map((variant) => ({
+      key: variant,
+      label: BUDGET_VARIANT_LABELS[variant],
+      active: estimate.activeVariant === variant,
+      totalLabel: formatRub(estimate.variantTotals[variant].totalMinor),
+    })),
+    variantLocked:
+      estimate.status === "approved" ||
+      estimate.status === "in_progress" ||
+      estimate.status === "completed",
     statusLabel: estimateStatusLabel(estimate.status),
     statusColor: statusBadgeColor(estimate.status),
     approvals: (approvalRows ?? []).map((approval) => ({
@@ -383,6 +404,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         ? dateTimeLabel(approval.approvedAt)
         : null,
       revisionNumber: approval.revisionNumber,
+      variant: approval.variant,
+      variantLabel: budgetVariantLabel(approval.variant),
       name: approval.name,
       phone: approval.phone,
       email: approval.email,
@@ -502,6 +525,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
           normInput: formatQuantityMilli(item.normQuantityMilli),
           wasteInput: formatPercentBp(item.wasteBasisPoints),
           attached: item.kind === "material" && item.parentItemId !== null,
+          variantGroup: readVariantGroup(item.variantGroup),
+          variantGroupLabel: variantGroupLabel(item.variantGroup),
           totalLabel: formatRub(item.totalMinor),
         })),
       })),
@@ -513,6 +538,7 @@ const intentSchema = z.enum([
   "delete",
   "save-meta",
   "set-adjustment",
+  "set-variant",
   "add-section",
   "rename-section",
   "delete-section",
@@ -610,6 +636,30 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       }
 
       return ok("Скидка сохранена.");
+    }
+
+    case "set-variant": {
+      const variant = formData.get("variant");
+
+      if (!isBudgetVariant(variant)) {
+        return badRequest("Выберите вариант бюджета.");
+      }
+
+      const outcome = await setEstimateVariant(user.id, params.id, variant);
+
+      if (!outcome.ok) {
+        if (outcome.reason === "not_found") notFound();
+
+        return data(
+          {
+            error:
+              "Вариант зафиксирован согласованием. Чтобы предложить другой вариант, сохраните новую версию и отправьте её заказчику.",
+          },
+          { status: 409 },
+        );
+      }
+
+      return ok("Вариант «" + budgetVariantLabel(variant) + "» выбран.");
     }
 
     case "add-section": {
@@ -1075,6 +1125,8 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
     itemSuggestions,
     unitOptions,
     share,
+    variants,
+    variantLocked,
     priceItems,
     revisions,
     photos,
@@ -1105,6 +1157,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
         intent === "create-object" ||
         intent === "rename-section" ||
         intent === "set-adjustment" ||
+        intent === "set-variant" ||
         intent === "insert-price-item" ||
         intent === "create-package-from-section" ||
         intent === "create-package-from-items" ||
@@ -1171,12 +1224,28 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
   const helperSections = estimate.sections.map((section) => ({
     items: section.items.map((item) => {
       const draft = drafts[item.id];
+      // A line from another offer stays in the editor so it can be edited, but
+      // contributes nothing to this variant's optimistic total. The server
+      // applies the same rule in one read; keeping the order means the line
+      // labels stay aligned with the rows.
+      const included = lineAppliesToVariant(
+        { kind: item.kind, variantGroup: item.variantGroup },
+        estimate.activeVariant,
+      );
 
       return {
-        quantityMilli: quantities.get(item.id) ?? item.quantityMilli,
-        unitPriceMinor: draft?.unitPriceMinor ?? item.unitPriceMinor,
-        costPriceMinor: draft?.costPriceMinor ?? item.costPriceMinor,
-        clientVisible: draft?.clientVisible ?? item.clientVisible,
+        quantityMilli: included
+          ? (quantities.get(item.id) ?? item.quantityMilli)
+          : 0,
+        unitPriceMinor: included
+          ? (draft?.unitPriceMinor ?? item.unitPriceMinor)
+          : 0,
+        costPriceMinor: included
+          ? (draft?.costPriceMinor ?? item.costPriceMinor)
+          : 0,
+        clientVisible: included
+          ? (draft?.clientVisible ?? item.clientVisible)
+          : false,
       };
     }),
   }));
@@ -1190,12 +1259,19 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
     // accepted numbers instead of taking the whole page down.
     totals = computeEstimateMoney(
       estimate.sections.map((section) => ({
-        items: section.items.map((item) => ({
-          quantityMilli: item.quantityMilli,
-          unitPriceMinor: item.unitPriceMinor,
-          costPriceMinor: item.costPriceMinor,
-          clientVisible: item.clientVisible,
-        })),
+        items: section.items.map((item) => {
+          const included = lineAppliesToVariant(
+            { kind: item.kind, variantGroup: item.variantGroup },
+            estimate.activeVariant,
+          );
+
+          return {
+            quantityMilli: included ? item.quantityMilli : 0,
+            unitPriceMinor: included ? item.unitPriceMinor : 0,
+            costPriceMinor: included ? item.costPriceMinor : 0,
+            clientVisible: included ? item.clientVisible : false,
+          };
+        }),
       })),
       estimate.adjustment,
     );
@@ -1367,6 +1443,12 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
           ) : null}
 
           <OfflineDraftBanner />
+
+          <BudgetVariantPanel
+            action={actionPath}
+            variants={variants}
+            locked={variantLocked}
+          />
 
           <Paper withBorder p="md" radius="md">
             <Stack gap="xs">

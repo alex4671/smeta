@@ -297,6 +297,11 @@ export const pricePackageItem = sqliteTable(
     clientVisible: integer("client_visible", { mode: "boolean" })
       .default(true)
       .notNull(),
+    /**
+     * standard | comfort | premium for a material or free line; null is a
+     * common line. Insertion copies this snapshot into the estimate line.
+     */
+    variantGroup: text("variant_group"),
     position: integer("position").default(0).notNull(),
     createdAt: createdAt(),
   },
