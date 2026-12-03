@@ -6,10 +6,27 @@ export type EditorRevision = {
   number: number;
   /** Optional author note; empty when the version has only its number. */
   note: string;
-  kind: "manual" | "send" | "restore";
+  kind: "manual" | "send" | "approval" | "restore";
   authorName: string;
   createdAtLabel: string;
   totalLabel: string;
+};
+
+/** One approval-evidence row; labels are already formatted for the owner. */
+export type EditorApproval = {
+  id: string;
+  kind: "approved" | "rejected" | "question";
+  kindLabel: string;
+  createdAtLabel: string;
+  approvedAtLabel: string | null;
+  revisionNumber: number;
+  name: string;
+  phone: string;
+  email: string | null;
+  comment: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  consentVersion: string;
 };
 
 export type EditorActionData = {

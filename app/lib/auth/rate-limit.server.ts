@@ -59,9 +59,11 @@ export const SHARE_RATE_LIMITS = {
   pdfByViewer: { limit: 30, windowMs: 10 * 60_000 },
   /** A page renders a grid, so one view can read many photo URLs. */
   photoByViewer: { limit: 600, windowMs: 10 * 60_000 },
+  /** The public approval form: one decision per visit, not a page render. */
+  actionByViewer: { limit: 10, windowMs: 10 * 60_000 },
 } satisfies Record<string, RateLimitRule>;
 
-export type ShareRateLimitScope = "page" | "pdf" | "photo";
+export type ShareRateLimitScope = "page" | "pdf" | "photo" | "action";
 
 /** Keep a hostile oversized token from becoming a huge bucket key. */
 const MAX_SHARE_KEY_TOKEN_LENGTH = 64;
@@ -81,7 +83,9 @@ export function consumeShareRateLimit(
       ? SHARE_RATE_LIMITS.pageByViewer
       : scope === "pdf"
         ? SHARE_RATE_LIMITS.pdfByViewer
-        : SHARE_RATE_LIMITS.photoByViewer;
+        : scope === "photo"
+          ? SHARE_RATE_LIMITS.photoByViewer
+          : SHARE_RATE_LIMITS.actionByViewer;
   const boundedToken = token.slice(0, MAX_SHARE_KEY_TOKEN_LENGTH);
 
   return consumeRateLimit(

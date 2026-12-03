@@ -1,8 +1,15 @@
 import type { Route } from "./+types/_app.estimates_.$id.pdf";
 import { requireUser } from "../lib/auth/session.server";
 import { getEntitlements } from "../lib/billing/entitlement.server";
+import {
+  getApprovedApprovalForRevision,
+  getLatestApprovedApproval,
+} from "../lib/estimates/approval.server";
 import { getEstimateForUser } from "../lib/estimates/estimates.server";
-import { getEstimateRevisionForUser } from "../lib/estimates/revisions.server";
+import {
+  getEstimateRevisionForUser,
+  getLatestEstimateRevisionRow,
+} from "../lib/estimates/revisions.server";
 import { revisionSnapshotToPdfSource } from "../lib/estimates/revisions";
 import { pdfAccessFromEntitlements } from "../lib/estimates/pdf-access";
 import {
@@ -47,7 +54,10 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   // ?revision=<id> renders the immutable snapshot instead of the live rows.
   // This is the seam the approval record uses; the access check is the same.
   const revisionId = new URL(request.url).searchParams.get("revision");
+  const latestRevision = await getLatestEstimateRevisionRow(params.id);
+  const latestApproved = await getLatestApprovedApproval(user.id, params.id);
   let document: PdfEstimateSource = estimate;
+  let approvalForView = null;
 
   if (revisionId) {
     const revision = await getEstimateRevisionForUser(
@@ -64,6 +74,16 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     }
 
     document = revisionSnapshotToPdfSource(revision.snapshot);
+    approvalForView = await getApprovedApprovalForRevision(
+      user.id,
+      params.id,
+      revisionId,
+    );
+  } else if (
+    latestApproved &&
+    latestApproved.revisionId === latestRevision?.id
+  ) {
+    approvalForView = latestApproved;
   }
 
   const profile = await getProfileForUser(user.id);
@@ -72,6 +92,9 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     document,
     profile,
     pdfAccessFromEntitlements(entitlements),
+    approvalForView?.approvedAt
+      ? { approvedAt: approvalForView.approvedAt }
+      : null,
   );
   const buffer = await renderEstimatePdf(view);
   const filename = estimatePdfFilename(document);

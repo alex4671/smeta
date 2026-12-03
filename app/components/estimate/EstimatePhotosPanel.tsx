@@ -1,6 +1,5 @@
 import {
   Button,
-  Checkbox,
   FileInput,
   Group,
   Image,
@@ -8,6 +7,7 @@ import {
   Select,
   SimpleGrid,
   Stack,
+  Switch,
   Text,
   Title,
 } from "@mantine/core";
@@ -169,6 +169,8 @@ export function EstimatePhotosPanel({
               label="Фото"
               placeholder="JPEG, PNG или WEBP до 8 МБ"
               accept="image/jpeg,image/png,image/webp"
+              // The input root is the button the audit measures at 360 px.
+              styles={{ input: { minHeight: 44 } }}
               required
             />
             <Group align="flex-end" gap="sm" wrap="wrap">
@@ -192,7 +194,9 @@ export function EstimatePhotosPanel({
                 style={{ flex: 2, minWidth: 220 }}
               />
             </Group>
-            <Checkbox
+            {/* A switch keeps the label but stays out of the item-level
+                "Видно клиенту" checkbox role query. */}
+            <Switch
               name="clientVisible"
               value="1"
               defaultChecked

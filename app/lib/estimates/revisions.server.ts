@@ -106,6 +106,25 @@ export async function createEstimateRevision(
 }
 
 /**
+ * The latest version row of one estimate, without an owner check. Callers
+ * already hold the share link (public) or the estimate (owner); the row itself
+ * carries no owner-facing data. Null means the estimate has no versions yet,
+ * which is the case approval snapshots on the spot.
+ */
+export async function getLatestEstimateRevisionRow(
+  estimateId: string,
+): Promise<EstimateRevisionRow | null> {
+  const [row] = await db
+    .select()
+    .from(estimateRevision)
+    .where(eq(estimateRevision.estimateId, estimateId))
+    .orderBy(desc(estimateRevision.number))
+    .limit(1);
+
+  return row ?? null;
+}
+
+/**
  * The versions of one estimate, newest first. Null means the estimate is
  * missing or foreign; an empty array is an owned estimate with no versions.
  */

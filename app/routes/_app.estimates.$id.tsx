@@ -1,4 +1,5 @@
 import {
+  Badge,
   Button,
   Container,
   Group,
@@ -31,6 +32,7 @@ import {
   ITEM_UNIT_LIST_ID,
 } from "../components/estimate/EstimateItemRow";
 import { EstimateMetaForm } from "../components/estimate/EstimateMetaForm";
+import { EstimateApprovalPanel } from "../components/estimate/EstimateApprovalPanel";
 import { EstimatePhotosPanel } from "../components/estimate/EstimatePhotosPanel";
 import { EstimateSectionCard } from "../components/estimate/EstimateSectionCard";
 import { EstimateVersionsPanel } from "../components/estimate/EstimateVersionsPanel";
@@ -41,6 +43,8 @@ import { Notification } from "../components/Notification";
 import { requireUser } from "../lib/auth/session.server";
 import { appLink } from "../lib/auth/urls";
 import { estimatePaywallFrom } from "../lib/estimates/access-view";
+import { listEstimateApprovals } from "../lib/estimates/approval.server";
+import { approvalKindLabel } from "../lib/estimates/approval";
 import { EstimateLimitError } from "../lib/estimates/estimate-access.server";
 import {
   addItem,
@@ -71,6 +75,11 @@ import {
   restoreEstimateRevision,
 } from "../lib/estimates/revisions.server";
 import { listHistorySuggestions } from "../lib/estimates/history.server";
+import {
+  estimateStatusLabel,
+  type EstimateStatus,
+} from "../lib/estimates/status";
+import { moveEstimateStatus } from "../lib/estimates/status.server";
 import {
   COMMON_UNITS,
   formatDateInput,
@@ -142,6 +151,34 @@ function notFound(): never {
     status: 404,
     statusText: "Not Found",
   });
+}
+
+function dateTimeLabel(value: Date): string {
+  const hours = String(value.getUTCHours()).padStart(2, "0");
+  const minutes = String(value.getUTCMinutes()).padStart(2, "0");
+
+  return formatRuDate(value) + ", " + hours + ":" + minutes + " UTC";
+}
+
+function statusBadgeColor(status: EstimateStatus): string {
+  switch (status) {
+    case "draft":
+      return "gray";
+    case "sent":
+      return "blue";
+    case "viewed":
+      return "cyan";
+    case "approved":
+      return "green";
+    case "in_progress":
+      return "indigo";
+    case "completed":
+      return "teal";
+    case "rejected":
+      return "red";
+    case "archived":
+      return "gray";
+  }
 }
 
 function badRequest(error: string) {
@@ -289,16 +326,38 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   // Another user's row and a missing row are deliberately the same answer.
   if (!estimate) notFound();
 
-  const [share, history, priceList, revisionEntries, photoRows] =
+  const [share, history, priceList, revisionEntries, photoRows, approvalRows] =
     await Promise.all([
       getShareLinkStatus(user.id, params.id),
       listHistorySuggestions(user.id),
       listPriceItems(user.id),
       listEstimateRevisions(user.id, params.id),
       listPhotosForEstimate(user.id, params.id),
+      listEstimateApprovals(user.id, params.id),
     ]);
 
   return {
+    statusLabel: estimateStatusLabel(estimate.status),
+    statusColor: statusBadgeColor(estimate.status),
+    approvals: (approvalRows ?? []).map((approval) => ({
+      id: approval.id,
+      kind: approval.kind as "approved" | "rejected" | "question",
+      kindLabel: approvalKindLabel(
+        approval.kind as "approved" | "rejected" | "question",
+      ),
+      createdAtLabel: dateTimeLabel(approval.createdAt),
+      approvedAtLabel: approval.approvedAt
+        ? dateTimeLabel(approval.approvedAt)
+        : null,
+      revisionNumber: approval.revisionNumber,
+      name: approval.name,
+      phone: approval.phone,
+      email: approval.email,
+      comment: approval.comment,
+      ipAddress: approval.ipAddress,
+      userAgent: approval.userAgent,
+      consentVersion: approval.consentVersion,
+    })),
     photos: (photoRows ?? []).map((photo) => {
       const kind = normalizePhotoKind(photo.kind);
 
@@ -324,7 +383,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
             ? ("send" as const)
             : revision.kind === "restore"
               ? ("restore" as const)
-              : ("manual" as const),
+              : revision.kind === "approval"
+                ? ("approval" as const)
+                : ("manual" as const),
         authorName,
         createdAtLabel: formatRuDate(revision.createdAt),
         totalLabel: formatRub(snapshot.totals.totalMinor),
@@ -702,6 +763,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
       if (!issued) notFound();
 
+      // Sharing is sending: the public page needs the sent phase before its
+      // first open can move the estimate to viewed and approval can apply.
+      await moveEstimateStatus(user.id, params.id, "send");
+
       // The full URL is returned once: only the token hash is stored, so the
       // editor cannot reconstruct it after this response.
       return data({
@@ -836,6 +901,9 @@ export default function EstimateEditor(props: Route.ComponentProps) {
 
 function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
   const {
+    statusLabel,
+    statusColor,
+    approvals,
     estimate,
     itemSuggestions,
     unitOptions,
@@ -1026,12 +1094,21 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
               <Title order={1} size="h3" style={{ overflowWrap: "anywhere" }}>
                 {estimate.title}
               </Title>
-              <Text c="dimmed" size="sm">
-                {estimate.number ? `№ ${estimate.number} · ` : null}
-                {estimate.documentDate
-                  ? `Дата ${formatRuDate(estimate.documentDate)}`
-                  : `Создана ${formatRuDate(estimate.createdAt)}`}
-              </Text>
+              <Group gap="xs" wrap="wrap">
+                <Badge
+                  color={statusColor}
+                  variant="light"
+                  data-testid="estimate-status"
+                >
+                  {statusLabel}
+                </Badge>
+                <Text c="dimmed" size="sm">
+                  {estimate.number ? `№ ${estimate.number} · ` : null}
+                  {estimate.documentDate
+                    ? `Дата ${formatRuDate(estimate.documentDate)}`
+                    : `Создана ${formatRuDate(estimate.createdAt)}`}
+                </Text>
+              </Group>
             </Stack>
 
             <Group gap="sm" wrap="wrap">
@@ -1205,6 +1282,14 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
 
           <AddSectionForm action={actionPath} />
 
+          <ShareLinkPanel
+            action={actionPath}
+            active={share.active}
+            actionData={actionData}
+          />
+
+          <EstimateApprovalPanel approvals={approvals} />
+
           <EstimatePhotosPanel
             action={actionPath}
             photos={photos}
@@ -1216,12 +1301,6 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                 name: item.name,
               })),
             }))}
-          />
-
-          <ShareLinkPanel
-            action={actionPath}
-            active={share.active}
-            actionData={actionData}
           />
 
           <EstimateVersionsPanel

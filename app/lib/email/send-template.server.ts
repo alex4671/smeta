@@ -15,6 +15,8 @@ type SendTemplateEmailOptions<T extends TemplateName> = {
   bcc?: SendEmailInput["bcc"];
   replyTo?: SendEmailInput["replyTo"];
   idempotencyKey?: string;
+  /** Uploaded Nightmail attachment ids; the PDF copy is the first caller. */
+  attachments?: SendEmailInput["attachments"];
 };
 
 function getFromAddress(from?: string): string {
@@ -47,6 +49,7 @@ export async function sendTemplateEmail<T extends TemplateName>(
     bcc,
     replyTo,
     idempotencyKey,
+    attachments,
   } = options;
   const rendered = await renderTemplate(template, props);
 
@@ -60,6 +63,7 @@ export async function sendTemplateEmail<T extends TemplateName>(
       subject: subject ?? rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      attachments,
     },
     { idempotencyKey },
   );

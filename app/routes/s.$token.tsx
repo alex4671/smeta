@@ -14,12 +14,24 @@ import {
 } from "@mantine/core";
 import IconDownload from "@tabler/icons-react/icons/IconDownload";
 import IconPhone from "@tabler/icons-react/icons/IconPhone";
+import { data } from "react-router";
 
 import type { Route } from "./+types/s.$token";
-import { consumeShareRateLimit } from "../lib/auth/rate-limit.server";
+import { PublicApprovalPanel } from "../components/estimate/PublicApprovalPanel";
+import { clientIp, consumeShareRateLimit } from "../lib/auth/rate-limit.server";
+import { appLink } from "../lib/auth/urls";
+import {
+  getApprovedApprovalForRevision,
+  getLatestApprovedApproval,
+  recordEstimateApproval,
+} from "../lib/estimates/approval.server";
+import { parseApprovalSubmission } from "../lib/estimates/approval";
 import { getEntitlements } from "../lib/billing/entitlement.server";
 import { getEstimateForUser } from "../lib/estimates/estimates.server";
-import { getEstimateRevisionForUser } from "../lib/estimates/revisions.server";
+import {
+  getEstimateRevisionForUser,
+  getLatestEstimateRevisionRow,
+} from "../lib/estimates/revisions.server";
 import { revisionSnapshotToPdfSource } from "../lib/estimates/revisions";
 import { pdfAccessFromEntitlements } from "../lib/estimates/pdf-access";
 import {
@@ -29,6 +41,7 @@ import {
   type PdfEstimateSource,
 } from "../lib/estimates/pdf-view";
 import { resolveShareLink } from "../lib/estimates/share-token.server";
+import { applyPublicEstimateStatus } from "../lib/estimates/status.server";
 import {
   PHOTO_KIND_ORDER,
   normalizePhotoKind,
@@ -36,7 +49,10 @@ import {
   photoKindLabel,
 } from "../lib/photos/photo-kind";
 import { listClientVisiblePhotos } from "../lib/photos/photos.server";
+import { emitNotification } from "../lib/notifications/outbox.server";
 import { getProfileForUser } from "../lib/profile/profile.server";
+import { isSameOriginRequest } from "../lib/security/same-origin.server";
+import { formatRuDate } from "../lib/utils/dates";
 
 /**
  * The customer's read-only page behind a share link. It never reads a session:
@@ -118,10 +134,38 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // The link cascades away with its estimate; a stray row is still a 404.
   if (!estimate) notFound();
 
+  // Opening the shared document is the customer's first event. A repeat is a
+  // no-op in the status machine and the notification outbox, so this stays
+  // cheap and never writes two "viewed" notices.
+  const viewed = await applyPublicEstimateStatus(share.estimateId, "view");
+
+  if (viewed.applied) {
+    try {
+      await emitNotification({
+        userId: share.userId,
+        eventType: "estimate.viewed",
+        objectId: share.estimateId,
+        payload: {
+          estimateTitle: estimate.title,
+          estimateUrl: appLink("/estimates/" + share.estimateId),
+          occurredAt: new Date().toISOString(),
+        },
+      });
+    } catch {
+      // A notification must never take the public page down.
+    }
+  }
+
   // A share link can point at one version (?revision=<id>); approval will use
   // the same lookup. Only versions of this shared estimate resolve.
   const revisionId = new URL(request.url).searchParams.get("revision");
+  const latestRevision = await getLatestEstimateRevisionRow(share.estimateId);
+  const latestApproved = await getLatestApprovedApproval(
+    share.userId,
+    share.estimateId,
+  );
   let document: PdfEstimateSource = estimate;
+  let approvalForView = null;
 
   if (revisionId) {
     const revision = await getEstimateRevisionForUser(
@@ -133,6 +177,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     if (!revision) notFound();
 
     document = revisionSnapshotToPdfSource(revision.snapshot);
+    approvalForView = await getApprovedApprovalForRevision(
+      share.userId,
+      share.estimateId,
+      revisionId,
+    );
+  } else if (
+    latestApproved &&
+    latestApproved.revisionId === latestRevision?.id
+  ) {
+    approvalForView = latestApproved;
   }
 
   const [profile, entitlements, photoRows] = await Promise.all([
@@ -140,6 +194,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     getEntitlements(share.userId),
     listClientVisiblePhotos(share.estimateId),
   ]);
+  const canDecide =
+    (estimate.status === "sent" || estimate.status === "viewed") &&
+    (!revisionId || revisionId === latestRevision?.id);
 
   const photos = photoRows.map((photo) => {
     const kind = normalizePhotoKind(photo.kind);
@@ -159,13 +216,113 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   return {
     token: params.token,
+    status: estimate.status,
+    rejectionReason: estimate.rejectionReason,
+    canDecide,
+    pdfHref:
+      "/s/" +
+      params.token +
+      "/pdf" +
+      (revisionId ? "?revision=" + encodeURIComponent(revisionId) : ""),
+    approval:
+      approvalForView?.approvedAt !== null &&
+      approvalForView?.approvedAt !== undefined
+        ? {
+            approvedAtLabel: formatRuDate(approvalForView.approvedAt),
+            revisionNumber: approvalForView.revisionNumber,
+          }
+        : null,
     estimate: buildEstimatePdfView(
       document,
       profile,
       pdfAccessFromEntitlements(entitlements),
+      approvalForView?.approvedAt
+        ? { approvedAt: approvalForView.approvedAt }
+        : null,
     ),
     photoGroups,
+    clientName: estimate.clientName,
+    clientPhone: estimate.clientPhone,
   };
+}
+
+/**
+ * The customer's one public write. The token is the credential, but the action
+ * still verifies the method, the origin and a per-IP-and-token rate limit, then
+ * lets the domain module build every piece of evidence from server values.
+ */
+export async function action({ request, params }: Route.ActionArgs) {
+  if (request.method.toUpperCase() !== "POST") {
+    return new Response("Метод не поддерживается.", {
+      status: 405,
+      headers: { ...SHARE_PAGE_HEADERS, Allow: "POST" },
+    });
+  }
+
+  if (!isSameOriginRequest(request)) {
+    return new Response("Запрос с другого сайта отклонён.", {
+      status: 403,
+      headers: SHARE_PAGE_HEADERS,
+    });
+  }
+
+  const limit = consumeShareRateLimit("action", request, params.token);
+
+  if (!limit.allowed) throw tooManyRequests(limit.retryAfterSeconds);
+
+  const share = await resolveShareLink(params.token);
+
+  if (!share) notFound();
+
+  const formData = await request.formData();
+  const submission = parseApprovalSubmission(formData.get("intent"), formData);
+
+  if (!submission.ok) {
+    return data({ error: submission.error }, { status: 400 });
+  }
+
+  const result = await recordEstimateApproval({
+    ...submission.value,
+    userId: share.userId,
+    estimateId: share.estimateId,
+    ipAddress: clientIp(request),
+    userAgent: request.headers.get("user-agent"),
+    shareToken: params.token,
+  });
+
+  if (!result.ok) {
+    if (result.reason === "not_found") notFound();
+
+    if (result.reason === "invalid_transition") {
+      return data(
+        {
+          error:
+            "Смета уже согласована, отклонена или ещё не отправлена на согласование.",
+        },
+        { status: 409 },
+      );
+    }
+
+    return data(
+      { error: "Не удалось сохранить согласование. Попробуйте ещё раз." },
+      { status: 409 },
+    );
+  }
+
+  if (!result.created) {
+    return data({ ok: "Смета уже согласована.", emailed: false });
+  }
+
+  const messages: Record<typeof submission.value.kind, string> = {
+    approved: "Смета согласована.",
+    rejected: "Смета отклонена. Исполнитель увидит причину.",
+    question: "Вопрос отправлен исполнителю.",
+  };
+
+  return data({
+    ok: messages[submission.value.kind],
+    emailed: result.emailed,
+  });
 }
 
 type NumberedItem = EstimatePdfView["sections"][number]["items"][number];
@@ -213,7 +370,18 @@ function Field({ label, value }: { label: string; value: string }) {
 }
 
 export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
-  const { token, estimate, photoGroups } = loaderData;
+  const {
+    token,
+    status,
+    rejectionReason,
+    canDecide,
+    pdfHref,
+    approval,
+    estimate,
+    photoGroups,
+    clientName,
+    clientPhone,
+  } = loaderData;
   const { contractor } = estimate;
   const callHref = contractor.phone ? telHref(contractor.phone) : null;
   const subtitle = [
@@ -261,7 +429,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
             <Group gap="sm" wrap="wrap">
               <Button
                 component="a"
-                href={"/s/" + token + "/pdf"}
+                href={pdfHref}
                 leftSection={<IconDownload size={18} stroke={2} />}
                 style={{ minHeight: 44 }}
               >
@@ -413,6 +581,16 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
             </Group>
           </Stack>
         </Paper>
+
+        <PublicApprovalPanel
+          action={"/s/" + token}
+          status={status}
+          rejectedReason={rejectionReason}
+          approval={approval}
+          canDecide={canDecide}
+          clientName={clientName}
+          clientPhone={clientPhone}
+        />
 
         {estimate.note ? (
           <Paper withBorder p="md" radius="md">

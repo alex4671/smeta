@@ -82,6 +82,46 @@ export async function sendNotificationEventEmail(input: {
       return;
     }
 
+    case "estimate.rejected": {
+      const payload =
+        input.payload as NotificationPayloads["estimate.rejected"];
+
+      await sendTemplateEmail({
+        template: "estimate-rejected",
+        to,
+        idempotencyKey: key,
+        props: {
+          name,
+          estimateTitle: payload.estimateTitle,
+          estimateUrl: payload.estimateUrl,
+          reason: payload.reason,
+          clientName: payload.clientName,
+          rejectedAt: dateLabel(payload.occurredAt),
+        },
+      });
+      return;
+    }
+
+    case "estimate.question": {
+      const payload =
+        input.payload as NotificationPayloads["estimate.question"];
+
+      await sendTemplateEmail({
+        template: "estimate-question",
+        to,
+        idempotencyKey: key,
+        props: {
+          name,
+          estimateTitle: payload.estimateTitle,
+          estimateUrl: payload.estimateUrl,
+          comment: payload.comment,
+          clientName: payload.clientName,
+          askedAt: dateLabel(payload.occurredAt),
+        },
+      });
+      return;
+    }
+
     case "payment.received": {
       const payload = input.payload as NotificationPayloads["payment.received"];
 
@@ -162,6 +202,37 @@ export function digestItemForEvent(
           ". Сумма: " +
           approved.amountLabel +
           ".",
+      };
+    }
+
+    case "estimate.rejected": {
+      const rejected = payload as NotificationPayloads["estimate.rejected"];
+
+      return {
+        heading: "Смета отклонена",
+        body:
+          "Смету «" +
+          rejected.estimateTitle +
+          "» отклонили " +
+          dateLabel(rejected.occurredAt) +
+          ". Причина: " +
+          rejected.reason +
+          ".",
+      };
+    }
+
+    case "estimate.question": {
+      const question = payload as NotificationPayloads["estimate.question"];
+
+      return {
+        heading: "Вопрос по смете",
+        body:
+          "По смете «" +
+          question.estimateTitle +
+          "» задали вопрос " +
+          dateLabel(question.occurredAt) +
+          ": " +
+          question.comment,
       };
     }
 

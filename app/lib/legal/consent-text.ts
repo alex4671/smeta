@@ -7,3 +7,13 @@ export const AUTOPAYMENT_CONSENT_TEXT =
 
 export const PERSONAL_DATA_CONSENT_TEXT =
   "Я согласен на обработку моих персональных данных для работы сервиса и оформления подписки, включая передачу данных, необходимых для проведения платежей и формирования чеков, в ЮKassa, на условиях Политики конфиденциальности.";
+
+/**
+ * The exact words the customer accepts when approving, rejecting or asking a
+ * question about an estimate. The approval record stores this text and its
+ * version, never a value sent by the browser.
+ */
+export const ESTIMATE_APPROVAL_CONSENT_VERSION = "2026-12-03";
+
+export const ESTIMATE_APPROVAL_CONSENT_TEXT =
+  "Я согласен на обработку моих персональных данных (имя, телефон и, если указан, адрес электронной почты) для рассмотрения и согласования сметы, а также подтверждаю, что ознакомился с условиями сметы и Политикой конфиденциальности.";
