@@ -213,6 +213,14 @@ export default function Estimates({
               >
                 Собрать смету с ИИ
               </Button>
+              <Button
+                component={Link}
+                to="/audit"
+                variant="default"
+                style={{ minHeight: 44 }}
+              >
+                Проверить смету
+              </Button>
             </Group>
           ) : null}
         </Group>

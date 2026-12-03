@@ -11,10 +11,16 @@ import { generateText, Output, type LanguageModelUsage } from "ai";
 import { createDeepSeek } from "@ai-sdk/deepseek";
 
 import {
+  AI_AUDIT_MAX_GAPS,
+  AI_AUDIT_MAX_QUESTIONS,
   AI_MAX_LINES,
   AI_MAX_QUESTIONS,
+  auditObjectSchema,
   draftObjectSchema,
+  parseAuditContent,
   parseDraftContent,
+  type AiAuditDocument,
+  type AiAuditResponse,
   type AiDraftInput,
   type AiDraftResponse,
   type AiProvider,
@@ -55,6 +61,33 @@ function userPrompt(input: AiDraftInput): string {
       : "Уточняющих ответов пока нет.",
     "Прайс-лист (только id, вид, название, единица, категория):",
     compactCatalogue(input),
+  ].join("\n\n");
+}
+
+const AUDIT_SYSTEM_PROMPT = [
+  "Ты проверяешь смету частной строительной бригады.",
+  "Задача: задать подрядчику уточняющие вопросы и назвать возможные пропуски.",
+  "Верни только JSON с полями gaps и questions.",
+  "Правила:",
+  "1. НИКОГДА не называй цены, суммы, проценты и расценки: в отчёте деньги берутся только из прайса и регионального индекса.",
+  "2. Не повторяй уже известные находки из factKinds и assumptionKinds.",
+  "3. Не добавляй имена, телефоны, адреса и другие персональные данные.",
+  "4. gaps — до " +
+    AI_AUDIT_MAX_GAPS +
+    ", questions — до " +
+    AI_AUDIT_MAX_QUESTIONS +
+    ".",
+  "5. Пиши коротко и по-русски, без выдуманных работ и объёмов.",
+].join("\n");
+
+function auditUserPrompt(input: AiAuditDocument): string {
+  return [
+    "Строки сметы (номер, название, единица, количество в тысячных, раздел, позиция прайса):",
+    JSON.stringify(input.lines),
+    input.regionName ? "Регион: " + input.regionName : "Регион не указан.",
+    "Уже найдено (не повторяй):",
+    "факты: " + (input.factKinds.join(", ") || "нет"),
+    "предположения: " + (input.assumptionKinds.join(", ") || "нет"),
   ].join("\n\n");
 }
 
@@ -112,9 +145,32 @@ export function createDeepSeekProvider(
       supported: false,
       reason: "AI-импорт прайса появится в отдельном тикете.",
     }),
-    auditEstimate: async () => ({
-      supported: false,
-      reason: "ИИ-проверка сметы появится в отдельном тикете.",
-    }),
+    async auditEstimate(
+      input,
+    ): Promise<AiAuditResponse | { supported: false; reason: string }> {
+      if (!input.audit) {
+        return {
+          supported: false,
+          reason: "Для проверки нужен разобранный документ.",
+        };
+      }
+
+      const result = await generateText({
+        model: deepseek(config.model),
+        system: AUDIT_SYSTEM_PROMPT,
+        prompt: auditUserPrompt(input.audit),
+        temperature: 0.2,
+        maxRetries: 1,
+        timeout: config.requestTimeoutMs,
+        output: Output.object({ schema: auditObjectSchema }),
+        providerOptions: { deepseek: { thinking: { type: "disabled" } } },
+      });
+      const parsed = parseAuditContent(result.output);
+
+      return {
+        ...parsed,
+        usage: usageFrom(result.usage),
+      };
+    },
   };
 }

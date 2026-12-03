@@ -24,6 +24,7 @@ export const ENTITLEMENT_FEATURES = [
   "contractorLogo",
   "variants",
   "materials",
+  "aiAuditReport",
   "approval",
   "act",
   "payments",
@@ -42,6 +43,8 @@ export type EntitlementLimits = {
   estimates: number | null;
   users: number;
   aiDraftsPerMonth: number;
+  /** Paid full inspections; the free summary is rate-limited, not counted. */
+  aiAuditsPerMonth: number;
 };
 
 export type Entitlements = {
@@ -64,6 +67,7 @@ const FREE_FEATURES: Record<EntitlementFeature, boolean> = {
   contractorLogo: false,
   variants: false,
   materials: false,
+  aiAuditReport: false,
   approval: false,
   act: false,
   payments: false,
@@ -82,6 +86,7 @@ const START_FEATURES: Record<EntitlementFeature, boolean> = {
   pdfWithoutAttribution: true,
   contractorLogo: true,
   proWorkspace: true,
+  aiAuditReport: true,
 };
 
 const PRO_FEATURES: Record<EntitlementFeature, boolean> = {
@@ -109,19 +114,39 @@ const BUSINESS_FEATURES: Record<EntitlementFeature, boolean> = {
 const TIERS: Record<Exclude<PlanTier, "free">, TierDefinition> = {
   start: {
     features: START_FEATURES,
-    limits: { estimates: null, users: 1, aiDraftsPerMonth: 50 },
+    limits: {
+      estimates: null,
+      users: 1,
+      aiDraftsPerMonth: 50,
+      aiAuditsPerMonth: 20,
+    },
   },
   pro: {
     features: PRO_FEATURES,
-    limits: { estimates: null, users: 1, aiDraftsPerMonth: 200 },
+    limits: {
+      estimates: null,
+      users: 1,
+      aiDraftsPerMonth: 200,
+      aiAuditsPerMonth: 50,
+    },
   },
   team: {
     features: TEAM_FEATURES,
-    limits: { estimates: null, users: 5, aiDraftsPerMonth: 500 },
+    limits: {
+      estimates: null,
+      users: 5,
+      aiDraftsPerMonth: 500,
+      aiAuditsPerMonth: 150,
+    },
   },
   business: {
     features: BUSINESS_FEATURES,
-    limits: { estimates: null, users: 20, aiDraftsPerMonth: 1_500 },
+    limits: {
+      estimates: null,
+      users: 20,
+      aiDraftsPerMonth: 1_500,
+      aiAuditsPerMonth: 500,
+    },
   },
 };
 
@@ -141,7 +166,12 @@ export function freeEntitlements(): Entitlements {
     tier: "free",
     planId: null,
     features: { ...FREE_FEATURES },
-    limits: { estimates: 3, users: 1, aiDraftsPerMonth: 3 },
+    limits: {
+      estimates: 3,
+      users: 1,
+      aiDraftsPerMonth: 3,
+      aiAuditsPerMonth: 0,
+    },
   };
 }
 

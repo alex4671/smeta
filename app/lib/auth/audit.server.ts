@@ -30,7 +30,10 @@ export type AuthAuditEvent =
   | "account.notifications-updated"
   | "account.session-revoked"
   | "account.other-sessions-revoked"
-  | "account.deleted";
+  | "account.deleted"
+  | "audit.created"
+  | "audit.signup-completed"
+  | "audit.full-opened";
 
 export function audit(
   event: AuthAuditEvent,

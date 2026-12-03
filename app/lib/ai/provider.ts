@@ -85,9 +85,51 @@ export type AiParsePriceListInput = {
   bytes: Uint8Array;
 };
 
-export type AiAuditEstimateInput = {
-  estimateId: string;
+/**
+ * A line handed to the audit provider. It intentionally has no price, client,
+ * phone or address: the model is asked for questions and possible gaps, while
+ * every money figure in the report comes from the owner's catalogue or the
+ * regional index on the server.
+ */
+export type AiAuditLine = {
+  rowNumber: number;
+  name: string;
+  unit: string;
+  quantityMilli: number;
+  section: string;
+  /** The catalogue position the line matched, when there is one. */
+  catalogueName: string | null;
 };
+
+export type AiAuditDocument = {
+  regionName: string | null;
+  lines: AiAuditLine[];
+  /** Already-known finding kinds, so the model does not repeat them blindly. */
+  factKinds: string[];
+  assumptionKinds: string[];
+};
+
+export type AiAuditEstimateInput = {
+  /** Legacy placeholder call; no document means "not supported". */
+  estimateId?: string;
+  audit?: AiAuditDocument;
+};
+
+export type AiAuditGap = {
+  name: string;
+  reason: string;
+  lineRefs: number[];
+};
+
+export type AiAuditResponse = {
+  /** Optional for the stopped-placeholder test, absent on a real answer. */
+  supported?: true;
+  gaps: AiAuditGap[];
+  questions: string[];
+  usage: AiDraftUsage;
+};
+
+export type AiAuditResult = AiAuditResponse | AiUnsupportedResult;
 
 /**
  * The one interface the route and the logger use. A future ticket may add
@@ -98,7 +140,7 @@ export interface AiProvider {
   model: string;
   draftEstimate(input: AiDraftInput): Promise<AiDraftResponse>;
   parsePriceList(input: AiParsePriceListInput): Promise<AiUnsupportedResult>;
-  auditEstimate(input: AiAuditEstimateInput): Promise<AiUnsupportedResult>;
+  auditEstimate(input: AiAuditEstimateInput): Promise<AiAuditResult>;
 }
 
 export const AI_TITLE_MAX = 200;
@@ -226,4 +268,59 @@ export function mapDraftResponse(
     lines,
     usage: response.usage,
   };
+}
+
+/** More than five possible gaps would read as a rewrite, not a review. */
+export const AI_AUDIT_MAX_GAPS = 5;
+export const AI_AUDIT_MAX_QUESTIONS = 6;
+export const AI_AUDIT_MAX_LINE_REFS = 20;
+
+const auditGapSchema = z.object({
+  name: z.string().trim().max(200).default(""),
+  reason: z.string().trim().max(500).default(""),
+  lineRefs: z
+    .array(z.coerce.number().int().min(0).max(1_000_000))
+    .max(AI_AUDIT_MAX_LINE_REFS)
+    .default([]),
+});
+
+/**
+ * The structured-output schema for an audit. There is no price, amount or
+ * cost field: a model cannot invent money because there is nowhere to put it.
+ */
+export const auditObjectSchema = z.object({
+  gaps: z.array(auditGapSchema).max(AI_AUDIT_MAX_GAPS).default([]),
+  questions: z
+    .array(z.string().trim().min(1).max(500))
+    .max(AI_AUDIT_MAX_QUESTIONS)
+    .default([]),
+});
+
+export function parseAuditContent(value: unknown): {
+  gaps: AiAuditGap[];
+  questions: string[];
+} {
+  const parsed = auditObjectSchema.parse(value);
+
+  return {
+    gaps: parsed.gaps.map((gap) => ({
+      name: gap.name,
+      reason: gap.reason,
+      lineRefs: [...new Set(gap.lineRefs)].slice(0, AI_AUDIT_MAX_LINE_REFS),
+    })),
+    questions: parsed.questions,
+  };
+}
+
+/** Validate a complete audit answer, including its accounting. */
+export function parseAuditResponse(value: unknown): AiAuditResponse {
+  const content = parseAuditContent(value);
+  const usage = z
+    .object({
+      inputTokens: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+      outputTokens: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    })
+    .parse((value as { usage?: unknown }).usage ?? {});
+
+  return { ...content, usage };
 }

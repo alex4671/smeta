@@ -8,6 +8,8 @@
  */
 import {
   AI_MAX_LINES,
+  type AiAuditDocument,
+  type AiAuditResponse,
   type AiDraftInput,
   type AiDraftResponse,
   type AiPriceItem,
@@ -355,6 +357,77 @@ export function localDraft(input: AiDraftInput): AiDraftResponse {
   };
 }
 
+/**
+ * The deterministic audit provider.
+ *
+ * The facts, duplicates and price comparisons already come from the audit
+ * engine, so this provider only adds the questions a contractor would ask.
+ * It never produces a price: its answer has no money field at all.
+ */
+export function localAudit(input: AiAuditDocument): AiAuditResponse {
+  const questions: string[] = [];
+  const names = input.lines.map((line) => normalize(line.name));
+  const hasMaterial = names.some((name) =>
+    /(материал|плитк|керамогранит|обои|краск|грунт|ламинат|плинтус|кабел|труб|гипсокартон)/u.test(
+      name,
+    ),
+  );
+  const hasPrep = names.some((name) =>
+    /(демонтаж|снос|разбор|штукатур|шпакл|стяжк|грунт)/u.test(name),
+  );
+  const hasUnit = input.lines.some((line) => line.unit.trim().length > 0);
+  const hasSection = input.lines.some((line) => line.section.trim().length > 0);
+
+  if (input.lines.length === 0) {
+    return {
+      gaps: [
+        {
+          name: "Пустая смета",
+          reason: "В документе нет ни одной строки для проверки.",
+          lineRefs: [],
+        },
+      ],
+      questions: [],
+      usage: { inputTokens: 0, outputTokens: 0 },
+    };
+  }
+
+  if (!hasMaterial) {
+    questions.push(
+      "Входят ли материалы в цену работ или их нужно добавить отдельными строками?",
+    );
+  }
+
+  if (!hasPrep) {
+    questions.push(
+      "Нужны ли демонтаж и подготовка поверхностей перед чистовыми работами?",
+    );
+  }
+
+  if (!hasUnit) {
+    questions.push("Уточните единицы измерения: за что указана цена?");
+  }
+
+  if (!hasSection) {
+    questions.push("Разделите работы по разделам или этапам?");
+  }
+
+  if (questions.length === 0) {
+    questions.push("Уточните сроки и условия оплаты по этой смете.");
+  }
+
+  const text = input.lines.map((line) => line.name + " " + line.unit).join(" ");
+
+  return {
+    gaps: [],
+    questions: questions.slice(0, 3),
+    usage: {
+      inputTokens: Math.ceil(text.length / 4),
+      outputTokens: Math.ceil(questions.join(" ").length / 4),
+    },
+  };
+}
+
 export function createLocalProvider(): AiProvider {
   return {
     id: "local",
@@ -364,9 +437,12 @@ export function createLocalProvider(): AiProvider {
       supported: false,
       reason: "AI-импорт прайса появится в отдельном тикете.",
     }),
-    auditEstimate: async () => ({
-      supported: false,
-      reason: "ИИ-проверка сметы появится в отдельном тикете.",
-    }),
+    auditEstimate: async (input) =>
+      input.audit
+        ? localAudit(input.audit)
+        : {
+            supported: false,
+            reason: "Для проверки нужен разобранный документ.",
+          },
   };
 }

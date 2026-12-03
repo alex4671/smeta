@@ -159,8 +159,10 @@ function shortError(error: unknown): string {
   return error.message.replace(/\s+/gu, " ").slice(0, 300);
 }
 
-async function recordAiCall(values: {
+export async function recordAiCall(values: {
   userId: string;
+  /** draft | audit; a future parse_price_list uses its own value. */
+  kind?: "draft" | "audit";
   provider: string;
   model: string;
   status: "ok" | "error";
@@ -176,7 +178,7 @@ async function recordAiCall(values: {
     .values({
       id: randomUUID(),
       userId: values.userId,
-      kind: "draft",
+      kind: values.kind ?? "draft",
       provider: values.provider,
       model: values.model,
       status: values.status,

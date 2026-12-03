@@ -110,6 +110,18 @@ export default function AppLayout() {
               </Anchor>
               <Anchor
                 component={Link}
+                to="/audit"
+                fw={500}
+                style={{
+                  minHeight: 44,
+                  display: "flex",
+                  alignItems: "center",
+                }}
+              >
+                Проверка
+              </Anchor>
+              <Anchor
+                component={Link}
                 to="/brigade"
                 fw={500}
                 style={{
