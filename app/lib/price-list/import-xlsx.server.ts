@@ -7,8 +7,6 @@
  * this adapter. Only the first worksheet is read: a price list is one table,
  * and silently concatenating sheets would invent rows the user cannot see.
  */
-import type ExcelJS from "exceljs";
-
 import type { ImportSheet } from "./import-sheet";
 
 function cellText(value: unknown): string {
@@ -37,19 +35,24 @@ function cellText(value: unknown): string {
   return "";
 }
 
-function trimmedHeaders(row: ExcelJS.Row, width: number): string[] {
-  const headers = Array.from({ length: width }, (_, index) =>
-    cellText(row.getCell(index + 1).value).trim(),
+function trimmedHeadersArray(headers: string[], width: number): string[] {
+  const cells = Array.from({ length: width }, (_, index) =>
+    (headers[index] ?? "").trim(),
   );
 
-  while (headers.length > 0 && headers[headers.length - 1] === "") {
-    headers.pop();
+  while (cells.length > 0 && cells[cells.length - 1] === "") {
+    cells.pop();
   }
 
-  return headers;
+  return cells;
 }
 
-export async function readXlsxSheet(bytes: Uint8Array): Promise<ImportSheet> {
+/**
+ * Every cell as text, including the first row. The estimate importer needs the
+ * raw rows because an old estimate often carries a title above its header; the
+ * price importer keeps using the first row as the header below.
+ */
+export async function readXlsxRows(bytes: Uint8Array): Promise<string[][]> {
   // ExcelJS is a large CommonJS graph. It is loaded only when an .xlsx is
   // actually parsed, so a CSV import and its tests never pay for it.
   const { default: ExcelJS } = await import("exceljs");
@@ -66,23 +69,37 @@ export async function readXlsxSheet(bytes: Uint8Array): Promise<ImportSheet> {
   if (!sheet) throw new Error("Книга не содержит ни одного листа.");
 
   const width = Math.max(sheet.columnCount, 1);
-  const headers = trimmedHeaders(sheet.getRow(1), width);
   const rows: string[][] = [];
 
-  for (let number = 2; number <= sheet.rowCount; number += 1) {
+  for (let number = 1; number <= sheet.rowCount; number += 1) {
     const row = sheet.getRow(number);
     const cells = Array.from({ length: width }, (_, index) =>
       cellText(row.getCell(index + 1).value),
     );
 
-    if (
-      cells.slice(0, Math.max(headers.length, 1)).every((cell) => cell === "")
-    ) {
-      continue;
-    }
-
+    // Blank rows are kept so a row number in the preview matches the row the
+    // user sees in Excel; the readers skip them when they build their table.
     rows.push(cells);
   }
 
-  return { headers, rows };
+  return rows;
+}
+
+export async function readXlsxSheet(bytes: Uint8Array): Promise<ImportSheet> {
+  const raw = await readXlsxRows(bytes);
+  const [headerRow = [], ...rows] = raw;
+  const width = Math.max(headerRow.length, 1);
+  const headers = trimmedHeadersArray(headerRow, width);
+
+  return {
+    headers,
+    rows: rows
+      .filter(
+        (cells) =>
+          !cells
+            .slice(0, Math.max(headers.length, 1))
+            .every((cell) => cell === ""),
+      )
+      .map((cells) => cells.slice(0, width)),
+  };
 }

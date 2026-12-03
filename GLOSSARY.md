@@ -560,6 +560,41 @@ token, and a foreign or hidden photo answers as missing. One owner may store
 up to the quota, counted across every estimate. Owned by
 `app/lib/photos/photos.server.ts`; the routes only adapt request and response.
 
+## Funnel analytics
+
+The internal read model behind `/analytics`: unique estimates that reached
+creation, first send, first public open, customer approval and a received
+estimate payment, plus the activation and money rates. The counts are SQL
+aggregates over product events and the domain tables; the page never loads the
+whole database into memory. A rate with a zero denominator is shown as «—», not
+as 0%, because an empty cohort says nothing. Time to the first estimate is
+measured from registration to the first estimate; D7 and D30 are a second
+estimate created within 7 or 30 days of the first, and only cohorts old enough
+for the window are counted. "Share with a link" is estimates with an issued
+share link over estimates created in the period. View → approval and approval →
+payment require the later event to follow the earlier one on the same estimate.
+Churn is paid subscriptions whose access ended in the trailing 30 days over paid
+subscriptions active at the start of that window. ARPU is monthly recurring
+revenue (annual plans divided by twelve) over active paid subscriptions.
+Access is the `ANALYTICS_OWNER_EMAILS` allowlist; a signed-in non-owner sees a 404. Owned by `app/lib/analytics/` and `app/routes/_app.analytics.tsx`.
+
+## Product event
+
+One append-only row in `product_event` that records a funnel step for one
+estimate: `estimate.created`, `estimate.sent`, `estimate.viewed`,
+`estimate.approved`, `estimate.payment_received` or
+`estimate.act_issued`. Only the owner id, the estimate id, the event time and a
+stable dedupe key are stored; a customer name, phone, email, address, IP or user
+agent never enters the table. Database triggers in migration 0039 write the
+events from the domain tables, so every creation path and every status write is
+covered without each route calling an emitter, and the migration backfills rows
+that already existed. `insert or ignore` on the unique dedupe key makes a
+repeated status write, a webhook retry or a second page open a no-op: a funnel
+step counts one event per subject. This is deliberately narrower than a share
+view: every opening is a `share_view` event, while the funnel keeps the first
+opening only. Owned by `app/lib/analytics/product-event.ts`,
+`app/lib/analytics/analytics.server.ts` and `app/lib/db/analytics-schema.ts`.
+
 ## Plan
 
 A purchasable price and interval in the server-owned catalogue: identifier,
@@ -599,6 +634,39 @@ past five rewards in thirty days are rejected with the evidence kept on the
 row. Codes are stable and generated once per account. Owned by
 `app/lib/growth/referral.ts` (rules) and `app/lib/growth/referral.server.ts`
 (codes, qualification and payout).
+
+## Procurement list
+
+The owner's shopping list for one estimate: every material line of the active
+budget variant with the quantity the estimate produces — the work quantity
+times the norm, increased by waste — grouped by supplier and then by category.
+The list is not a second copy of the estimate. A material line supplies its
+name, unit, quantity and planned purchase price on every read, while the
+decision row stores only the owner's mark: status, an optional manual quantity,
+the chosen supplier and a note. It is keyed by the line, so changing the work
+quantity keeps the mark, and deleting the line clears the key but keeps the row
+as «removed from the estimate» with its manual offers. The page is behind the
+authenticated shell and never reaches the customer's page, PDF or export.
+Owned by `app/lib/procurement/procurement.ts` (pure rules) and
+`app/lib/procurement/procurement.server.ts` (ownership and persistence).
+
+## Procurement status
+
+The named case of one purchase position: `needed` (default), `ordered`,
+`purchased` or `not_needed`. The stored column is free text, so an unknown
+value reads as `needed` rather than breaking the list. A status says what the
+owner decided; it never changes the estimate, its quantity or its client
+total.
+
+## Supplier offer
+
+One manually typed price for one procurement position: supplier, price per unit
+in kopeck and an optional note. Offers are a hand-kept comparison, not a shop
+integration — the page states that no store is parsed — and the cheapest
+distinct price is marked as the best one. Choosing an offer only fills the
+position's supplier; it does not rewrite the estimate's purchase price. Offers
+belong to the procurement position, so a deleted material keeps them in the
+removed section. Owned by the procurement module.
 
 ## Rate limit
 
@@ -818,6 +886,33 @@ normalized lines and the report, never the uploaded bytes, and is deleted after
 `app/lib/ai/audit-file.ts` (upload boundary),
 `app/lib/ai/audit.server.ts` (storage, quota and the provider call) and the
 `estimate_audit` table.
+
+## ИИ-импорт сметы
+
+One uploaded old estimate turned into a reviewed list of lines: name, unit,
+quantity and unit price. Only CSV and .xlsx are read; an old .xls, a PDF and a
+photo are refused with a sentence instead of a fake recognition. The AI seam
+receives only the header row — never the document rows, prices or a client's
+details — and returns column indexes; the server then reads every number from
+the user's own cells. Header labels are found by name, not position, so a
+title row above the table is tolerated, while a row with no known label is
+treated as data and never sent to the model.
+
+A preview row is `ok`, `duplicate` or `error`. A duplicate is either a
+catalogue position with the same owner, kind, normalized name and unit, or an
+earlier row in the same file; an error keeps its raw text and one plain
+reason. Only ticked rows are written, an error on a ticked row blocks the
+whole confirmation, and catalogue duplicates require an explicit skip or
+update when the price list is a target. The destinations are a new draft
+estimate, an existing draft estimate, the price list, or both; the same
+transaction writes them. The uploaded bytes are not stored: the job keeps the
+parsed rows, which are deleted on cancel, after a confirmed write, and after
+30 days. Each import is logged in `ai_call` with kind `estimate_import`,
+model, tokens, cost and whether it consumed `aiImportsPerMonth`; an
+unsupported format is refused before the provider and never charges the
+limit. Owned by `app/lib/ai/estimate-import.ts` (rules),
+`estimate-import.server.ts` (storage, quota and the write) and the
+`estimate_import_job`/`estimate_import_row` tables.
 
 ## Invoice
 
