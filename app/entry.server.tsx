@@ -9,6 +9,7 @@ import { renderToPipeableStream } from "react-dom/server";
 
 import { ensureEstimateImportScheduler } from "./lib/ai/estimate-import-scheduler.server";
 import { ensureBillingScheduler } from "./lib/billing/scheduler.server";
+import { ensureWebhookScheduler } from "./lib/integrations/webhook-scheduler.server";
 import { ensureNotificationScheduler } from "./lib/notifications/scheduler.server";
 import { ensurePriceImportScheduler } from "./lib/price-list/import-scheduler.server";
 import { ensurePriceIndexScheduler } from "./lib/price-index/scheduler.server";
@@ -26,6 +27,7 @@ export const streamTimeout = 5_000;
 export function boot(): void {
   ensureBillingScheduler("boot");
   ensureNotificationScheduler("boot");
+  ensureWebhookScheduler("boot");
   ensurePriceImportScheduler("boot");
   ensurePriceIndexScheduler("boot");
   ensureEstimateImportScheduler("boot");

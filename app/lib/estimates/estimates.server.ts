@@ -673,6 +673,58 @@ export async function listEstimatePage(
   return { items, total, page, pageSize: ESTIMATE_PAGE_SIZE, pageCount };
 }
 
+export type EstimateKeysetPage = {
+  items: EstimateSummary[];
+  /** Null when this page reached the end. */
+  next: { at: number; id: string } | null;
+};
+
+/**
+ * A keyset page for the public API. It uses the same summary select and the
+ * same SQL total as the list screen, so an integration and the UI cannot
+ * disagree about a total. The cursor is the last row's createdAt plus id;
+ * newest first, archived rows included unless a status filter says otherwise.
+ */
+export async function listEstimateSummariesKeyset(
+  userId: string,
+  filter: {
+    status?: EstimateStatus;
+    cursor?: { at: number; id: string } | null;
+    limit: number;
+  },
+): Promise<EstimateKeysetPage> {
+  const conditions: SQL[] = [eq(estimate.userId, userId)];
+
+  if (filter.status) conditions.push(eq(estimate.status, filter.status));
+
+  if (filter.cursor) {
+    const at = new Date(filter.cursor.at);
+
+    conditions.push(
+      or(
+        lt(estimate.createdAt, at),
+        and(eq(estimate.createdAt, at), lt(estimate.id, filter.cursor.id)),
+      )!,
+    );
+  }
+
+  const rows = await selectEstimateSummaries(
+    conditions,
+    "newest",
+    filter.limit + 1,
+  );
+  const page = rows.slice(0, filter.limit);
+  const last = page.at(-1);
+
+  return {
+    items: page,
+    next:
+      rows.length > filter.limit && last
+        ? { at: last.createdAt.getTime(), id: last.id }
+        : null,
+  };
+}
+
 /**
  * One estimate with its sections and lines, scoped to the owner. Null means
  * unknown or somebody else's row; the caller turns both into a 404.
