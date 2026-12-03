@@ -125,6 +125,28 @@ read is reachable only after the share token resolves. Owned by
 `messages.server.ts` (storage, idempotency and notification) and the
 `portal_message` table.
 
+## Customer language
+
+The language of one public visit — Russian, English, Turkish or Uzbek Latin.
+A customer opens a share link without an account, so the choice is not stored
+on a user row: `?lang=` selects it and the `smeta_locale` cookie remembers it
+for the next opening. Resolution is explicit and server-side — query parameter,
+then cookie, then Russian — with no `Accept-Language` guessing, so a new
+visitor always gets the default Russian document. The switcher on the public
+page is a row of links that rewrites only `lang`, preserving a revision or
+payment parameter.
+
+Only the shell is translated: headings, buttons, statuses, payment and approval
+labels, terms and requisites captions, and the PDF layout. Work and material
+names, the customer's messages, the contractor's own text and requisites stay
+exactly as entered; cost and margin remain owner-only and are unaffected by
+the choice. Dictionaries live in code (`app/lib/i18n/messages.ts`) and are
+never filled by a machine translation or an external service. The same
+language is passed to the estimate, act and invoice PDFs, which register a
+font covering Latin Extended-A and the Uzbek modifier letters. Owned by
+`app/lib/i18n/locale.ts` and `messages.ts`; the public page and PDF routes
+resolve it, the PDF view models receive it as their last argument.
+
 ## Consent
 
 Evidence that a payer agreed to a repeat charge, or to the processing of
@@ -413,6 +435,24 @@ reads facts — they are absent from the client page, the PDF, versions and
 acts. Owned by `app/lib/estimates/margin.ts` (parsing, plan-versus-fact and
 margin), `material-actuals.server.ts` (ownership and storage) and the
 `estimate_material_actual` table.
+
+## Mobile wrapper (TWA)
+
+The Android app shell that opens the existing web product in a Trusted Web
+Activity — a Chrome Custom Tab without browser chrome. It is not a second
+client: login, the estimate list, the editor, PDF and shared links are the same
+routes, the session is Chrome's cookie, and the PWA service worker still owns
+the offline draft. The wrapper adds only native identity: an `applicationId`,
+an icon and splash copied from `public/icons`, version metadata, and one
+verified `https://<host>/estimates/*` app-link filter. Android authorises the
+package and release certificates through `/.well-known/assetlinks.json`
+(Digital Asset Links), served from `ANDROID_APP_PACKAGE` and
+`ANDROID_APP_CERT_SHA256`; an empty certificate list means no association
+rather than a placeholder fingerprint. Web deployments update the wrapper
+content immediately, so a new APK is needed only when native config, icons,
+target SDK or dependencies change. Native push is not part of it. Owned by
+`mobile/android/`, `app/lib/mobile/assetlinks.server.ts` and the well-known
+route.
 
 ## Work package
 
@@ -745,6 +785,29 @@ live on the profile and are not overridden per estimate. Owned by
 `app/lib/estimates/pdf-view.ts` (render shape) and
 `app/lib/estimates/pdf.server.tsx` (page 2 layout).
 
+## Sales follow-up
+
+A suggestion for the contractor to nudge one customer who opened an estimate
+but has not approved or paid it. It is derived, never a stored flag: the
+estimate must be `sent` or `viewed`, have a first-open timestamp at least a
+day old, carry no settled money, and not be approved, rejected, completed or
+archived. A reminder is offered at most three times per estimate, with a week
+between sends; a dismissal hides the estimate until the customer opens it
+again, and a later open makes it eligible anew. The ready message is built from
+facts the server already holds — the client name from the estimate, its title,
+object, client total, the contractor display name and the live share link —
+without discounts, deadlines or other promises. An optional AI pass rephrases
+that text through the shared provider seam, is recorded in `ai_call` as
+`sales_followup` against its own monthly limit, has any model-written link
+removed, and gets the real link appended by the server; a provider failure
+returns the deterministic template. The product never messages a customer on
+its own: the owner copies the text or opens WhatsApp/Telegram, then confirms
+that it was sent. One `sales_followup` row records the sent or dismissed
+action, the channel, the exact text, its source and a unique request id, so a
+double submit is a no-op. Owned by `app/lib/sales/follow-up.ts` (rules and
+wording), `follow-up.server.ts` (selection, limits and storage) and
+`ai.server.ts` (the optional model wording).
+
 ## Service attribution
 
 The line «Сделано в Смете» that marks a document produced on the free plan. It
@@ -858,6 +921,37 @@ instead of creating a second one. Voice messages are refused with an honest
 Owned by `app/lib/telegram/draft.server.ts`, `webhook.server.ts` and the
 `telegram_draft_request` table.
 
+## Team and roles
+
+One owner's workspace shared with people the owner invites, without moving
+ownership of a single row. The owner is the account itself, never a member row,
+so the owner cannot be removed, demoted or left without access. A member works
+with the owner's estimates, cards and price list through the same owner-scoped
+queries, while a role narrows what those queries return. An **estimator** sees
+estimates, price list, clients and objects of assigned objects; a **foreman**
+sees the same without the price list. Neither role sees cost, margin, payments,
+invoices, acts or settings. A member sees an estimate when it belongs to an
+object assigned to them or when `created_by_user_id` names them; an unassigned
+estimate, an unassigned object and a missing row are the same 404.
+
+A **team invitation** is addressed to one email, carries one of the two member
+roles and is valid for seven days. Its link token is `v1.<id>.<HMAC>`, so the
+owner can copy the same pending link again from the team page; accepting,
+revoking or expiring closes it. Only an account with that address can accept,
+whether it already existed or was created through the sign-up flow behind the
+link. A pending invitation reserves a seat. Seats are the owner plus members,
+bounded by the Entitlement map's `limits.users`, and the whole feature is the
+`teamRoles` capability — available from «Бригада» and above.
+
+The **team journal** is an append-only `team_activity` log: owner, actor,
+action, subject type and subject id, with no email, name or token copied into
+it. It records invitations created, accepted and revoked, role and object
+changes, member removal and an estimate a member created. Owned by
+`app/lib/team/team.ts` (the permission matrix, seat arithmetic and invitation
+states), `team.server.ts` (storage and policy), `visibility.ts` (the SQL
+conditions) and the `team_member`, `team_invitation`, `object_assignment`
+and `team_activity` tables.
+
 ## Transition
 
 A named move from one phase to another in response to an event that already
@@ -947,3 +1041,23 @@ card or SBP from that page, and a received payment that covers the invoice
 marks it `paid`. Owned by `app/lib/invoices/invoice.ts`
 (numbering, snapshot and view rules), `invoices.server.ts` (issue, list,
 cancel and ownership) and the `invoice` table.
+
+## Work schedule
+
+The planner attached to one estimate: stages and tasks with a start date, a
+due date, optional predecessors, an optional estimate section and an optional
+act that closed them. Its named phases are `planned`, `in_progress`,
+`blocked` (a predecessor is still open), `overdue` (the due date passed while
+the task was open), `done` and `canceled`; overdue wins over blocked because
+the missed date is the urgent fact. A stage carries a crew-only note and a
+`clientVisible` switch; the public portal sees only visible stages, their
+dates, phase and the titles of visible predecessors.
+
+Completion is planning evidence, not customer progress: the portal's
+percentage stays derived from issued acts, so marking every stage done cannot
+raise it. Each task may opt into one reminder per deadline, delivered through
+the product outbox under the stable key of task, due date and offset, so a
+repeated tick never sends twice. Deleting the linked estimate section nulls the
+link but keeps the stage and its copied section title. Owned by
+`app/lib/schedule/schedule.ts` (rules) and
+`app/lib/schedule/schedule.server.ts` (reads, writes, reminder pass).

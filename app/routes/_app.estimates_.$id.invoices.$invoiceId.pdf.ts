@@ -5,6 +5,7 @@ import { getEntitlements } from "../lib/billing/entitlement.server";
 import { pdfAccessFromEntitlements } from "../lib/estimates/pdf-access";
 import { pdfContentDisposition } from "../lib/estimates/pdf-view";
 import { getActiveShareLink } from "../lib/estimates/share-token.server";
+import { resolveLocale } from "../lib/i18n/locale";
 import { qrPngDataUrl } from "../lib/estimates/share-qr.server";
 import { invoicePdfFilename } from "../lib/invoices/invoice";
 import { buildInvoicePdfView } from "../lib/invoices/invoice-pdf-view";
@@ -19,6 +20,7 @@ import { getInvoiceForUser } from "../lib/invoices/invoices.server";
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const user = requireUser(context);
+  const locale = resolveLocale(request);
   const method = request.method.toUpperCase();
 
   if (method !== "GET" && method !== "HEAD") {
@@ -47,6 +49,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     row,
     share,
     pdfAccessFromEntitlements(entitlements),
+    locale,
   );
 
   if (!view) {
@@ -57,10 +60,13 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   }
 
   const buffer = await renderInvoicePdf(view);
-  const filename = invoicePdfFilename({
-    number: row.number,
-    documentDate: row.documentDate,
-  });
+  const filename = invoicePdfFilename(
+    {
+      number: row.number,
+      documentDate: row.documentDate,
+    },
+    locale,
+  );
   const headers = {
     "Content-Type": "application/pdf",
     "Content-Disposition": pdfContentDisposition(filename),

@@ -19,15 +19,14 @@ import IconX from "@tabler/icons-react/icons/IconX";
 import { useState } from "react";
 import { useFetcher } from "react-router";
 
-import {
-  estimateStatusLabel,
-  type EstimateStatus,
-} from "../../lib/estimates/status";
+import { type EstimateStatus } from "../../lib/estimates/status";
 import {
   APPROVAL_COMMENT_MAX,
   APPROVAL_NAME_MAX,
 } from "../../lib/estimates/approval";
-import { ESTIMATE_APPROVAL_CONSENT_TEXT } from "../../lib/legal/consent-text";
+import { localizedEstimateStatus } from "../../lib/i18n/domain";
+import type { Locale } from "../../lib/i18n/locale";
+import { t } from "../../lib/i18n/messages";
 
 export type ApprovalActionData = {
   ok?: string;
@@ -42,6 +41,7 @@ export type PublicApproval = {
 
 type PublicApprovalPanelProps = {
   action: string;
+  locale: Locale;
   status: EstimateStatus;
   rejectedReason: string | null;
   approval: PublicApproval | null;
@@ -79,6 +79,7 @@ function statusColor(status: EstimateStatus): string {
  */
 export function PublicApprovalPanel({
   action,
+  locale,
   status,
   rejectedReason,
   approval,
@@ -97,16 +98,18 @@ export function PublicApprovalPanel({
       <Stack gap="md">
         <Stack gap={2}>
           <Title order={2} size="h5">
-            Согласование
+            {t(locale, "approval.title")}
           </Title>
           <Group gap="xs" wrap="wrap">
             <Badge color={statusColor(status)} variant="light">
-              {estimateStatusLabel(status)}
+              {localizedEstimateStatus(locale, status)}
             </Badge>
             {approval ? (
               <Badge color="green" variant="filled">
-                Согласовано {approval.approvedAtLabel} · версия{" "}
-                {approval.revisionNumber}
+                {t(locale, "approval.approvedBadge", {
+                  date: approval.approvedAtLabel,
+                  revision: approval.revisionNumber,
+                })}
               </Badge>
             ) : null}
           </Group>
@@ -114,30 +117,32 @@ export function PublicApprovalPanel({
 
         {approved ? (
           <Text size="sm" fw={500} data-testid="public-approval-status">
-            Смета согласована{approval ? " " + approval.approvedAtLabel : ""}.
+            {approval
+              ? t(locale, "approval.approvedWithDate", {
+                  date: approval.approvedAtLabel,
+                })
+              : t(locale, "approval.approvedNoDate")}
           </Text>
         ) : status === "rejected" ? (
           <Stack gap={4}>
             <Text size="sm" fw={500} data-testid="public-approval-status">
-              Смета отклонена.
+              {t(locale, "approval.rejected")}
             </Text>
             {rejectedReason ? (
               <Text size="sm" c="dimmed" style={{ whiteSpace: "pre-wrap" }}>
-                Причина: {rejectedReason}
+                {t(locale, "approval.reason", { reason: rejectedReason })}
               </Text>
             ) : null}
           </Stack>
         ) : canDecide ? (
           <Text size="sm" c="dimmed">
-            Если всё подходит, согласуйте смету. Если остались вопросы —
-            напишите их исполнителю. Согласование фиксирует версию сметы, дату и
-            время.
+            {t(locale, "approval.hint")}
           </Text>
         ) : (
           <Text size="sm" c="dimmed">
             {status === "draft"
-              ? "Исполнитель ещё не отправил смету на согласование."
-              : "Согласование доступно для последней версии сметы."}
+              ? t(locale, "approval.notSent")
+              : t(locale, "approval.latestOnly")}
           </Text>
         )}
 
@@ -148,7 +153,7 @@ export function PublicApprovalPanel({
               onClick={() => setOpened(true)}
               style={{ minHeight: 44 }}
             >
-              Согласовать смету
+              {t(locale, "approval.approveEstimate")}
             </Button>
             <Button
               variant="default"
@@ -156,20 +161,20 @@ export function PublicApprovalPanel({
               onClick={() => setOpened(true)}
               style={{ minHeight: 44 }}
             >
-              Есть вопросы
+              {t(locale, "approval.haveQuestions")}
             </Button>
           </Group>
         ) : null}
 
         {result?.ok ? (
-          <Alert color="green" title="Готово">
+          <Alert color="green" title={t(locale, "approval.done")}>
             {result.ok}
-            {result.emailed ? " PDF-копия отправлена на почту." : ""}
+            {result.emailed ? t(locale, "approval.emailed") : ""}
           </Alert>
         ) : null}
 
         {result?.error && !opened ? (
-          <Alert color="red" title="Не удалось">
+          <Alert color="red" title={t(locale, "approval.failed")}>
             {result.error}
           </Alert>
         ) : null}
@@ -177,7 +182,7 @@ export function PublicApprovalPanel({
         <Modal
           opened={opened && !approved && status !== "rejected"}
           onClose={() => setOpened(false)}
-          title="Согласование сметы"
+          title={t(locale, "approval.modalTitle")}
           centered
           size="md"
         >
@@ -185,8 +190,8 @@ export function PublicApprovalPanel({
             <Stack gap="md">
               <TextInput
                 name="name"
-                label="Имя"
-                placeholder="Как к вам обращаться"
+                label={t(locale, "approval.nameLabel")}
+                placeholder={t(locale, "approval.namePlaceholder")}
                 required
                 maxLength={APPROVAL_NAME_MAX}
                 defaultValue={clientName ?? ""}
@@ -194,7 +199,7 @@ export function PublicApprovalPanel({
               />
               <TextInput
                 name="phone"
-                label="Телефон"
+                label={t(locale, "approval.phoneLabel")}
                 placeholder="+7 900 000-00-00"
                 type="tel"
                 required
@@ -203,16 +208,16 @@ export function PublicApprovalPanel({
               />
               <TextInput
                 name="email"
-                label="Электронная почта"
-                description="Необязательно. Пришлём PDF-копию с отметкой о согласовании."
+                label={t(locale, "approval.emailLabel")}
+                description={t(locale, "approval.emailHint")}
                 placeholder="you@example.com"
                 type="email"
                 styles={TOUCH_INPUT}
               />
               <Textarea
                 name="comment"
-                label="Комментарий"
-                description="Обязателен для вопроса или отклонения."
+                label={t(locale, "approval.commentLabel")}
+                description={t(locale, "approval.commentHint")}
                 autosize
                 minRows={3}
                 maxLength={APPROVAL_COMMENT_MAX}
@@ -224,9 +229,9 @@ export function PublicApprovalPanel({
                 required
                 label={
                   <>
-                    {ESTIMATE_APPROVAL_CONSENT_TEXT}{" "}
+                    {t(locale, "approval.consent")}{" "}
                     <Anchor href="/legal/privacy" target="_blank" size="sm">
-                      Политика конфиденциальности
+                      {t(locale, "approval.privacy")}
                     </Anchor>
                   </>
                 }
@@ -234,7 +239,7 @@ export function PublicApprovalPanel({
 
               {result?.error ? <Alert color="red">{result.error}</Alert> : null}
               {result?.ok ? (
-                <Alert color="green" title="Готово">
+                <Alert color="green" title={t(locale, "approval.done")}>
                   {result.ok}
                 </Alert>
               ) : null}
@@ -248,7 +253,7 @@ export function PublicApprovalPanel({
                   leftSection={<IconCheck size={18} stroke={2} />}
                   style={{ minHeight: 44 }}
                 >
-                  Согласовать
+                  {t(locale, "approval.submitApprove")}
                 </Button>
                 <Button
                   type="submit"
@@ -259,7 +264,7 @@ export function PublicApprovalPanel({
                   leftSection={<IconMessage size={18} stroke={2} />}
                   style={{ minHeight: 44 }}
                 >
-                  Отправить вопрос
+                  {t(locale, "approval.submitQuestion")}
                 </Button>
                 <Button
                   type="submit"
@@ -271,7 +276,7 @@ export function PublicApprovalPanel({
                   leftSection={<IconX size={18} stroke={2} />}
                   style={{ minHeight: 44 }}
                 >
-                  Отклонить
+                  {t(locale, "approval.submitReject")}
                 </Button>
               </Group>
             </Stack>

@@ -22,10 +22,15 @@ import { data, redirect } from "react-router";
 import type { Route } from "./+types/s.$token";
 import { PublicApprovalPanel } from "../components/estimate/PublicApprovalPanel";
 import { PublicContractPanel } from "../components/estimate/PublicContractPanel";
+import { PublicLanguageSwitcher } from "../components/portal/PublicLanguageSwitcher";
 import {
   PublicPortalMessages,
   type PortalThreadMessage,
 } from "../components/portal/PublicPortalMessages";
+import {
+  PublicSchedule,
+  type PublicScheduleTask,
+} from "../components/portal/PublicSchedule";
 import { actPeriodLabel, type ActDocumentSource } from "../lib/acts/act";
 import { getPublicActProgress } from "../lib/acts/acts.server";
 import { PublicPaymentPanel } from "../components/estimate/PublicPaymentPanel";
@@ -49,6 +54,26 @@ import {
   requestContractSignatureCode,
   signContract,
 } from "../lib/contracts/contract.server";
+import {
+  localizedBudgetVariant,
+  localizedMilestoneKind,
+  localizedScheduleKind,
+  localizedSchedulePhase,
+  localizedMilestoneStatus,
+  localizedPaymentStatus,
+  localizedPhotoKind,
+} from "../lib/i18n/domain";
+import {
+  isLocale,
+  LOCALE_LABELS,
+  LOCALES,
+  localeCookieFromRequest,
+  localeFromCookie,
+  localeHref,
+  resolveLocale,
+  withLocaleQuery,
+} from "../lib/i18n/locale";
+import { t } from "../lib/i18n/messages";
 import {
   billingConfig,
   checkoutConfigurationError,
@@ -76,17 +101,12 @@ import {
 import { resolveShareLinkDetails } from "../lib/estimates/share-token.server";
 import { recordShareView } from "../lib/estimates/share-view.server";
 import { applyPublicEstimateStatus } from "../lib/estimates/status.server";
-import {
-  BUDGET_VARIANTS,
-  budgetVariantLabel,
-  isBudgetVariant,
-} from "../lib/estimates/variants";
+import { BUDGET_VARIANTS, isBudgetVariant } from "../lib/estimates/variants";
 import { setPublicEstimateVariant } from "../lib/estimates/variants.server";
 import {
   PHOTO_KIND_ORDER,
   normalizePhotoKind,
   type PhotoKind,
-  photoKindLabel,
 } from "../lib/photos/photo-kind";
 import { listClientVisiblePhotos } from "../lib/photos/photos.server";
 import { notificationEmailConfigured } from "../lib/notifications/config.server";
@@ -101,17 +121,15 @@ import {
   startOnlinePayment,
 } from "../lib/payments/online.server";
 import { getEstimateMoney } from "../lib/payments/payments.server";
-import {
-  milestoneDerivedStatusLabel,
-  milestoneKindLabel,
-  paymentStatusLabel,
-} from "../lib/payments/schedule";
+
 import { parsePortalMessageSubmission } from "../lib/portal/messages";
 import {
   listPortalMessagesForEstimate,
   recordCustomerPortalMessage,
 } from "../lib/portal/messages.server";
 import { getProfileForUser } from "../lib/profile/profile.server";
+
+import { listPublicScheduleTasks } from "../lib/schedule/schedule.server";
 import { isSameOriginRequest } from "../lib/security/same-origin.server";
 import { formatRuDate } from "../lib/utils/dates";
 import { formatRub } from "../lib/utils/money";
@@ -134,10 +152,13 @@ const SHARE_PAGE_HEADERS = {
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return [
-    { title: loaderData.estimate.title + " – Смета" },
+    {
+      title:
+        loaderData.estimate.title + " – " + t(loaderData.locale, "app.name"),
+    },
     {
       name: "description",
-      content: "Смета для заказчика: работы, материалы и итог",
+      content: t(loaderData.locale, "public.metaDescription"),
     },
     { name: "robots", content: "noindex, nofollow" },
   ];
@@ -197,6 +218,23 @@ function evidenceTimeLabel(value: Date): string {
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
+  const requested = new URL(request.url).searchParams.get("lang");
+  const stored = localeFromCookie(request);
+
+  // A language switch is a normal link: the loader persists the explicit
+  // choice and re-enters on the cookie-only address, so a reload and every
+  // form post keep the same language without repeating the parameter.
+  if (isLocale(requested) && stored !== requested) {
+    const target = new URL(request.url);
+
+    target.searchParams.delete("lang");
+
+    throw redirect(target.pathname + target.search, {
+      headers: { "Set-Cookie": localeCookieFromRequest(request)! },
+    });
+  }
+
+  const locale = resolveLocale(request);
   const limit = consumeShareRateLimit("page", request, params.token);
 
   if (!limit.allowed) throw tooManyRequests(limit.retryAfterSeconds);
@@ -288,6 +326,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     actProgress,
     portalRows,
     contractRow,
+    scheduleRows,
   ] = await Promise.all([
     getProfileForUser(share.userId),
     getEntitlements(share.userId),
@@ -295,6 +334,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     getPublicActProgress(share.estimateId, progressSource),
     listPortalMessagesForEstimate(share.estimateId),
     getLatestContractForEstimate(share.estimateId),
+    listPublicScheduleTasks(share.estimateId),
   ]);
   const canDecide =
     (estimate.status === "sent" || estimate.status === "viewed") &&
@@ -310,13 +350,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return {
       id: photo.id,
       kind,
-      label: photoKindLabel(kind),
+      label: localizedPhotoKind(locale, kind),
       url: "/s/" + params.token + "/photos/" + photo.id,
     };
   });
   const photoGroups = PHOTO_KIND_ORDER.map((kind: PhotoKind) => ({
     kind,
-    label: photoKindLabel(kind),
+    label: localizedPhotoKind(locale, kind),
     photos: photos.filter((photo) => photo.kind === kind),
   })).filter((group) => group.photos.length > 0);
 
@@ -328,8 +368,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     // contractor profile, falling back to the role.
     authorLabel:
       message.author === "owner"
-        ? contractorName || "Исполнитель"
-        : message.authorName || "Вы",
+        ? contractorName || t(locale, "public.ownerFallback")
+        : message.authorName || t(locale, "public.you"),
     body: message.body,
     timeLabel: portalTimeLabel(message.createdAt),
   }));
@@ -384,23 +424,38 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
       return {
         id: milestone.id,
-        kindLabel: milestoneKindLabel(milestone.kind),
+        kindLabel: localizedMilestoneKind(locale, milestone.kind),
         amountLabel: formatRub(milestone.amountMinor),
         paidLabel: formatRub(allocatedMinor),
         remainingLabel: formatRub(remainingMinor),
         remainingMinor,
         dueDateLabel: formatRuDate(milestone.dueDate),
-        statusLabel: milestoneDerivedStatusLabel(
+        statusLabel: localizedMilestoneStatus(
+          locale,
           allocation?.status ?? "expected",
         ),
+        status: allocation?.status ?? "expected",
         pending: (pendingByMilestone.get(milestone.id) ?? 0) > 0,
       };
     });
 
+  const currentHref =
+    new URL(request.url).pathname + new URL(request.url).search;
+  const languageLinks = LOCALES.map((entry) => ({
+    locale: entry,
+    label: LOCALE_LABELS[entry],
+    // Keep a revision or a payment result when the language changes.
+    href: localeHref(currentHref, entry),
+    active: entry === locale,
+  }));
+  const localeParam = withLocaleQuery("", locale);
+
   return {
     token: params.token,
+    locale,
+    languages: languageLinks,
     status: estimate.status,
-    activeVariantLabel: budgetVariantLabel(document.activeVariant),
+    activeVariantLabel: localizedBudgetVariant(locale, document.activeVariant),
     variantLocked,
     // One link with a switcher is the chosen model: three separate links would
     // let a customer hold an old total after the owner changed an offer.
@@ -408,7 +463,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       ? []
       : BUDGET_VARIANTS.map((variant) => ({
           key: variant,
-          label: budgetVariantLabel(variant),
+          label: localizedBudgetVariant(locale, variant),
           active: estimate.activeVariant === variant,
           totalLabel: formatRub(estimate.variantTotals[variant].totalMinor),
         })),
@@ -418,7 +473,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       "/s/" +
       params.token +
       "/pdf" +
-      (revisionId ? "?revision=" + encodeURIComponent(revisionId) : ""),
+      (revisionId ? "?revision=" + encodeURIComponent(revisionId) : "") +
+      (localeParam ? (revisionId ? "&" : "?") + "lang=" + locale : ""),
     approval:
       approvalForView?.approvedAt !== null &&
       approvalForView?.approvedAt !== undefined
@@ -434,6 +490,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       approvalForView?.approvedAt
         ? { approvedAt: approvalForView.approvedAt }
         : null,
+      null,
+      locale,
     ),
     photoGroups,
     acts:
@@ -452,7 +510,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
               periodLabel: actPeriodLabel(row.periodStart, row.periodEnd),
               amountLabel: formatRub(row.amountMinor),
               percentLabel: formatPercentBp(row.percentBasisPoints) + "%",
-              pdfHref: "/s/" + params.token + "/acts/" + row.id + "/pdf",
+              pdfHref:
+                "/s/" +
+                params.token +
+                "/acts/" +
+                row.id +
+                "/pdf" +
+                (locale === "ru" ? "" : "?lang=" + locale),
             })),
           },
     contract: contractRow
@@ -505,18 +569,31 @@ export async function loader({ request, params }: Route.LoaderArgs) {
           };
         })()
       : null,
+    schedule: scheduleRows.map<PublicScheduleTask>((entry) => ({
+      id: entry.task.id,
+      title: entry.task.title,
+      kindLabel: localizedScheduleKind(locale, entry.task.kind),
+      startLabel: formatRuDate(entry.task.startDate),
+      dueLabel: formatRuDate(entry.task.dueDate),
+      phase: entry.phase,
+      phaseLabel: localizedSchedulePhase(locale, entry.phase),
+      dependencyTitles: entry.dependencyTitles,
+    })),
     paymentMilestones,
     payment: {
       enabled: paymentsEnabled,
       // The customer gets a plain sentence; the technical configuration error
       // belongs on the owner's billing/settings page, not here.
       configError: revisionId
-        ? "Это ссылка на сохранённую версию сметы. Оплата доступна по текущей смете."
+        ? t(locale, "payment.lockedRevision")
         : configError
-          ? "Исполнитель ещё не подключил онлайн-оплату. Свяжитесь с ним по телефону."
+          ? t(locale, "payment.notConfigured")
           : null,
       payerEmailRequired,
-      methodLabels: { card: "Оплатить картой", sbp: "Оплатить через СБП" },
+      methodLabels: {
+        card: t(locale, "payment.card"),
+        sbp: t(locale, "payment.sbp"),
+      },
       totalLabel: formatRub(money?.totalMinor ?? estimate.totalMinor),
       receivedLabel: formatRub(money?.summary.receivedMinor ?? 0),
       debtLabel: formatRub(money?.summary.remainingDebtMinor ?? 0),
@@ -525,7 +602,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             id: selectedPayment.id,
             amountLabel: formatRub(selectedPayment.amountMinor),
             status: selectedPayment.status,
-            statusLabel: paymentStatusLabel(selectedPayment.status),
+            statusLabel: localizedPaymentStatus(locale, selectedPayment.status),
             paidAtLabel: formatRuDate(selectedPayment.paidAt),
             refundedLabel:
               selectedPayment.refundedMinor > 0
@@ -548,15 +625,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
  * lets the domain module build every piece of evidence from server values.
  */
 export async function action({ request, params }: Route.ActionArgs) {
+  const locale = resolveLocale(request);
+
   if (request.method.toUpperCase() !== "POST") {
-    return new Response("Метод не поддерживается.", {
+    return new Response(t(locale, "action.methodNotAllowed"), {
       status: 405,
       headers: { ...SHARE_PAGE_HEADERS, Allow: "POST" },
     });
   }
 
   if (!isSameOriginRequest(request)) {
-    return new Response("Запрос с другого сайта отклонён.", {
+    return new Response(t(locale, "action.crossSite"), {
       status: 403,
       headers: SHARE_PAGE_HEADERS,
     });
@@ -695,7 +774,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (intent === "pay") {
     if (!shareLinkAllowsPurpose(share.purpose, "payment")) {
       return data(
-        { error: "Эта ссылка не предназначена для оплаты." },
+        { error: t(locale, "action.linkNotForPayment") },
         { status: 403 },
       );
     }
@@ -732,15 +811,12 @@ export async function action({ request, params }: Route.ActionArgs) {
           notFound();
         case "status":
           return data(
-            {
-              error:
-                "Эта смета сейчас не принимает оплату. Свяжитесь с исполнителем.",
-            },
+            { error: t(locale, "action.estimateNotAcceptingPayment") },
             { status: 409 },
           );
         case "milestone_not_payable":
           return data(
-            { error: "Этот этап уже оплачен или отменён." },
+            { error: t(locale, "action.milestoneNotPayable") },
             { status: 409 },
           );
         case "amount":
@@ -752,7 +828,13 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
 
     if (!payment.confirmationUrl) {
-      return redirect("/s/" + params.token + "?payment=" + payment.paymentId);
+      return redirect(
+        "/s/" +
+          params.token +
+          "?payment=" +
+          payment.paymentId +
+          (locale === "ru" ? "" : "&lang=" + locale),
+      );
     }
 
     return redirect(payment.confirmationUrl);
@@ -761,7 +843,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (intent === "message") {
     if (!shareLinkAllowsPurpose(share.purpose, "message")) {
       return data(
-        { error: "Эта ссылка не предназначена для сообщений." },
+        { error: t(locale, "action.linkNotForMessages") },
         { status: 403 },
       );
     }
@@ -790,15 +872,15 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (result.reason === "not_found") notFound();
 
       return data(
-        { error: "Не удалось сохранить сообщение. Попробуйте ещё раз." },
+        { error: t(locale, "approval.messageFailed") },
         { status: 409 },
       );
     }
 
     return data({
       ok: result.created
-        ? "Сообщение отправлено исполнителю."
-        : "Сообщение уже отправлено.",
+        ? t(locale, "approval.messageSent")
+        : t(locale, "approval.messageAlready"),
     });
   }
 
@@ -808,7 +890,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   if (!shareLinkAllowsPurpose(share.purpose, "approval")) {
     return data(
-      { error: "Эта ссылка не предназначена для согласования." },
+      { error: t(locale, "action.linkNotForApproval") },
       { status: 403 },
     );
   }
@@ -817,7 +899,10 @@ export async function action({ request, params }: Route.ActionArgs) {
     const variant = formData.get("variant");
 
     if (!isBudgetVariant(variant)) {
-      return data({ error: "Выберите вариант бюджета." }, { status: 400 });
+      return data(
+        { error: t(locale, "action.chooseVariant") },
+        { status: 400 },
+      );
     }
 
     const changed = await setPublicEstimateVariant(share.estimateId, variant);
@@ -826,16 +911,15 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (changed.reason === "not_found") notFound();
 
       return data(
-        {
-          error:
-            "Вариант зафиксирован согласованием. Попросите исполнителя отправить новую версию.",
-        },
+        { error: t(locale, "action.variantLocked") },
         { status: 409 },
       );
     }
 
     return data({
-      ok: "Вариант «" + budgetVariantLabel(variant) + "» выбран.",
+      ok: t(locale, "action.variantChosen", {
+        variant: localizedBudgetVariant(locale, variant),
+      }),
     });
   }
 
@@ -859,28 +943,22 @@ export async function action({ request, params }: Route.ActionArgs) {
 
     if (result.reason === "invalid_transition") {
       return data(
-        {
-          error:
-            "Смета уже согласована, отклонена или ещё не отправлена на согласование.",
-        },
+        { error: t(locale, "action.approvalUnavailable") },
         { status: 409 },
       );
     }
 
-    return data(
-      { error: "Не удалось сохранить согласование. Попробуйте ещё раз." },
-      { status: 409 },
-    );
+    return data({ error: t(locale, "action.approvalFailed") }, { status: 409 });
   }
 
   if (!result.created) {
-    return data({ ok: "Смета уже согласована.", emailed: false });
+    return data({ ok: t(locale, "action.alreadyApproved"), emailed: false });
   }
 
   const messages: Record<typeof submission.value.kind, string> = {
-    approved: "Смета согласована.",
-    rejected: "Смета отклонена. Исполнитель увидит причину.",
-    question: "Вопрос отправлен исполнителю.",
+    approved: t(locale, "action.approved"),
+    rejected: t(locale, "action.rejected"),
+    question: t(locale, "action.question"),
   };
 
   return data({
@@ -936,6 +1014,8 @@ function Field({ label, value }: { label: string; value: string }) {
 export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
   const {
     token,
+    locale,
+    languages,
     status,
     activeVariantLabel,
     variantLocked,
@@ -948,6 +1028,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
     photoGroups,
     acts,
     contract,
+    schedule,
     paymentMilestones,
     payment,
     clientName,
@@ -960,9 +1041,11 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
   const callHref = contractor.phone ? telHref(contractor.phone) : null;
   const subtitle = [
     estimate.number ? "№ " + estimate.number : null,
-    estimate.documentDateLabel ? "от " + estimate.documentDateLabel : null,
+    estimate.documentDateLabel
+      ? t(locale, "public.from") + " " + estimate.documentDateLabel
+      : null,
     estimate.validUntilLabel
-      ? "действует до " + estimate.validUntilLabel
+      ? t(locale, "public.validUntilShort") + " " + estimate.validUntilLabel
       : null,
   ]
     .filter((part) => part !== null)
@@ -971,12 +1054,13 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
   return (
     <Container size="sm" py={{ base: "lg", sm: 48 }}>
       <Stack gap="lg">
+        <PublicLanguageSwitcher locale={locale} languages={languages} />
         <Paper withBorder p="md" radius="md">
           <Stack gap="sm">
             {contractor.logo ? (
               <Image
                 src={contractor.logo}
-                alt="Логотип исполнителя"
+                alt={t(locale, "public.logoAlt")}
                 h={56}
                 w="auto"
                 fit="contain"
@@ -1007,7 +1091,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
                 leftSection={<IconDownload size={18} stroke={2} />}
                 style={{ minHeight: 44 }}
               >
-                Скачать PDF
+                {t(locale, "public.downloadPdf")}
               </Button>
               {callHref ? (
                 <Button
@@ -1017,7 +1101,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
                   leftSection={<IconPhone size={18} stroke={2} />}
                   style={{ minHeight: 44 }}
                 >
-                  Позвонить
+                  {t(locale, "public.call")}
                 </Button>
               ) : null}
             </Group>
@@ -1027,6 +1111,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
         {variants.length > 0 ? (
           <PublicVariantSwitcher
             action={"/s/" + token}
+            locale={locale}
             variants={variants}
             locked={variantLocked}
           />
@@ -1035,29 +1120,53 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
         <Paper withBorder p="md" radius="md">
           <Stack gap="sm">
             <Title order={2} size="h5">
-              Документ
+              {t(locale, "public.document")}
             </Title>
             {estimate.number ? (
-              <Field label="Номер" value={estimate.number} />
+              <Field
+                label={t(locale, "public.number")}
+                value={estimate.number}
+              />
             ) : null}
             {estimate.documentDateLabel ? (
-              <Field label="Дата" value={estimate.documentDateLabel} />
+              <Field
+                label={t(locale, "public.date")}
+                value={estimate.documentDateLabel}
+              />
             ) : null}
             {estimate.validUntilLabel ? (
-              <Field label="Действует до" value={estimate.validUntilLabel} />
+              <Field
+                label={t(locale, "public.validUntil")}
+                value={estimate.validUntilLabel}
+              />
             ) : null}
-            <Field label="Вариант бюджета" value={activeVariantLabel} />
+            <Field
+              label={t(locale, "public.budgetVariant")}
+              value={activeVariantLabel}
+            />
             {estimate.clientName ? (
-              <Field label="Заказчик" value={estimate.clientName} />
+              <Field
+                label={t(locale, "public.customer")}
+                value={estimate.clientName}
+              />
             ) : null}
             {estimate.clientPhone ? (
-              <Field label="Телефон заказчика" value={estimate.clientPhone} />
+              <Field
+                label={t(locale, "public.customerPhone")}
+                value={estimate.clientPhone}
+              />
             ) : null}
             {estimate.objectName ? (
-              <Field label="Объект" value={estimate.objectName} />
+              <Field
+                label={t(locale, "public.object")}
+                value={estimate.objectName}
+              />
             ) : null}
             {estimate.address ? (
-              <Field label="Адрес" value={estimate.address} />
+              <Field
+                label={t(locale, "public.address")}
+                value={estimate.address}
+              />
             ) : null}
           </Stack>
         </Paper>
@@ -1086,7 +1195,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
                   </Group>
                   {section.items.length === 0 ? (
                     <Text size="sm" c="dimmed">
-                      Позиции не добавлены.
+                      {t(locale, "public.noItems")}
                     </Text>
                   ) : (
                     section.items.map((item) => (
@@ -1101,11 +1210,10 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
           <Paper withBorder p="xl" radius="md">
             <Stack gap="xs">
               <Title order={2} size="h5">
-                Пока нет работ
+                {t(locale, "public.emptyTitle")}
               </Title>
               <Text size="sm" c="dimmed">
-                Исполнитель ещё не добавил разделы и позиции. Обновите страницу
-                позже или свяжитесь с ним по телефону ниже.
+                {t(locale, "public.emptyText")}
               </Text>
             </Stack>
           </Paper>
@@ -1115,7 +1223,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
           <Paper withBorder p="md" radius="md">
             <Stack gap="md">
               <Title order={2} size="h5">
-                Фотографии
+                {t(locale, "public.photos")}
               </Title>
               {photoGroups.map((group) => (
                 <Stack gap="xs" key={group.kind}>
@@ -1146,7 +1254,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
             <Stack gap="sm">
               <Group justify="space-between" gap="md" wrap="wrap">
                 <Title order={2} size="h5">
-                  Выполнено по актам
+                  {t(locale, "public.actsTitle")}
                 </Title>
                 <Text fw={700} data-testid="public-progress-percent">
                   {acts.percentLabel}
@@ -1158,8 +1266,13 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
                 aria-hidden
               />
               <Text size="sm" c="dimmed">
-                Закрыто {acts.closedLabel} из {acts.totalLabel}
-                {acts.complete ? " · все работы закрыты" : ""}.
+                {t(locale, "public.actsClosed", {
+                  closed: acts.closedLabel,
+                  total: acts.totalLabel,
+                  complete: acts.complete
+                    ? t(locale, "public.actsAllClosed")
+                    : "",
+                })}
               </Text>
               <Divider />
               {acts.items.map((act) => (
@@ -1195,7 +1308,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
                         alignItems: "center",
                       }}
                     >
-                      Скачать акт
+                      {t(locale, "public.downloadAct")}
                     </Anchor>
                   </Group>
                 </Group>
@@ -1204,12 +1317,14 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
           </Paper>
         ) : null}
 
+        <PublicSchedule tasks={schedule} locale={locale} />
+
         <Paper withBorder p="md" radius="md">
           <Stack gap="xs">
             {estimate.adjustment ? (
               <>
                 <Group justify="space-between" gap="md" wrap="wrap">
-                  <Text c="dimmed">Подытог</Text>
+                  <Text c="dimmed">{t(locale, "public.subtotal")}</Text>
                   <Text fw={600}>{estimate.subtotalLabel}</Text>
                 </Group>
                 <Group justify="space-between" gap="md" wrap="wrap">
@@ -1220,7 +1335,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
               </>
             ) : null}
             <Group justify="space-between" gap="md" wrap="wrap">
-              <Text fw={600}>Итого</Text>
+              <Text fw={600}>{t(locale, "public.total")}</Text>
               <Text
                 fw={700}
                 size="xl"
@@ -1235,6 +1350,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
 
         <PublicPaymentPanel
           action={"/s/" + token}
+          locale={locale}
           enabled={payment.enabled}
           configError={payment.configError}
           payerEmailRequired={payment.payerEmailRequired}
@@ -1248,6 +1364,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
 
         <PublicApprovalPanel
           action={"/s/" + token}
+          locale={locale}
           status={status}
           rejectedReason={rejectionReason}
           approval={approval}
@@ -1262,6 +1379,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
 
         <PublicPortalMessages
           action={"/s/" + token}
+          locale={locale}
           requestId={messageRequestId}
           canMessage={canMessage}
           clientName={clientName}
@@ -1272,7 +1390,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
           <Paper withBorder p="md" radius="md">
             <Stack gap={4}>
               <Title order={2} size="h6">
-                Примечание
+                {t(locale, "public.note")}
               </Title>
               <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
                 {estimate.note}
@@ -1291,15 +1409,18 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
           <Paper withBorder p="md" radius="md">
             <Stack gap="sm">
               <Title order={2} size="h6">
-                Исполнитель
+                {t(locale, "public.contractor")}
               </Title>
               {contractor.name ? (
-                <Field label="Название" value={contractor.name} />
+                <Field
+                  label={t(locale, "public.name")}
+                  value={contractor.name}
+                />
               ) : null}
               {contractor.phone && callHref ? (
                 <Group gap="xs" align="flex-start" wrap="wrap">
                   <Text size="sm" c="dimmed" w={{ base: 120, sm: 140 }}>
-                    Телефон
+                    {t(locale, "public.phone")}
                   </Text>
                   <Anchor
                     href={callHref}
@@ -1313,7 +1434,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
               {contractor.email ? (
                 <Group gap="xs" align="flex-start" wrap="wrap">
                   <Text size="sm" c="dimmed" w={{ base: 120, sm: 140 }}>
-                    Почта
+                    {t(locale, "public.email")}
                   </Text>
                   <Anchor
                     href={"mailto:" + contractor.email}
@@ -1325,7 +1446,10 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
                 </Group>
               ) : null}
               {contractor.address ? (
-                <Field label="Адрес" value={contractor.address} />
+                <Field
+                  label={t(locale, "public.address")}
+                  value={contractor.address}
+                />
               ) : null}
             </Stack>
           </Paper>

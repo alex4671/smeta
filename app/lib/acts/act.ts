@@ -14,6 +14,12 @@
  */
 import { z } from "zod";
 
+import {
+  localizedBudgetVariant,
+  localizedRequisiteFields,
+} from "../i18n/domain";
+import { DEFAULT_LOCALE, type Locale } from "../i18n/locale";
+import { t } from "../i18n/messages";
 import type { ParseResult } from "../estimates/inputs";
 import { parseDateInput } from "../estimates/inputs";
 import type {
@@ -29,7 +35,6 @@ import {
   type EstimateAdjustment,
 } from "../estimates/totals";
 import {
-  budgetVariantLabel,
   lineAppliesToVariant,
   readBudgetVariant,
   type BudgetVariant,
@@ -643,6 +648,8 @@ export type ActPdfLine = {
 };
 
 export type ActPdfView = {
+  /** The customer's language; every fixed label below is already localized. */
+  locale: Locale;
   number: string;
   documentDateLabel: string;
   periodLabel: string;
@@ -686,11 +693,17 @@ function isoDateLabel(value: string | null): string | null {
 
 function adjustmentLabel(
   snapshot: ActSnapshot,
+  locale: Locale,
 ): { label: string; amountLabel: string } | null {
   if (snapshot.totals.adjustmentMinor === 0) return null;
 
   return {
-    label: snapshot.totals.adjustmentMinor < 0 ? "Скидка" : "Наценка",
+    label: t(
+      locale,
+      snapshot.totals.adjustmentMinor < 0
+        ? "pdf.discountShort"
+        : "pdf.markupShort",
+    ),
     amountLabel: formatRub(snapshot.totals.adjustmentMinor),
   };
 }
@@ -705,12 +718,14 @@ export function buildActPdfView(
   profile: PdfProfileSource | null,
   share: ActPdfShare | null,
   access: PdfAccess = { pro: true },
+  locale: Locale = DEFAULT_LOCALE,
 ): ActPdfView | null {
   const snapshot = parseActSnapshot(source.snapshot);
 
   if (!snapshot) return null;
 
   return {
+    locale,
     number: source.number,
     documentDateLabel: formatRuDate(source.documentDate),
     periodLabel: actPeriodLabel(
@@ -719,7 +734,7 @@ export function buildActPdfView(
     ),
     seller: {
       name: optional(snapshot.seller.name),
-      requisites: snapshot.seller.requisites.map((item) => ({ ...item })),
+      requisites: localizedRequisiteFields(locale, snapshot.seller.requisites),
     },
     buyer: {
       name: optional(snapshot.buyer.name),
@@ -729,7 +744,7 @@ export function buildActPdfView(
       title: snapshot.basis.title,
       number: optional(snapshot.basis.number),
       documentDateLabel: isoDateLabel(snapshot.basis.documentDate),
-      variantLabel: budgetVariantLabel(snapshot.basis.variant),
+      variantLabel: localizedBudgetVariant(locale, snapshot.basis.variant),
       revisionNumber: snapshot.basis.revisionNumber,
     },
     objectName: optional(snapshot.objectName),
@@ -744,7 +759,7 @@ export function buildActPdfView(
       amountLabel: formatRub(line.amountMinor),
     })),
     subtotalLabel: formatRub(snapshot.totals.subtotalMinor),
-    adjustment: adjustmentLabel(snapshot),
+    adjustment: adjustmentLabel(snapshot, locale),
     totalLabel: formatRub(snapshot.totals.totalMinor),
     percentLabel: formatPercentBp(snapshot.totals.percentBasisPoints) + "%",
     closedTotalLabel: formatRub(source.amountMinor),
@@ -774,13 +789,20 @@ function isoDate(value: Date): string {
   return `${value.getUTCFullYear()}-${month}-${day}`;
 }
 
-/** "Акт-АКТ-2026-0001-2026-12-03.pdf". */
-export function actPdfFilename(source: {
-  number: string;
-  documentDate: Date;
-}): string {
+/** "Акт-АКТ-2026-0001-2026-12-03.pdf", with the word in the chosen language. */
+export function actPdfFilename(
+  source: {
+    number: string;
+    documentDate: Date;
+  },
+  locale: Locale = DEFAULT_LOCALE,
+): string {
   return (
-    ["Акт", filenamePart(source.number), isoDate(source.documentDate)]
+    [
+      t(locale, "pdf.filenameAct"),
+      filenamePart(source.number),
+      isoDate(source.documentDate),
+    ]
       .filter((part) => part.length > 0)
       .join("-") + ".pdf"
   );

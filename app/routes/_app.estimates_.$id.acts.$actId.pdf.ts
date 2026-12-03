@@ -7,6 +7,7 @@ import { renderActPdf } from "../lib/acts/act-pdf.server";
 import { getActForUser } from "../lib/acts/acts.server";
 import { pdfAccessFromEntitlements } from "../lib/estimates/pdf-access";
 import { pdfContentDisposition } from "../lib/estimates/pdf-view";
+import { resolveLocale } from "../lib/i18n/locale";
 import { qrPngDataUrl } from "../lib/estimates/share-qr.server";
 import { getActiveShareLink } from "../lib/estimates/share-token.server";
 import { getProfileForUser } from "../lib/profile/profile.server";
@@ -19,6 +20,7 @@ import { getProfileForUser } from "../lib/profile/profile.server";
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const user = requireUser(context);
+  const locale = resolveLocale(request);
   const method = request.method.toUpperCase();
 
   if (method !== "GET" && method !== "HEAD") {
@@ -51,6 +53,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     profile,
     share,
     pdfAccessFromEntitlements(entitlements),
+    locale,
   );
 
   if (!view) {
@@ -61,10 +64,13 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   }
 
   const buffer = await renderActPdf(view);
-  const filename = actPdfFilename({
-    number: row.number,
-    documentDate: row.documentDate,
-  });
+  const filename = actPdfFilename(
+    {
+      number: row.number,
+      documentDate: row.documentDate,
+    },
+    locale,
+  );
   const headers = {
     "Content-Type": "application/pdf",
     "Content-Disposition": pdfContentDisposition(filename),

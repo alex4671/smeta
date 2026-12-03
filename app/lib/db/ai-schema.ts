@@ -25,7 +25,7 @@ export const aiCall = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    /** draft | audit | floor_plan | estimate_import; parse_price_list is a stub. */
+    /** draft | audit | floor_plan | estimate_import | sales_followup. */
     kind: text("kind").default("draft").notNull(),
     /** local | deepseek. */
     provider: text("provider").notNull(),

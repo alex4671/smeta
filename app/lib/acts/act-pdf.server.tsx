@@ -8,6 +8,8 @@ import {
   renderToBuffer,
 } from "@react-pdf/renderer";
 
+import { LOCALE_TAGS } from "../i18n/locale";
+import { t } from "../i18n/messages";
 import { PDF_FONT_FAMILY } from "../pdf/pdf-fonts.server";
 import { SERVICE_ATTRIBUTION } from "../estimates/pdf-view";
 import type { ActPdfView } from "./act";
@@ -152,22 +154,28 @@ const styles = StyleSheet.create({
   },
 });
 
-function tableHeader() {
+function tableHeader(view: ActPdfView) {
   return (
     <View style={styles.tableHeader} fixed>
       <Text style={[styles.cell, styles.cellNumber, styles.headText]}>№</Text>
       <Text style={[styles.cell, styles.cellName, styles.headText]}>
-        Наименование
+        {t(view.locale, "pdf.tableName")}
       </Text>
-      <Text style={[styles.cell, styles.cellUnit, styles.headText]}>Ед.</Text>
+      <Text style={[styles.cell, styles.cellUnit, styles.headText]}>
+        {t(view.locale, "pdf.tableUnit")}
+      </Text>
       <Text style={[styles.cell, styles.cellPlanned, styles.headText]}>
-        По смете
+        {t(view.locale, "act.tablePlanned")}
       </Text>
       <Text style={[styles.cell, styles.cellQuantity, styles.headText]}>
-        Выполнено
+        {t(view.locale, "act.tableCompleted")}
       </Text>
-      <Text style={[styles.cell, styles.cellPrice, styles.headText]}>Цена</Text>
-      <Text style={[styles.cell, styles.cellSum, styles.headText]}>Сумма</Text>
+      <Text style={[styles.cell, styles.cellPrice, styles.headText]}>
+        {t(view.locale, "pdf.tablePrice")}
+      </Text>
+      <Text style={[styles.cell, styles.cellSum, styles.headText]}>
+        {t(view.locale, "pdf.tableSum")}
+      </Text>
     </View>
   );
 }
@@ -182,21 +190,24 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 function ActPdfDocument({ view }: { view: ActPdfView }) {
+  const locale = view.locale;
   const basis = [
-    "Смета «" + view.basis.title + "»",
+    t(locale, "act.basisEstimate", { title: view.basis.title }),
     view.basis.number ? "№ " + view.basis.number : null,
-    view.basis.documentDateLabel ? "от " + view.basis.documentDateLabel : null,
-    "версия № " + view.basis.revisionNumber,
-    "вариант: " + view.basis.variantLabel,
+    view.basis.documentDateLabel
+      ? t(locale, "public.from") + " " + view.basis.documentDateLabel
+      : null,
+    t(locale, "act.version", { number: view.basis.revisionNumber }),
+    t(locale, "act.variant", { variant: view.basis.variantLabel }),
   ]
     .filter((part): part is string => part !== null)
     .join(" · ");
 
   return (
     <Document
-      title={"Акт № " + view.number}
-      author={view.seller.name ?? "Смета"}
-      language="ru-RU"
+      title={t(locale, "act.documentTitle", { number: view.number })}
+      author={view.seller.name ?? t(locale, "app.name")}
+      language={LOCALE_TAGS[locale]}
     >
       <Page size="A4" style={styles.page} wrap>
         <View style={styles.header} wrap={false}>
@@ -216,34 +227,53 @@ function ActPdfDocument({ view }: { view: ActPdfView }) {
         </View>
 
         <View style={styles.titleBlock} wrap={false}>
-          <Text style={styles.title}>Акт выполненных работ</Text>
+          <Text style={styles.title}>{t(locale, "act.title")}</Text>
           <Text style={styles.subtitle}>
-            № {view.number} от {view.documentDateLabel}
+            {t(locale, "act.numberAndDate", {
+              number: view.number,
+              date: view.documentDateLabel,
+            })}
           </Text>
-          <Text style={styles.subtitle}>Период: {view.periodLabel}</Text>
-          <Text style={styles.subtitle}>Основание: {basis}</Text>
+          <Text style={styles.subtitle}>
+            {t(locale, "act.period", { period: view.periodLabel })}
+          </Text>
+          <Text style={styles.subtitle}>
+            {t(locale, "act.basis", { basis })}
+          </Text>
         </View>
 
         <View style={styles.infoGrid}>
           <View style={styles.infoColumn}>
             {view.buyer.name ? (
-              <InfoRow label="Заказчик" value={view.buyer.name} />
+              <InfoRow
+                label={t(locale, "public.customer")}
+                value={view.buyer.name}
+              />
             ) : null}
             {view.buyer.phone ? (
-              <InfoRow label="Телефон" value={view.buyer.phone} />
+              <InfoRow
+                label={t(locale, "public.phone")}
+                value={view.buyer.phone}
+              />
             ) : null}
           </View>
           <View style={styles.infoColumn}>
             {view.objectName ? (
-              <InfoRow label="Объект" value={view.objectName} />
+              <InfoRow
+                label={t(locale, "public.object")}
+                value={view.objectName}
+              />
             ) : null}
             {view.address ? (
-              <InfoRow label="Адрес" value={view.address} />
+              <InfoRow
+                label={t(locale, "public.address")}
+                value={view.address}
+              />
             ) : null}
           </View>
         </View>
 
-        {tableHeader()}
+        {tableHeader(view)}
         {view.lines.map((line) => (
           <View style={styles.row} key={line.number} wrap={false}>
             <Text style={[styles.cell, styles.cellNumber]}>{line.number}</Text>
@@ -267,7 +297,7 @@ function ActPdfDocument({ view }: { view: ActPdfView }) {
         <View style={styles.totals} wrap={false}>
           {view.adjustment ? (
             <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Подытог</Text>
+              <Text style={styles.totalLabel}>{t(locale, "pdf.subtotal")}</Text>
               <Text style={styles.totalValue}>{view.subtotalLabel}</Text>
             </View>
           ) : null}
@@ -280,22 +310,27 @@ function ActPdfDocument({ view }: { view: ActPdfView }) {
             </View>
           ) : null}
           <View style={styles.grandRow}>
-            <Text style={styles.grandLabel}>Итого по акту</Text>
+            <Text style={styles.grandLabel}>{t(locale, "act.total")}</Text>
             <Text style={styles.grandValue}>{view.totalLabel}</Text>
           </View>
         </View>
 
         <View style={styles.progressBlock} wrap={false}>
-          <Text style={styles.progressTitle}>Выполнение по смете</Text>
+          <Text style={styles.progressTitle}>
+            {t(locale, "act.progressTitle")}
+          </Text>
           <Text style={styles.progressText}>
-            Выполнено {view.percentLabel}. Закрыто {view.closedTotalLabel} из{" "}
-            {view.documentTotalLabel}.
+            {t(locale, "act.progressText", {
+              percent: view.percentLabel,
+              closed: view.closedTotalLabel,
+              total: view.documentTotalLabel,
+            })}
           </Text>
         </View>
 
         {view.seller.requisites.length > 0 ? (
           <>
-            <Text style={styles.blockTitle}>Реквизиты исполнителя</Text>
+            <Text style={styles.blockTitle}>{t(locale, "pdf.requisites")}</Text>
             {view.seller.requisites.map((item) => (
               <View style={styles.requisitesRow} key={item.label}>
                 <Text style={styles.requisitesLabel}>{item.label}</Text>
@@ -311,7 +346,7 @@ function ActPdfDocument({ view }: { view: ActPdfView }) {
               <Image src={view.signature} style={styles.signOffImage} />
             ) : null}
             <Text style={styles.signOffLine}>
-              Подпись исполнителя
+              {t(locale, "pdf.sellerSign")}
               {view.seller.name ? " · " + view.seller.name : ""}
             </Text>
           </View>
@@ -320,7 +355,7 @@ function ActPdfDocument({ view }: { view: ActPdfView }) {
               <Image src={view.stamp} style={styles.signOffImage} />
             ) : null}
             <Text style={styles.signOffLine}>
-              Подпись заказчика
+              {t(locale, "act.buyerSign")}
               {view.buyer.name ? " · " + view.buyer.name : ""}
             </Text>
           </View>
@@ -328,20 +363,14 @@ function ActPdfDocument({ view }: { view: ActPdfView }) {
 
         <View style={styles.qrBlock} wrap={false}>
           <View style={styles.qrInfo}>
-            <Text style={styles.qrTitle}>Смета и прогресс онлайн</Text>
+            <Text style={styles.qrTitle}>{t(locale, "act.qrTitle")}</Text>
             {view.share ? (
               <>
-                <Text style={styles.qrHint}>
-                  Откройте страницу по QR или ссылке: там видны все акты и
-                  выполнение по смете.
-                </Text>
+                <Text style={styles.qrHint}>{t(locale, "act.qrHint")}</Text>
                 <Text style={styles.qrUrl}>{view.share.url}</Text>
               </>
             ) : (
-              <Text style={styles.qrMissing}>
-                Ссылка на смету отозвана — QR появится после выпуска новой
-                ссылки в редакторе.
-              </Text>
+              <Text style={styles.qrMissing}>{t(locale, "act.qrMissing")}</Text>
             )}
           </View>
           {view.share ? (
@@ -353,7 +382,10 @@ function ActPdfDocument({ view }: { view: ActPdfView }) {
           <Text>{view.watermark ? SERVICE_ATTRIBUTION : ""}</Text>
           <Text
             render={({ pageNumber, totalPages }) =>
-              "Страница " + pageNumber + " из " + totalPages
+              t(locale, "action.pageFooter", {
+                page: pageNumber,
+                total: totalPages,
+              })
             }
           />
         </View>
