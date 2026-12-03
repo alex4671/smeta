@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "04b9d7e2-cc1c-458c-a1e2-b78b3894d4e2",
+  "id": "a6f92782-4563-4e2f-9851-bb6120904226",
   "prevId": "83ceb451-122d-40be-894b-af6c234b07a7",
   "tables": {
     "account": {
@@ -3527,6 +3527,152 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "estimate_material_actual": {
+      "name": "estimate_material_actual",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "estimate_id": {
+          "name": "estimate_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "spent_at": {
+          "name": "spent_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "supplier": {
+          "name": "supplier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "comment": {
+          "name": "comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "estimate_material_actual_estimate_spent_idx": {
+          "name": "estimate_material_actual_estimate_spent_idx",
+          "columns": [
+            "estimate_id",
+            "spent_at"
+          ],
+          "isUnique": false
+        },
+        "estimate_material_actual_itemId_idx": {
+          "name": "estimate_material_actual_itemId_idx",
+          "columns": [
+            "item_id"
+          ],
+          "isUnique": false
+        },
+        "estimate_material_actual_userId_idx": {
+          "name": "estimate_material_actual_userId_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "estimate_material_actual_user_id_user_id_fk": {
+          "name": "estimate_material_actual_user_id_user_id_fk",
+          "tableFrom": "estimate_material_actual",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "estimate_material_actual_estimate_id_estimate_id_fk": {
+          "name": "estimate_material_actual_estimate_id_estimate_id_fk",
+          "tableFrom": "estimate_material_actual",
+          "tableTo": "estimate",
+          "columnsFrom": [
+            "estimate_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "estimate_material_actual_item_id_estimate_item_id_fk": {
+          "name": "estimate_material_actual_item_id_estimate_item_id_fk",
+          "tableFrom": "estimate_material_actual",
+          "tableTo": "estimate_item",
+          "columnsFrom": [
+            "item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "estimate_revision": {
       "name": "estimate_revision",
       "columns": {
@@ -6098,117 +6244,6 @@
           "tableTo": "estimate_payment",
           "columnsFrom": [
             "payment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "portal_message": {
-      "name": "portal_message",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "estimate_id": {
-          "name": "estimate_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "author": {
-          "name": "author",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "author_name": {
-          "name": "author_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "''"
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "request_id": {
-          "name": "request_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
-        }
-      },
-      "indexes": {
-        "portal_message_estimate_created_idx": {
-          "name": "portal_message_estimate_created_idx",
-          "columns": [
-            "estimate_id",
-            "created_at"
-          ],
-          "isUnique": false
-        },
-        "portal_message_requestId_unique": {
-          "name": "portal_message_requestId_unique",
-          "columns": [
-            "request_id"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "portal_message_estimate_id_estimate_id_fk": {
-          "name": "portal_message_estimate_id_estimate_id_fk",
-          "tableFrom": "portal_message",
-          "tableTo": "estimate",
-          "columnsFrom": [
-            "estimate_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "portal_message_user_id_user_id_fk": {
-          "name": "portal_message_user_id_user_id_fk",
-          "tableFrom": "portal_message",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
           ],
           "columnsTo": [
             "id"

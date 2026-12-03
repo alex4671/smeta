@@ -255,6 +255,47 @@ export const estimateItem = sqliteTable(
 );
 
 /**
+ * One actual purchase of material for an estimate. It is the fact side of the
+ * plan-versus-fact comparison: the estimated purchase cost stays on the line
+ * (cost_price_minor) and is never rewritten by a recorded fact. A row may
+ * point at a material line or stand for the estimate as a whole (itemId null),
+ * so a mixed purchase can still be recorded. Only the owner reads these rows;
+ * they never enter the client document.
+ */
+export const estimateMaterialActual = sqliteTable(
+  "estimate_material_actual",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    estimateId: text("estimate_id")
+      .notNull()
+      .references(() => estimate.id, { onDelete: "cascade" }),
+    /** The material line the purchase belongs to; null means the estimate. */
+    itemId: text("item_id").references(() => estimateItem.id, {
+      onDelete: "set null",
+    }),
+    /** Integer kopeck actually paid. */
+    amountMinor: integer("amount_minor").notNull(),
+    /** The day the purchase was made; the UI edits UTC midnight. */
+    spentAt: timestamp("spent_at").notNull(),
+    supplier: text("supplier"),
+    comment: text("comment").default("").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    index("estimate_material_actual_estimate_spent_idx").on(
+      table.estimateId,
+      table.spentAt,
+    ),
+    index("estimate_material_actual_itemId_idx").on(table.itemId),
+    index("estimate_material_actual_userId_idx").on(table.userId),
+  ],
+);
+
+/**
  * One photo report attached to an owned estimate, and optionally to one of its
  * sections or lines. The file itself lives under the writable upload directory;
  * the row keeps the storage key, the detected MIME and the byte size. Hidden
