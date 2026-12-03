@@ -42,6 +42,9 @@ export default defineConfig({
       E2E_SERVER_PID_FILE,
       // E2E seeds past-due subscriptions; never let the scheduler charge them.
       BILLING_RENEWALS_ENABLED: "false",
+      // The internal analytics page is allowlisted; one fixed address lets the
+      // e2e suite exercise the real loader without opening it to every user.
+      ANALYTICS_OWNER_EMAILS: "analytics-owner@example.com",
     },
     url: E2E_BASE_URL,
     reuseExistingServer: !process.env.CI,

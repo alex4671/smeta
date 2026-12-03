@@ -180,7 +180,10 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (result.ok) {
     return data({
       intent: "send" as const,
-      ok: "Напоминание учтено. Следующее можно отправить не раньше чем через неделю.",
+      ok:
+        result.reminderNumber >= 3
+          ? "Напоминание учтено. Это было третье и последнее напоминание по этой смете."
+          : "Напоминание учтено. Следующее можно отправить не раньше чем через неделю.",
     });
   }
 
