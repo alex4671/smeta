@@ -23,8 +23,11 @@ import type { Route } from "./+types/_auth.signup";
 import { Notification } from "../components/Notification";
 import { YandexSignInButton } from "../components/YandexSignInButton";
 import { audit } from "../lib/auth/audit.server";
+import { claimEstimateAudit } from "../lib/ai/audit.server";
 import { runSignUp } from "../lib/auth/credential-flow.server";
 import { clientIp } from "../lib/auth/rate-limit.server";
+import { authRedirect } from "../lib/auth/session-response.server";
+import { safeNextPath } from "../lib/auth/urls";
 import { recordReferral } from "../lib/growth/referral.server";
 import { personalDataConsentLabel } from "../lib/billing/consent.server";
 import { signupConsentError } from "../lib/legal/consent";
@@ -43,11 +46,13 @@ export function loader({ request }: Route.LoaderArgs) {
   // A referral link is /signup?ref=CODE. The code is echoed into a hidden
   // field so the form still carries it when the browser posts.
   const referralCode = new URL(request.url).searchParams.get("ref")?.trim();
+  const next = safeNextPath(new URL(request.url).searchParams.get("next"));
 
   return {
     legalVersion: currentLegalVersion(),
     consentText: personalDataConsentLabel(),
     referralCode: referralCode ? referralCode.slice(0, 40) : null,
+    next,
   };
 }
 
@@ -116,6 +121,32 @@ export async function action({ request }: Route.ActionArgs) {
           });
         }
       }
+    }
+
+    const next =
+      safeNextPath(formText(formData, "next")) ??
+      safeNextPath(new URL(request.url).searchParams.get("next"));
+
+    if (run.user && next) {
+      const auditToken = /^\/audit\/([A-Za-z0-9_-]+)\/full$/.exec(next)?.[1];
+
+      if (auditToken) {
+        try {
+          await claimEstimateAudit(auditToken, run.user.id);
+          audit("audit.signup-completed", { userId: run.user.id });
+        } catch (error) {
+          // Attribution is not a condition of the account. A failed claim
+          // leaves the audit anonymous and the full report still reachable.
+          audit("sign-up.failed", {
+            userId: run.user.id,
+            error: error instanceof Error ? error.message : "unknown",
+          });
+        }
+      }
+    }
+
+    if (next && run.phase.phase === "active") {
+      throw authRedirect(next, run.result.response);
     }
 
     throw run.result.response;
@@ -224,6 +255,7 @@ export default function Signup({
             name="ref"
             value={loaderData.referralCode ?? ""}
           />
+          <input type="hidden" name="next" value={loaderData.next ?? ""} />
           <TextInput
             label="Имя"
             description="Необязательно. Если оставить пустым, будет показано «Аноним»."

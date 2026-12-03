@@ -14,6 +14,7 @@ import { Link, Outlet } from "react-router";
 import type { Route } from "./+types/_app";
 import { SiteFooter } from "../components/SiteFooter";
 import { requiredAuth, requireUser } from "../lib/auth/session.server";
+import { ensureAuditScheduler } from "../lib/ai/audit-scheduler.server";
 import { ensureBillingScheduler } from "../lib/billing/scheduler.server";
 import { ensureNotificationScheduler } from "../lib/notifications/scheduler.server";
 import { ensurePriceImportScheduler } from "../lib/price-list/import-scheduler.server";
@@ -38,6 +39,8 @@ export function loader({ context }: Route.LoaderArgs) {
   ensurePriceImportScheduler();
   // The public price index has its own clock; the lazy start keeps dev honest.
   ensurePriceIndexScheduler();
+  // Uploaded audit documents have a 30-day retention; this clock enforces it.
+  ensureAuditScheduler();
 
   return requireUser(context);
 }
@@ -107,6 +110,18 @@ export default function AppLayout() {
                 }}
               >
                 Прайс-лист
+              </Anchor>
+              <Anchor
+                component={Link}
+                to="/audit"
+                fw={500}
+                style={{
+                  minHeight: 44,
+                  display: "flex",
+                  alignItems: "center",
+                }}
+              >
+                Проверка
               </Anchor>
               <Anchor
                 component={Link}

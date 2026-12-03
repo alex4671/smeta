@@ -31,6 +31,8 @@ import {
   type ResendVerificationPhase,
 } from "../lib/auth/email-verification.server";
 import { oauthStatusMessage } from "../lib/auth/oauth-errors";
+import { authRedirect } from "../lib/auth/session-response.server";
+import { safeNextPath } from "../lib/auth/urls";
 import { submissionPhase } from "../lib/utils/forms";
 
 export function meta() {
@@ -38,6 +40,17 @@ export function meta() {
     { title: "Вход – Смета" },
     { name: "description", content: "Войдите в панель управления" },
   ];
+}
+
+/**
+ * A lead magnet may send a visitor here from an audit summary. The destination
+ * is echoed through a hidden field and applied only after a successful sign-in,
+ * so the free summary does not lose the report it is selling.
+ */
+export function loader({ request }: Route.LoaderArgs) {
+  return {
+    next: safeNextPath(new URL(request.url).searchParams.get("next")),
+  };
 }
 
 /**
@@ -62,10 +75,13 @@ export async function action({ request }: Route.ActionArgs) {
     );
   }
 
+  const next =
+    safeNextPath(formData.get("next")) ??
+    safeNextPath(new URL(request.url).searchParams.get("next"));
   const run = await runSignIn(request, formData);
 
   if (run.result.type === "redirect") {
-    throw run.result.response;
+    throw next ? authRedirect(next, run.result.response) : run.result.response;
   }
 
   return data(
@@ -194,7 +210,10 @@ function ResendVerificationForm({
   );
 }
 
-export default function Login({ actionData }: Route.ComponentProps) {
+export default function Login({
+  loaderData,
+  actionData,
+}: Route.ComponentProps) {
   const navigation = useNavigation();
   const [searchParams] = useSearchParams();
   const authLayout =
@@ -274,6 +293,7 @@ export default function Login({ actionData }: Route.ComponentProps) {
       <Form method="post">
         <Stack gap="md">
           <input type="hidden" name="intent" value="sign-in" />
+          <input type="hidden" name="next" value={loaderData.next ?? ""} />
           <TextInput
             label="Электронная почта"
             name="email"

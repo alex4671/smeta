@@ -19,9 +19,9 @@ function contentOf(
 }
 
 describe("landing meta", () => {
-  it("names the product and the offer in the title", () => {
+  it("names the product and the money cycle in the title", () => {
     expect(LANDING_TITLE).toContain("Смета");
-    expect(LANDING_TITLE).toContain("за 5 минут");
+    expect(LANDING_TITLE).toContain("согласует и оплатит");
   });
 
   it("describes the product for search engines", () => {
@@ -29,8 +29,8 @@ describe("landing meta", () => {
 
     expect(tags).toContainEqual({ title: LANDING_TITLE });
     expect(contentOf(tags, "name", "description")).toBe(LANDING_DESCRIPTION);
-    expect(LANDING_DESCRIPTION).toContain("с телефона");
-    expect(LANDING_DESCRIPTION).toContain("1 490 ₽/мес");
+    expect(LANDING_DESCRIPTION).toContain("Демо без регистрации");
+    expect(LANDING_DESCRIPTION).toContain("три сметы");
   });
 
   it("carries Open Graph tags for the landing", () => {
@@ -45,13 +45,21 @@ describe("landing meta", () => {
       "https://smeta.example/",
     );
     expect(contentOf(tags, "property", "og:locale")).toBe("ru_RU");
+    expect(contentOf(tags, "property", "og:image")).toBe(
+      "https://smeta.example/icons/icon-512.png",
+    );
+    expect(contentOf(tags, "name", "twitter:card")).toBe("summary");
   });
 
-  it("omits the canonical URL when the request origin is unknown", () => {
+  it("omits absolute URLs when the request origin is unknown", () => {
     const tags = landingMeta();
 
     expect(
       tags.some((tag) => "property" in tag && tag.property === "og:url"),
     ).toBe(false);
+    expect(
+      tags.some((tag) => "property" in tag && tag.property === "og:image"),
+    ).toBe(false);
+    expect(contentOf(tags, "name", "twitter:card")).toBe("summary");
   });
 });
