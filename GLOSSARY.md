@@ -508,6 +508,41 @@ token, and a foreign or hidden photo answers as missing. One owner may store
 up to the quota, counted across every estimate. Owned by
 `app/lib/photos/photos.server.ts`; the routes only adapt request and response.
 
+## Funnel analytics
+
+The internal read model behind `/analytics`: unique estimates that reached
+creation, first send, first public open, customer approval and a received
+estimate payment, plus the activation and money rates. The counts are SQL
+aggregates over product events and the domain tables; the page never loads the
+whole database into memory. A rate with a zero denominator is shown as «—», not
+as 0%, because an empty cohort says nothing. Time to the first estimate is
+measured from registration to the first estimate; D7 and D30 are a second
+estimate created within 7 or 30 days of the first, and only cohorts old enough
+for the window are counted. "Share with a link" is estimates with an issued
+share link over estimates created in the period. View → approval and approval →
+payment require the later event to follow the earlier one on the same estimate.
+Churn is paid subscriptions whose access ended in the trailing 30 days over paid
+subscriptions active at the start of that window. ARPU is monthly recurring
+revenue (annual plans divided by twelve) over active paid subscriptions.
+Access is the `ANALYTICS_OWNER_EMAILS` allowlist; a signed-in non-owner sees a 404. Owned by `app/lib/analytics/` and `app/routes/_app.analytics.tsx`.
+
+## Product event
+
+One append-only row in `product_event` that records a funnel step for one
+estimate: `estimate.created`, `estimate.sent`, `estimate.viewed`,
+`estimate.approved`, `estimate.payment_received` or
+`estimate.act_issued`. Only the owner id, the estimate id, the event time and a
+stable dedupe key are stored; a customer name, phone, email, address, IP or user
+agent never enters the table. Database triggers in migration 0036 write the
+events from the domain tables, so every creation path and every status write is
+covered without each route calling an emitter, and the migration backfills rows
+that already existed. `insert or ignore` on the unique dedupe key makes a
+repeated status write, a webhook retry or a second page open a no-op: a funnel
+step counts one event per subject. This is deliberately narrower than a share
+view: every opening is a `share_view` event, while the funnel keeps the first
+opening only. Owned by `app/lib/analytics/product-event.ts`,
+`app/lib/analytics/analytics.server.ts` and `app/lib/db/analytics-schema.ts`.
+
 ## Plan
 
 A purchasable price and interval in the server-owned catalogue: identifier,
