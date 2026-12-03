@@ -31,6 +31,7 @@ import {
   ITEM_UNIT_LIST_ID,
 } from "../components/estimate/EstimateItemRow";
 import { EstimateMetaForm } from "../components/estimate/EstimateMetaForm";
+import { EstimatePhotosPanel } from "../components/estimate/EstimatePhotosPanel";
 import { EstimateSectionCard } from "../components/estimate/EstimateSectionCard";
 import { EstimateVersionsPanel } from "../components/estimate/EstimateVersionsPanel";
 import { ShareLinkPanel } from "../components/estimate/ShareLinkPanel";
@@ -90,6 +91,21 @@ import {
   issueShareLink,
   revokeShareLink,
 } from "../lib/estimates/share-token.server";
+import {
+  PHOTO_MAX_BYTES,
+  exceedsPhotoRequestLimit,
+} from "../lib/photos/photo-file";
+import {
+  normalizePhotoKind,
+  photoKindLabel,
+  readPhotoKind,
+} from "../lib/photos/photo-kind";
+import {
+  deletePhoto,
+  listPhotosForEstimate,
+  setPhotoVisibility,
+  uploadPhoto,
+} from "../lib/photos/photos.server";
 import {
   isPriceItemKind,
   priceItemKindLabel,
@@ -210,6 +226,62 @@ function requiredId(formData: FormData, name: string): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
+type UploadedFile = {
+  size: number;
+  type: string;
+  arrayBuffer: () => Promise<ArrayBuffer>;
+};
+
+/**
+ * The multipart parser yields a File, but its constructor differs between the
+ * Node and test runtimes, so the shape is checked instead of the constructor.
+ */
+function readUploadedFile(
+  value: FormDataEntryValue | null,
+): UploadedFile | null {
+  if (typeof value !== "object" || value === null) return null;
+
+  const file = value as Partial<UploadedFile>;
+
+  return typeof file.size === "number" &&
+    typeof file.type === "string" &&
+    typeof file.arrayBuffer === "function"
+    ? (file as UploadedFile)
+    : null;
+}
+
+type PhotoTarget =
+  | { ok: true; sectionId: string | null; itemId: string | null }
+  | { ok: false; error: string };
+
+/**
+ * "estimate", "section:<id>" or "item:<id>". The ids are re-checked against
+ * the estimate by the domain module; this only rejects a malformed field.
+ */
+function parsePhotoTarget(raw: FormDataEntryValue | null): PhotoTarget {
+  if (raw === "estimate") {
+    return { ok: true, sectionId: null, itemId: null };
+  }
+
+  if (typeof raw === "string" && raw.startsWith("section:")) {
+    const sectionId = raw.slice("section:".length);
+
+    return sectionId.length > 0
+      ? { ok: true, sectionId, itemId: null }
+      : { ok: false, error: "Выберите раздел." };
+  }
+
+  if (typeof raw === "string" && raw.startsWith("item:")) {
+    const itemId = raw.slice("item:".length);
+
+    return itemId.length > 0
+      ? { ok: true, sectionId: null, itemId }
+      : { ok: false, error: "Выберите позицию." };
+  }
+
+  return { ok: false, error: "Выберите, куда прикрепить фото." };
+}
+
 export async function loader({ params, context }: Route.LoaderArgs) {
   const user = requireUser(context);
   const estimate = await getEstimateForUser(user.id, params.id);
@@ -217,14 +289,31 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   // Another user's row and a missing row are deliberately the same answer.
   if (!estimate) notFound();
 
-  const [share, history, priceList, revisionEntries] = await Promise.all([
-    getShareLinkStatus(user.id, params.id),
-    listHistorySuggestions(user.id),
-    listPriceItems(user.id),
-    listEstimateRevisions(user.id, params.id),
-  ]);
+  const [share, history, priceList, revisionEntries, photoRows] =
+    await Promise.all([
+      getShareLinkStatus(user.id, params.id),
+      listHistorySuggestions(user.id),
+      listPriceItems(user.id),
+      listEstimateRevisions(user.id, params.id),
+      listPhotosForEstimate(user.id, params.id),
+    ]);
 
   return {
+    photos: (photoRows ?? []).map((photo) => {
+      const kind = normalizePhotoKind(photo.kind);
+
+      return {
+        id: photo.id,
+        kind,
+        kindLabel: photoKindLabel(kind),
+        clientVisible: photo.clientVisible,
+        sizeBytes: photo.sizeBytes,
+        sectionId: photo.sectionId,
+        itemId: photo.itemId,
+        createdAtLabel: formatRuDate(photo.createdAt),
+        previewUrl: "/photos/" + photo.id,
+      };
+    }),
     revisions: (revisionEntries ?? []).map(
       ({ revision, snapshot, authorName }) => ({
         id: revision.id,
@@ -330,10 +419,20 @@ const intentSchema = z.enum([
   "save-revision",
   "compare-revisions",
   "restore-revision",
+  "upload-photo",
+  "delete-photo",
+  "set-photo-visibility",
 ]);
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   const user = requireUser(context);
+
+  // A multipart photo body is refused from its declared size before it is
+  // buffered. A request without Content-Length is still checked per file.
+  if (exceedsPhotoRequestLimit(request)) {
+    return data({ error: "Фото не больше 8 МБ." }, { status: 413 });
+  }
+
   const formData = await request.formData();
   const intent = intentSchema.safeParse(formData.get("intent"));
 
@@ -675,6 +774,57 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         `Версия восстановлена. Сохранена новая версия №${restored.revision.number}.`,
       );
     }
+
+    case "upload-photo": {
+      const file = readUploadedFile(formData.get("file"));
+      const kind = readPhotoKind(formData.get("kind"));
+      const target = parsePhotoTarget(formData.get("target"));
+
+      if (!file) return badRequest("Выберите файл фотографии.");
+      if (!kind) return badRequest("Неизвестный тип фото.");
+      if (!target.ok) return badRequest(target.error);
+      if (file.size === 0) return badRequest("Выберите файл фотографии.");
+      if (file.size > PHOTO_MAX_BYTES) {
+        return data({ error: "Фото не больше 8 МБ." }, { status: 413 });
+      }
+
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const result = await uploadPhoto(user.id, params.id, {
+        declaredMime: file.type,
+        bytes,
+        kind,
+        clientVisible: formData.get("clientVisible") === "1",
+        sectionId: target.sectionId,
+        itemId: target.itemId,
+      });
+
+      if (!result.ok) {
+        if (result.status === 404) notFound();
+
+        return data({ error: result.error }, { status: result.status });
+      }
+
+      return ok("Фото загружено.");
+    }
+
+    case "delete-photo": {
+      const photoId = requiredId(formData, "photoId");
+
+      if (!photoId) return badRequest("Не выбрано фото.");
+      if (!(await deletePhoto(user.id, photoId))) notFound();
+
+      return ok("Фото удалено.");
+    }
+
+    case "set-photo-visibility": {
+      const photoId = requiredId(formData, "photoId");
+      const visible = formData.get("visible") === "1";
+
+      if (!photoId) return badRequest("Не выбрано фото.");
+      if (!(await setPhotoVisibility(user.id, photoId, visible))) notFound();
+
+      return ok(visible ? "Фото видно клиенту." : "Фото скрыто от клиента.");
+    }
   }
 }
 
@@ -692,6 +842,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
     share,
     priceItems,
     revisions,
+    photos,
   } = loaderData;
   const paywall = estimatePaywallFrom(actionData);
   const navigation = useNavigation();
@@ -1053,6 +1204,19 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
           )}
 
           <AddSectionForm action={actionPath} />
+
+          <EstimatePhotosPanel
+            action={actionPath}
+            photos={photos}
+            sections={estimate.sections.map((section) => ({
+              id: section.id,
+              title: section.title,
+              items: section.items.map((item) => ({
+                id: item.id,
+                name: item.name,
+              })),
+            }))}
+          />
 
           <ShareLinkPanel
             action={actionPath}

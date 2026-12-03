@@ -8,6 +8,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
+import type { PhotoKind } from "../photos/photo-kind";
 import { priceItem } from "./price-list-schema";
 import { user } from "./schema";
 
@@ -185,6 +186,58 @@ export const estimateItem = sqliteTable(
   (table) => [
     index("estimate_item_sectionId_idx").on(table.sectionId, table.position),
     index("estimate_item_parentItemId_idx").on(table.parentItemId),
+  ],
+);
+
+/**
+ * One photo report attached to an owned estimate, and optionally to one of its
+ * sections or lines. The file itself lives under the writable upload directory;
+ * the row keeps the storage key, the detected MIME and the byte size. Hidden
+ * photos stay visible to the owner and are never returned through the share
+ * token.
+ */
+export const estimateAttachment = sqliteTable(
+  "estimate_attachment",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    estimateId: text("estimate_id")
+      .notNull()
+      .references(() => estimate.id, { onDelete: "cascade" }),
+    /** Null for an estimate-level photo or after its section is deleted. */
+    sectionId: text("section_id").references(() => estimateSection.id, {
+      onDelete: "set null",
+    }),
+    /** Null for a section/estimate photo or after its line is deleted. */
+    itemId: text("item_id").references(() => estimateItem.id, {
+      onDelete: "set null",
+    }),
+    /** before | after | hidden_work | other. */
+    kind: text("kind").$type<PhotoKind>().default("other").notNull(),
+    /** A generated name inside the upload directory; never a user filename. */
+    storageKey: text("storage_key").notNull(),
+    /** The MIME detected from the bytes, not the browser's declaration. */
+    mimeType: text("mime_type").notNull(),
+    /** Decoded file size in bytes; the owner quota sums this column. */
+    sizeBytes: integer("size_bytes").notNull(),
+    clientVisible: integer("client_visible", { mode: "boolean" })
+      .default(true)
+      .notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("estimate_attachment_storageKey_unique").on(table.storageKey),
+    index("estimate_attachment_estimateId_created_idx").on(
+      table.estimateId,
+      table.createdAt,
+    ),
+    index("estimate_attachment_userId_idx").on(table.userId),
+    index("estimate_attachment_estimate_visible_idx").on(
+      table.estimateId,
+      table.clientVisible,
+    ),
   ],
 );
 

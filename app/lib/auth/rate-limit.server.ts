@@ -57,9 +57,11 @@ export const AUTH_RATE_LIMITS = {
 export const SHARE_RATE_LIMITS = {
   pageByViewer: { limit: 120, windowMs: 10 * 60_000 },
   pdfByViewer: { limit: 30, windowMs: 10 * 60_000 },
+  /** A page renders a grid, so one view can read many photo URLs. */
+  photoByViewer: { limit: 600, windowMs: 10 * 60_000 },
 } satisfies Record<string, RateLimitRule>;
 
-export type ShareRateLimitScope = "page" | "pdf";
+export type ShareRateLimitScope = "page" | "pdf" | "photo";
 
 /** Keep a hostile oversized token from becoming a huge bucket key. */
 const MAX_SHARE_KEY_TOKEN_LENGTH = 64;
@@ -77,7 +79,9 @@ export function consumeShareRateLimit(
   const rule =
     scope === "page"
       ? SHARE_RATE_LIMITS.pageByViewer
-      : SHARE_RATE_LIMITS.pdfByViewer;
+      : scope === "pdf"
+        ? SHARE_RATE_LIMITS.pdfByViewer
+        : SHARE_RATE_LIMITS.photoByViewer;
   const boundedToken = token.slice(0, MAX_SHARE_KEY_TOKEN_LENGTH);
 
   return consumeRateLimit(

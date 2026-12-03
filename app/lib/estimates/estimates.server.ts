@@ -24,6 +24,10 @@ import {
   estimateSection,
 } from "../db/estimates-schema";
 import { priceItem, workMaterial } from "../db/price-list-schema";
+import {
+  deletePhotoFiles,
+  photoStorageKeysForEstimate,
+} from "../photos/photos.server";
 import { assertEstimateCreationAllowedInTransaction } from "./estimate-access.server";
 import type {
   EstimateItemInput,
@@ -755,19 +759,27 @@ export async function createEstimateFromTemplate(
 
 /**
  * Delete one estimate the user owns. The foreign key cascades remove its
- * sections and lines. False means unknown or foreign, which the route reports
- * as 404 rather than 403.
+ * sections, lines and photo rows; the photo files are unlinked after the row
+ * is gone. False means unknown or foreign, which the route reports as 404
+ * rather than 403.
  */
 export async function deleteEstimate(
   userId: string,
   estimateId: string,
 ): Promise<boolean> {
+  if (!(await ownsEstimate(userId, estimateId))) return false;
+
+  const photoKeys = await photoStorageKeysForEstimate(estimateId);
   const result = await db
     .delete(estimate)
     .where(and(eq(estimate.id, estimateId), eq(estimate.userId, userId)))
     .run();
 
-  return result.changes > 0;
+  if (result.changes === 0) return false;
+
+  await deletePhotoFiles(photoKeys);
+
+  return true;
 }
 
 /** Save the document block. False means unknown or foreign, never forbidden. */

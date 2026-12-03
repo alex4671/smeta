@@ -303,6 +303,17 @@ Subscription with `status = active` and `cancelAtPeriodEnd = true` is the
 `past_due_no_payment_method`. Pages and guards read the phase rather than
 re-deriving it from flags. Owned by the module that owns the machine.
 
+## Photo report
+
+A photo attached to an owned estimate, optionally narrowed to one section or
+line, with one of four kinds: `before`, `after`, `hidden_work` or `other`.
+The bytes live in the single writable upload directory under a generated
+`<uuid>.<ext>` key; SQLite stores only the key, detected MIME, size, owner and
+the `clientVisible` flag. A hidden photo is never returned through a share
+token, and a foreign or hidden photo answers as missing. One owner may store
+up to the quota, counted across every estimate. Owned by
+`app/lib/photos/photos.server.ts`; the routes only adapt request and response.
+
 ## Plan
 
 A purchasable price and interval in the server-owned catalogue: identifier,

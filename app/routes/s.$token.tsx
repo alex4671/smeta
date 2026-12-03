@@ -7,6 +7,7 @@ import {
   Group,
   Image,
   Paper,
+  SimpleGrid,
   Stack,
   Text,
   Title,
@@ -28,6 +29,13 @@ import {
   type PdfEstimateSource,
 } from "../lib/estimates/pdf-view";
 import { resolveShareLink } from "../lib/estimates/share-token.server";
+import {
+  PHOTO_KIND_ORDER,
+  normalizePhotoKind,
+  type PhotoKind,
+  photoKindLabel,
+} from "../lib/photos/photo-kind";
+import { listClientVisiblePhotos } from "../lib/photos/photos.server";
 import { getProfileForUser } from "../lib/profile/profile.server";
 
 /**
@@ -127,8 +135,27 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     document = revisionSnapshotToPdfSource(revision.snapshot);
   }
 
-  const profile = await getProfileForUser(share.userId);
-  const entitlements = await getEntitlements(share.userId);
+  const [profile, entitlements, photoRows] = await Promise.all([
+    getProfileForUser(share.userId),
+    getEntitlements(share.userId),
+    listClientVisiblePhotos(share.estimateId),
+  ]);
+
+  const photos = photoRows.map((photo) => {
+    const kind = normalizePhotoKind(photo.kind);
+
+    return {
+      id: photo.id,
+      kind,
+      label: photoKindLabel(kind),
+      url: "/s/" + params.token + "/photos/" + photo.id,
+    };
+  });
+  const photoGroups = PHOTO_KIND_ORDER.map((kind: PhotoKind) => ({
+    kind,
+    label: photoKindLabel(kind),
+    photos: photos.filter((photo) => photo.kind === kind),
+  })).filter((group) => group.photos.length > 0);
 
   return {
     token: params.token,
@@ -137,6 +164,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       profile,
       pdfAccessFromEntitlements(entitlements),
     ),
+    photoGroups,
   };
 }
 
@@ -185,7 +213,7 @@ function Field({ label, value }: { label: string; value: string }) {
 }
 
 export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
-  const { token, estimate } = loaderData;
+  const { token, estimate, photoGroups } = loaderData;
   const { contractor } = estimate;
   const callHref = contractor.phone ? telHref(contractor.phone) : null;
   const subtitle = [
@@ -332,6 +360,36 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
           </Paper>
         )}
 
+        {photoGroups.length > 0 ? (
+          <Paper withBorder p="md" radius="md">
+            <Stack gap="md">
+              <Title order={2} size="h5">
+                Фотографии
+              </Title>
+              {photoGroups.map((group) => (
+                <Stack gap="xs" key={group.kind}>
+                  <Text fw={600} size="sm">
+                    {group.label}
+                  </Text>
+                  <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
+                    {group.photos.map((photo) => (
+                      <Image
+                        key={photo.id}
+                        src={photo.url}
+                        alt={group.label}
+                        data-testid="public-photo"
+                        radius="sm"
+                        h={140}
+                        w="100%"
+                        fit="cover"
+                      />
+                    ))}
+                  </SimpleGrid>
+                </Stack>
+              ))}
+            </Stack>
+          </Paper>
+        ) : null}
         <Paper withBorder p="md" radius="md">
           <Stack gap="xs">
             {estimate.adjustment ? (
