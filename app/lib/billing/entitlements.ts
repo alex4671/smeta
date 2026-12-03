@@ -69,7 +69,7 @@ const FREE_FEATURES: Record<EntitlementFeature, boolean> = {
   payments: false,
   photos: false,
   telegram: false,
-  publicPage: true,
+  publicPage: false,
   proWorkspace: false,
   api: false,
   whiteLabel: false,
@@ -97,6 +97,7 @@ const TEAM_FEATURES: Record<EntitlementFeature, boolean> = {
   payments: true,
   photos: true,
   telegram: true,
+  publicPage: true,
 };
 
 const BUSINESS_FEATURES: Record<EntitlementFeature, boolean> = {

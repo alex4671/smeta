@@ -7,6 +7,7 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as aiSchema from "./ai-schema";
 import * as authSchema from "./schema";
 import * as billingSchema from "./billing-schema";
+import * as brigadeSchema from "./brigade-schema";
 import * as clientsSchema from "./clients-schema";
 import * as estimatesSchema from "./estimates-schema";
 import * as growthSchema from "./growth-schema";
@@ -47,6 +48,7 @@ export const schema = {
   ...aiSchema,
   ...authSchema,
   ...billingSchema,
+  ...brigadeSchema,
   ...clientsSchema,
   ...estimatesSchema,
   ...priceListSchema,

@@ -22,6 +22,7 @@ export default defineConfig({
     "./app/lib/db/schema.ts",
     "./app/lib/db/ai-schema.ts",
     "./app/lib/db/billing-schema.ts",
+    "./app/lib/db/brigade-schema.ts",
     "./app/lib/db/clients-schema.ts",
     "./app/lib/db/estimates-schema.ts",
     "./app/lib/db/price-list-schema.ts",
