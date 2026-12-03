@@ -8,6 +8,8 @@ import {
   renderToBuffer,
 } from "@react-pdf/renderer";
 
+import { LOCALE_TAGS } from "../i18n/locale";
+import { t } from "../i18n/messages";
 import { PDF_FONT_DIR, PDF_FONT_FAMILY } from "../pdf/pdf-fonts.server";
 import { SERVICE_ATTRIBUTION, type EstimatePdfView } from "./pdf-view";
 
@@ -198,19 +200,25 @@ const styles = StyleSheet.create({
   },
 });
 
-function tableHeader() {
+function tableHeader(view: EstimatePdfView) {
   return (
     <View style={styles.tableHeader} fixed>
       <Text style={[styles.cell, styles.cellNumber, styles.headText]}>№</Text>
       <Text style={[styles.cell, styles.cellName, styles.headText]}>
-        Наименование
+        {t(view.locale, "pdf.tableName")}
       </Text>
-      <Text style={[styles.cell, styles.cellUnit, styles.headText]}>Ед.</Text>
+      <Text style={[styles.cell, styles.cellUnit, styles.headText]}>
+        {t(view.locale, "pdf.tableUnit")}
+      </Text>
       <Text style={[styles.cell, styles.cellQuantity, styles.headText]}>
-        Кол-во
+        {t(view.locale, "pdf.tableQty")}
       </Text>
-      <Text style={[styles.cell, styles.cellPrice, styles.headText]}>Цена</Text>
-      <Text style={[styles.cell, styles.cellSum, styles.headText]}>Сумма</Text>
+      <Text style={[styles.cell, styles.cellPrice, styles.headText]}>
+        {t(view.locale, "pdf.tablePrice")}
+      </Text>
+      <Text style={[styles.cell, styles.cellSum, styles.headText]}>
+        {t(view.locale, "pdf.tableSum")}
+      </Text>
     </View>
   );
 }
@@ -264,7 +272,10 @@ function DocumentFooter({ view }: { view: EstimatePdfView }) {
         style={styles.pageNumber}
         fixed
         render={({ pageNumber, totalPages }) =>
-          `Страница ${pageNumber} из ${totalPages}`
+          t(view.locale, "action.pageFooter", {
+            page: pageNumber,
+            total: totalPages,
+          })
         }
       />
     </>
@@ -282,9 +293,11 @@ function ContactsBlock({ view }: { view: EstimatePdfView }) {
 
   return (
     <View style={styles.contactsBlock} wrap={false}>
-      <Text style={styles.blockTitle}>Контакты</Text>
+      <Text style={styles.blockTitle}>{t(view.locale, "pdf.contacts")}</Text>
       {lines.length === 0 ? (
-        <Text style={styles.emptyTerms}>Контакты не заполнены.</Text>
+        <Text style={styles.emptyTerms}>
+          {t(view.locale, "pdf.contactsEmpty")}
+        </Text>
       ) : (
         lines.map((line, index) => (
           <Text style={styles.contactLine} key={index}>
@@ -297,17 +310,24 @@ function ContactsBlock({ view }: { view: EstimatePdfView }) {
 }
 
 function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
+  const locale = view.locale;
   const subtitle = [
     view.number ? `№ ${view.number}` : null,
-    view.documentDateLabel ? `от ${view.documentDateLabel}` : null,
-    view.validUntilLabel ? `действует до ${view.validUntilLabel}` : null,
+    view.documentDateLabel
+      ? t(locale, "public.from") + " " + view.documentDateLabel
+      : null,
+    view.validUntilLabel
+      ? t(locale, "public.validUntilShort") + " " + view.validUntilLabel
+      : null,
   ]
     .filter((part) => part !== null)
     .join(" · ");
   const pageTwoSubtitle = [
     view.title,
     view.number ? `№ ${view.number}` : null,
-    view.documentDateLabel ? `от ${view.documentDateLabel}` : null,
+    view.documentDateLabel
+      ? t(locale, "public.from") + " " + view.documentDateLabel
+      : null,
   ]
     .filter((part) => part !== null)
     .join(" · ");
@@ -315,8 +335,8 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
   return (
     <Document
       title={view.title}
-      author={view.contractor.name ?? "Смета"}
-      language="ru-RU"
+      author={view.contractor.name ?? t(locale, "app.name")}
+      language={LOCALE_TAGS[view.locale]}
     >
       <Page size="A4" style={styles.page} wrap>
         {view.hasContractor ? <ContractorHeader view={view} /> : null}
@@ -332,25 +352,37 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
         <View style={styles.infoGrid}>
           <View style={styles.infoColumn}>
             {view.clientName ? (
-              <InfoRow label="Заказчик" value={view.clientName} />
+              <InfoRow
+                label={t(locale, "public.customer")}
+                value={view.clientName}
+              />
             ) : null}
             {view.clientPhone ? (
-              <InfoRow label="Телефон" value={view.clientPhone} />
+              <InfoRow
+                label={t(locale, "public.phone")}
+                value={view.clientPhone}
+              />
             ) : null}
           </View>
           <View style={styles.infoColumn}>
             {view.objectName ? (
-              <InfoRow label="Объект" value={view.objectName} />
+              <InfoRow
+                label={t(locale, "public.object")}
+                value={view.objectName}
+              />
             ) : null}
             {view.address ? (
-              <InfoRow label="Адрес" value={view.address} />
+              <InfoRow
+                label={t(locale, "public.address")}
+                value={view.address}
+              />
             ) : null}
           </View>
         </View>
 
         {view.hasSections ? (
           <View>
-            {tableHeader()}
+            {tableHeader(view)}
             {view.sections.map((section) => (
               <View key={section.number}>
                 <View style={styles.sectionRow} minPresenceAhead={36}>
@@ -359,7 +391,9 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
                   </Text>
                 </View>
                 {section.items.length === 0 ? (
-                  <Text style={styles.emptySection}>Позиции не добавлены.</Text>
+                  <Text style={styles.emptySection}>
+                    {t(locale, "public.noItems")}
+                  </Text>
                 ) : (
                   section.items.map((item) => (
                     <View style={styles.row} key={item.number}>
@@ -386,7 +420,7 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
                 )}
                 <View style={styles.row}>
                   <Text style={[styles.cell, styles.cellName, styles.headText]}>
-                    Итого по разделу
+                    {t(locale, "pdf.sectionTotal")}
                   </Text>
                   <Text style={[styles.cell, styles.cellSum, styles.headText]}>
                     {section.totalLabel}
@@ -397,14 +431,14 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
           </View>
         ) : (
           <Text style={styles.emptyEstimate}>
-            В смете пока нет разделов и позиций.
+            {t(locale, "pdf.emptyEstimate")}
           </Text>
         )}
 
         <View style={styles.totals} wrap={false}>
           {view.adjustment ? (
             <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Подытог</Text>
+              <Text style={styles.totalLabel}>{t(locale, "pdf.subtotal")}</Text>
               <Text style={styles.totalValue}>{view.subtotalLabel}</Text>
             </View>
           ) : null}
@@ -417,31 +451,33 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
             </View>
           ) : null}
           <View style={styles.grandRow}>
-            <Text style={styles.grandLabel}>Итого</Text>
+            <Text style={styles.grandLabel}>{t(locale, "pdf.total")}</Text>
             <Text style={styles.grandValue}>{view.totalLabel}</Text>
           </View>
         </View>
 
         <View style={styles.qrBlock} wrap={false}>
           <View style={styles.qrInfo}>
-            <Text style={styles.qrTitle}>Согласование онлайн</Text>
+            <Text style={styles.qrTitle}>
+              {t(locale, "pdf.approvalOnline")}
+            </Text>
             {view.share ? (
               <>
                 <Text style={styles.qrHint}>
-                  Откройте смету по QR или ссылке: там можно согласовать
-                  документ с телефона.
+                  {t(locale, "pdf.approvalHint")}
                 </Text>
                 <Text style={styles.qrUrl}>{view.share.url}</Text>
               </>
             ) : (
               <Text style={styles.qrMissing}>
-                Ссылка для согласования не создана — QR появится после её
-                выпуска в редакторе.
+                {t(locale, "pdf.approvalMissing")}
               </Text>
             )}
             {view.validUntilLabel ? (
               <Text style={styles.qrHint}>
-                Предложение действует до {view.validUntilLabel}.
+                {t(locale, "pdf.offerValid", {
+                  date: view.validUntilLabel,
+                })}
               </Text>
             ) : null}
           </View>
@@ -452,7 +488,7 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
 
         {view.note ? (
           <View style={styles.noteBlock} wrap={false}>
-            <Text style={styles.noteTitle}>Примечание</Text>
+            <Text style={styles.noteTitle}>{t(locale, "public.note")}</Text>
             <Text style={styles.noteText}>{view.note}</Text>
           </View>
         ) : null}
@@ -462,14 +498,16 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
 
       <Page size="A4" style={styles.page} wrap>
         <View style={styles.termsPageHeader} wrap={false}>
-          <Text style={styles.termsPageTitle}>Условия и реквизиты</Text>
+          <Text style={styles.termsPageTitle}>
+            {t(locale, "pdf.termsAndRequisites")}
+          </Text>
           <Text style={styles.subtitle}>{pageTwoSubtitle}</Text>
           {view.approvalLabel ? (
             <Text style={styles.approval}>{view.approvalLabel}</Text>
           ) : null}
         </View>
 
-        <Text style={styles.blockTitle}>Условия</Text>
+        <Text style={styles.blockTitle}>{t(locale, "pdf.terms")}</Text>
         {view.hasTerms ? (
           view.terms.map((term) => (
             <View style={styles.termsGroup} key={term.field}>
@@ -478,15 +516,12 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
             </View>
           ))
         ) : (
-          <Text style={styles.emptyTerms}>
-            Условия не заполнены. Добавьте их в профиле исполнителя или в смете
-            — они появятся на этой странице.
-          </Text>
+          <Text style={styles.emptyTerms}>{t(locale, "pdf.termsEmpty")}</Text>
         )}
 
         {view.hasRequisites ? (
           <>
-            <Text style={styles.blockTitle}>Реквизиты исполнителя</Text>
+            <Text style={styles.blockTitle}>{t(locale, "pdf.requisites")}</Text>
             <View>
               {view.requisites.map((item) => (
                 <View style={styles.requisitesRow} key={item.field}>
@@ -503,13 +538,15 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
             {view.signature ? (
               <Image src={view.signature} style={styles.signOffImage} />
             ) : null}
-            <Text style={styles.signOffLine}>Подпись исполнителя</Text>
+            <Text style={styles.signOffLine}>
+              {t(locale, "pdf.sellerSign")}
+            </Text>
           </View>
           <View style={styles.signOffItem}>
             {view.stamp ? (
               <Image src={view.stamp} style={styles.signOffImage} />
             ) : null}
-            <Text style={styles.signOffLine}>Печать</Text>
+            <Text style={styles.signOffLine}>{t(locale, "pdf.stamp")}</Text>
           </View>
         </View>
 

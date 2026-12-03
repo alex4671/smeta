@@ -9,6 +9,8 @@
  */
 import { z } from "zod";
 
+import { DEFAULT_LOCALE, type Locale } from "../i18n/locale";
+import { t } from "../i18n/messages";
 import { parseDateInput, type ParseResult } from "../estimates/inputs";
 import type {
   PdfEstimateSource,
@@ -290,10 +292,17 @@ function isoDate(value: Date): string {
   return `${value.getUTCFullYear()}-${month}-${day}`;
 }
 
-/** "Счёт-СЧ-2026-0001-2026-12-03.pdf". */
-export function invoicePdfFilename(source: InvoiceFilenameSource): string {
+/** "Счёт-СЧ-2026-0001-2026-12-03.pdf", with the word in the chosen language. */
+export function invoicePdfFilename(
+  source: InvoiceFilenameSource,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
   return (
-    ["Счёт", filenamePart(source.number), isoDate(source.documentDate)]
+    [
+      t(locale, "pdf.filenameInvoice"),
+      filenamePart(source.number),
+      isoDate(source.documentDate),
+    ]
       .filter((part) => part.length > 0)
       .join("-") + ".pdf"
   );

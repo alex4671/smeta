@@ -26,10 +26,12 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useMatches,
   useRouteLoaderData,
 } from "react-router";
 
 import type { Route } from "./+types/root";
+import { isLocale, LOCALE_TAGS } from "./lib/i18n/locale";
 import { applySecurityHeaders } from "./lib/security/headers";
 import { createNonce, nonceContext } from "./lib/security/nonce";
 import { getErrorDetails } from "./lib/utils/errors";
@@ -66,9 +68,26 @@ export const middleware: Route.MiddlewareFunction[] = [
 export function Layout({ children }: { children: React.ReactNode }) {
   const data = useRouteLoaderData<typeof loader>("root");
   const nonce = data?.nonce ?? undefined;
+  // The public page is the one place where the document language can differ
+  // from the owner's Russian interface; its loader exposes the locale.
+  const publicLocale = (useMatches() as Array<{ loaderData?: unknown }>).find(
+    (match) => {
+      const matchData = match.loaderData;
+
+      return (
+        matchData !== null &&
+        matchData !== undefined &&
+        typeof matchData === "object" &&
+        "locale" in matchData
+      );
+    },
+  )?.loaderData as { locale?: unknown } | undefined;
+  const htmlLang = isLocale(publicLocale?.locale)
+    ? LOCALE_TAGS[publicLocale.locale]
+    : "ru";
 
   return (
-    <html lang="ru" {...mantineHtmlProps}>
+    <html lang={htmlLang} {...mantineHtmlProps}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />

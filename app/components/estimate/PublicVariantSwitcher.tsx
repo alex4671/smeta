@@ -12,6 +12,8 @@ import {
 import { useFetcher } from "react-router";
 
 import type { BudgetVariant } from "../../lib/estimates/variants";
+import type { Locale } from "../../lib/i18n/locale";
+import { t } from "../../lib/i18n/messages";
 
 export type PublicVariantOption = {
   key: BudgetVariant;
@@ -22,6 +24,7 @@ export type PublicVariantOption = {
 
 type PublicVariantSwitcherProps = {
   action: string;
+  locale: Locale;
   variants: readonly PublicVariantOption[];
   /** True after approval: the approved sum stays put. */
   locked: boolean;
@@ -37,6 +40,7 @@ type VariantActionData = { ok?: string; error?: string };
  */
 export function PublicVariantSwitcher({
   action,
+  locale,
   variants,
   locked,
 }: PublicVariantSwitcherProps) {
@@ -48,11 +52,10 @@ export function PublicVariantSwitcher({
       <Stack gap="md">
         <Stack gap={2}>
           <Title order={2} size="h5">
-            Вариант бюджета
+            {t(locale, "variant.title")}
           </Title>
           <Text size="sm" c="dimmed">
-            Работы одинаковые, отличаются материалы. Выберите вариант — выбор
-            сохранится и его увидит исполнитель.
+            {t(locale, "variant.hint")}
           </Text>
         </Stack>
 
@@ -84,7 +87,7 @@ export function PublicVariantSwitcher({
                     </Text>
                     {variant.active ? (
                       <Badge size="xs" variant="light" color="green">
-                        Выбран
+                        {t(locale, "variant.selected")}
                       </Badge>
                     ) : null}
                   </Group>
@@ -99,13 +102,12 @@ export function PublicVariantSwitcher({
 
         {locked ? (
           <Text size="sm" c="dimmed" data-testid="public-variant-locked">
-            Вариант зафиксирован согласованием. Если нужен другой вариант,
-            попросите исполнителя отправить новую версию.
+            {t(locale, "variant.locked")}
           </Text>
         ) : null}
 
         {fetcher.data?.error ? (
-          <Alert color="red" title="Не удалось">
+          <Alert color="red" title={t(locale, "variant.failed")}>
             {fetcher.data.error}
           </Alert>
         ) : null}

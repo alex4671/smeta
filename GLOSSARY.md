@@ -125,6 +125,28 @@ read is reachable only after the share token resolves. Owned by
 `messages.server.ts` (storage, idempotency and notification) and the
 `portal_message` table.
 
+## Customer language
+
+The language of one public visit — Russian, English, Turkish or Uzbek Latin.
+A customer opens a share link without an account, so the choice is not stored
+on a user row: `?lang=` selects it and the `smeta_locale` cookie remembers it
+for the next opening. Resolution is explicit and server-side — query parameter,
+then cookie, then Russian — with no `Accept-Language` guessing, so a new
+visitor always gets the default Russian document. The switcher on the public
+page is a row of links that rewrites only `lang`, preserving a revision or
+payment parameter.
+
+Only the shell is translated: headings, buttons, statuses, payment and approval
+labels, terms and requisites captions, and the PDF layout. Work and material
+names, the customer's messages, the contractor's own text and requisites stay
+exactly as entered; cost and margin remain owner-only and are unaffected by
+the choice. Dictionaries live in code (`app/lib/i18n/messages.ts`) and are
+never filled by a machine translation or an external service. The same
+language is passed to the estimate, act and invoice PDFs, which register a
+font covering Latin Extended-A and the Uzbek modifier letters. Owned by
+`app/lib/i18n/locale.ts` and `messages.ts`; the public page and PDF routes
+resolve it, the PDF view models receive it as their last argument.
+
 ## Consent
 
 Evidence that a payer agreed to a repeat charge, or to the processing of

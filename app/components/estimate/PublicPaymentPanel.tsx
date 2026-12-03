@@ -12,6 +12,9 @@ import {
   Title,
 } from "@mantine/core";
 
+import type { Locale } from "../../lib/i18n/locale";
+import { t } from "../../lib/i18n/messages";
+
 const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
 
 type PaymentMilestoneView = {
@@ -22,6 +25,7 @@ type PaymentMilestoneView = {
   remainingLabel: string;
   remainingMinor: number;
   dueDateLabel: string;
+  status: string;
   statusLabel: string;
   pending: boolean;
 };
@@ -37,6 +41,7 @@ type SelectedPaymentView = {
 
 type Props = {
   action: string;
+  locale: Locale;
   enabled: boolean;
   configError: string | null;
   payerEmailRequired: boolean;
@@ -50,11 +55,11 @@ type Props = {
 
 function statusColor(status: string): string {
   switch (status) {
-    case "Оплачен":
+    case "paid":
       return "green";
-    case "Оплачен частично":
+    case "partial":
       return "blue";
-    case "Просрочен":
+    case "overdue":
       return "red";
     default:
       return "yellow";
@@ -74,24 +79,22 @@ function selectedColor(status: string): string {
   }
 }
 
-function selectedMessage(payment: SelectedPaymentView): string {
+function selectedMessage(locale: Locale, payment: SelectedPaymentView): string {
   switch (payment.status) {
     case "succeeded":
-      return (
-        "Оплата " +
-        payment.amountLabel +
-        " получена. Чек придёт на указанный email."
-      );
+      return t(locale, "payment.statusSucceeded", {
+        amount: payment.amountLabel,
+      });
     case "refunded":
-      return "Возврат по платежу " + payment.amountLabel + " оформлен.";
+      return t(locale, "payment.statusRefunded", {
+        amount: payment.amountLabel,
+      });
     case "failed":
-      return "Платёж не прошёл. Можно попробовать другой этап или способ.";
+      return t(locale, "payment.statusFailed");
     default:
-      return (
-        "Платёж " +
-        payment.amountLabel +
-        " ожидает подтверждения. Обновите страницу через минуту."
-      );
+      return t(locale, "payment.statusPending", {
+        amount: payment.amountLabel,
+      });
   }
 }
 
@@ -117,6 +120,7 @@ function Stat({ label, value }: { label: string; value: string }) {
  */
 export function PublicPaymentPanel({
   action,
+  locale,
   enabled,
   configError,
   payerEmailRequired,
@@ -132,18 +136,17 @@ export function PublicPaymentPanel({
       <Stack gap="md">
         <Stack gap={2}>
           <Title order={2} size="h5">
-            Оплата
+            {t(locale, "payment.title")}
           </Title>
           <Text size="sm" c="dimmed">
-            Аванс и этапы работы. Оплатить можно весь этап или его часть — на
-            карту или через СБП, без регистрации.
+            {t(locale, "payment.hint")}
           </Text>
         </Stack>
 
         <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
-          <Stat label="Смета" value={totalLabel} />
-          <Stat label="Оплачено" value={receivedLabel} />
-          <Stat label="Остаток" value={debtLabel} />
+          <Stat label={t(locale, "payment.total")} value={totalLabel} />
+          <Stat label={t(locale, "payment.paid")} value={receivedLabel} />
+          <Stat label={t(locale, "payment.remaining")} value={debtLabel} />
         </SimpleGrid>
 
         {selectedPayment ? (
@@ -153,11 +156,13 @@ export function PublicPaymentPanel({
             data-testid="public-payment-status"
           >
             <Stack gap={2}>
-              <Text size="sm">{selectedMessage(selectedPayment)}</Text>
+              <Text size="sm">{selectedMessage(locale, selectedPayment)}</Text>
               <Text size="xs" c="dimmed">
                 {selectedPayment.paidAtLabel}
                 {selectedPayment.refundedLabel
-                  ? " · возвращено " + selectedPayment.refundedLabel
+                  ? t(locale, "payment.refunded", {
+                      amount: selectedPayment.refundedLabel,
+                    })
                   : ""}
               </Text>
             </Stack>
@@ -165,9 +170,8 @@ export function PublicPaymentPanel({
         ) : null}
 
         {!enabled ? (
-          <Alert color="yellow" title="Онлайн-оплата пока недоступна">
-            {configError ??
-              "Исполнитель ещё не включил приём оплаты по этой смете. Свяжитесь с ним по телефону."}
+          <Alert color="yellow" title={t(locale, "payment.unavailableTitle")}>
+            {configError ?? t(locale, "payment.unavailableDefault")}
           </Alert>
         ) : null}
 
@@ -175,7 +179,7 @@ export function PublicPaymentPanel({
 
         {milestones.length === 0 ? (
           <Text size="sm" c="dimmed">
-            Исполнитель ещё не добавил этапы оплаты. Загляните позже.
+            {t(locale, "payment.noMilestones")}
           </Text>
         ) : (
           milestones.map((milestone) => (
@@ -191,22 +195,25 @@ export function PublicPaymentPanel({
                   <Group gap="xs" wrap="wrap">
                     <Badge variant="light">{milestone.kindLabel}</Badge>
                     <Badge
-                      color={statusColor(milestone.statusLabel)}
+                      color={statusColor(milestone.status)}
                       variant="light"
                     >
                       {milestone.statusLabel}
                     </Badge>
                     {milestone.pending ? (
                       <Badge color="yellow" variant="light">
-                        Ожидает подтверждения
+                        {t(locale, "payment.pending")}
                       </Badge>
                     ) : null}
                   </Group>
                   <Text fw={700}>{milestone.amountLabel}</Text>
                 </Group>
                 <Text size="xs" c="dimmed">
-                  Ожидается {milestone.dueDateLabel} · оплачено{" "}
-                  {milestone.paidLabel} · осталось {milestone.remainingLabel}
+                  {t(locale, "payment.due", {
+                    date: milestone.dueDateLabel,
+                    paid: milestone.paidLabel,
+                    left: milestone.remainingLabel,
+                  })}
                 </Text>
 
                 {enabled &&
@@ -222,25 +229,25 @@ export function PublicPaymentPanel({
                     <Stack gap="sm">
                       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
                         <TextInput
-                          label="Сумма к оплате"
+                          label={t(locale, "payment.amountLabel")}
                           name="amount"
                           inputMode="decimal"
                           placeholder={milestone.remainingLabel}
-                          description={
-                            "Можно меньше остатка: " + milestone.remainingLabel
-                          }
+                          description={t(locale, "payment.amountHint", {
+                            left: milestone.remainingLabel,
+                          })}
                           styles={TOUCH_INPUT}
                         />
                         <TextInput
-                          label="Email для чека"
+                          label={t(locale, "payment.emailLabel")}
                           name="email"
                           type="email"
                           autoComplete="email"
                           required={payerEmailRequired}
                           description={
                             payerEmailRequired
-                              ? "Обязателен: на него придёт чек."
-                              : "Необязателен, если нужен чек."
+                              ? t(locale, "payment.emailRequired")
+                              : t(locale, "payment.emailOptional")
                           }
                           styles={TOUCH_INPUT}
                         />
@@ -273,8 +280,7 @@ export function PublicPaymentPanel({
         )}
 
         <Text size="xs" c="dimmed">
-          Оплата принимается ЮKassa. Данные карты вводятся на защищённой
-          странице провайдера и не попадают в сервис.
+          {t(locale, "payment.providerNote")}
         </Text>
       </Stack>
     </Paper>
