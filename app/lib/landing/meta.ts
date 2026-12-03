@@ -4,10 +4,14 @@
  */
 export const PRODUCT_NAME = "Смета";
 
-export const LANDING_TITLE = "Смета — КП и сметы для бригады за 5 минут";
+export const LANDING_TITLE =
+  "Смета — смета, которую заказчик согласует и оплатит";
 
 export const LANDING_DESCRIPTION =
-  "Смета и КП для бригады за 5 минут: считайте с телефона, отправляйте аккуратный PDF и ссылку заказчику. Без обучения и нормативных баз. 1 490 ₽/мес.";
+  "Соберите смету, отправьте заказчику ссылку и получите согласование. PDF, публичная страница, график платежей и учёт оплат. Демо без регистрации, бесплатно — три сметы.";
+
+/** The square product icon doubles as the social preview while no artwork exists. */
+const OG_IMAGE_PATH = "/icons/icon-512.png";
 
 type LandingMetaInput = {
   /** Absolute landing URL, when the request origin is known. */
@@ -17,9 +21,12 @@ type LandingMetaInput = {
 /**
  * React Router's meta descriptors. Open Graph needs absolute URLs; the loader
  * supplies one from the request, and a caller without it (a unit test, an
- * error render) gets the same tags minus og:url.
+ * error render) gets the same tags minus the absolute URL and image.
  */
 export function landingMeta({ url }: LandingMetaInput = {}) {
+  const origin = url ? new URL(url).origin : null;
+  const image = origin ? origin + OG_IMAGE_PATH : null;
+
   return [
     { title: LANDING_TITLE },
     { name: "description", content: LANDING_DESCRIPTION },
@@ -29,6 +36,15 @@ export function landingMeta({ url }: LandingMetaInput = {}) {
     { property: "og:title", content: LANDING_TITLE },
     { property: "og:description", content: LANDING_DESCRIPTION },
     ...(url ? [{ property: "og:url", content: url }] : []),
+    ...(image
+      ? [
+          { property: "og:image", content: image },
+          { property: "og:image:alt", content: PRODUCT_NAME },
+          { property: "og:image:width", content: "512" },
+          { property: "og:image:height", content: "512" },
+        ]
+      : []),
     { name: "twitter:card", content: "summary" },
+    ...(image ? [{ name: "twitter:image", content: image }] : []),
   ];
 }

@@ -21,7 +21,14 @@ import type { Route } from "./+types/_index";
 import { ServiceWorkerRegistration } from "../components/ServiceWorkerRegistration";
 import { SiteFooter } from "../components/SiteFooter";
 import { optionalSession } from "../lib/auth/session.server";
+import { billingConfig } from "../lib/billing/config.server";
+import { planTiers } from "../lib/billing/plans.server";
 import { landingMeta } from "../lib/landing/meta";
+import {
+  buildLandingPricing,
+  formatAiDrafts,
+  type LandingPlanCard,
+} from "../lib/landing/pricing";
 import { buildLandingSampleView } from "../lib/landing/sample-view";
 
 const SAMPLE_PDF_URL = "/smeta-sample.pdf";
@@ -29,131 +36,92 @@ const SAMPLE_PDF_URL = "/smeta-sample.pdf";
 const AUDIENCE = [
   {
     title: "Бригадир",
-    text: "Считает сам после объекта. Нужно быстро собрать работы и показать заказчику аккуратный документ, а не фото таблицы.",
+    text: "Считает сам после объекта. Нужно быстро собрать работы, показать заказчику аккуратную смету и не потерять согласование.",
   },
   {
     title: "Прораб",
-    text: "Ведёт несколько объектов. Важно не терять расценки и подставлять прошлые позиции, а не считать всё заново.",
+    text: "Ведёт несколько объектов. Важно видеть, что согласовано, сколько получено и что осталось в долге.",
   },
   {
     title: "ИП в отделке",
-    text: "Сам отвечает за смету и КП. Нужен документ с контактами и логотипом, без внедрения и обучения.",
+    text: "Сам отвечает за смету, документы и деньги. Нужен один процесс без внедрения и обучения.",
   },
 ] as const;
 
 const STEPS = [
   {
-    title: "Добавьте работы",
-    text: "Разделы, позиции, количество и цена. Прошлые позиции подставляют единицу и расценку.",
+    title: "Создайте смету",
+    text: "Разделы, позиции, количество и цена. Свои расценки, материалы и итог считаются сразу.",
   },
   {
-    title: "Проверьте итог",
-    text: "Суммы по разделам и общий итог считаются сразу. Скидка или наценка — одним полем.",
+    title: "Отправьте ссылку",
+    text: "Скопируйте ссылку в любой мессенджер. Заказчик откроет смету на телефоне без регистрации и установки приложения.",
   },
   {
-    title: "Отправьте заказчику",
-    text: "Скачайте PDF с контактами и логотипом или отправьте ссылку — заказчик откроет её без регистрации.",
+    title: "Получите согласование",
+    text: "Заказчик согласует смету, задаст вопрос или отклонит её с причиной. Вы увидите дату, имя и телефон.",
+  },
+  {
+    title: "Доведите до оплаты",
+    text: "Запишите аванс, этапы и остаток — сервис сам посчитает долг и просрочку. Акт и онлайн-оплата по ссылке — в разработке.",
   },
 ] as const;
 
-const CAPABILITIES = [
-  {
-    title: "С телефона",
-    text: "Редактор рассчитан на узкий экран: крупные поля, цифровая клавиатура, без горизонтальной прокрутки.",
-  },
-  {
-    title: "Свои расценки",
-    text: "Не нормативная база, а ваш прайс. При вводе работы сервис подсказывает прошлые позиции и цены.",
-  },
-  {
-    title: "PDF с логотипом",
-    text: "Разделы, количество, цена, итог и контакты. На платных тарифах — ваш логотип и без подписи сервиса.",
-  },
-  {
-    title: "Ссылка заказчику",
-    text: "Публичная страница на телефоне: смета, кнопка скачать PDF и кнопка позвонить. Ссылку можно отозвать.",
-  },
+const WORKS = [
+  "Редактор смет с итогами по разделам",
+  "Свой прайс и пакеты работ",
+  "Материалы, себестоимость и маржа",
+  "Варианты бюджета: стандарт, комфорт, премиум",
+  "PDF с условиями, QR и вашими контактами",
+  "Публичная ссылка и согласование заказчиком",
+  "График платежей и учёт оплат",
+  "Фотографии, Telegram-уведомления и демо без регистрации",
 ] as const;
 
-const FREE_FEATURES = [
-  "До трёх смет",
-  "Полный редактор и итоги",
-  "PDF и ссылка заказчику",
-  "Подпись «Сделано в Смете»",
+const SOON = [
+  "Акт выполненных работ и прогресс по актам",
+  "Онлайн-оплата заказчиком по ссылке и чек",
+  "Команда и роли, API, white-label и свой домен",
 ] as const;
 
-const PAID_FEATURES = [
-  "Без ограничения на число смет",
-  "PDF без подписи сервиса",
-  "Логотип и контакты в PDF",
-  "Всё из бесплатного тарифа",
-] as const;
-
-const FAQ = [
-  {
-    question: "Чем это лучше Excel?",
-    answer:
-      "В Excel вы вручную тянете формулы и собираете документ. Здесь сумма считается сразу, а PDF выглядит одинаково аккуратно на телефоне и в печати.",
-  },
-  {
-    question: "Нужно ли проходить обучение?",
-    answer:
-      "Нет. Всё сводится к списку работ с количеством и ценой. Первую смету можно собрать за пять минут, без курсов и настройки.",
-  },
-  {
-    question: "Нужны ли нормативные базы?",
-    answer:
-      "Нет. Сервис считает по вашим расценкам, а не по нормативным сборникам. Вы сами задаёте единицы и цены.",
-  },
-  {
-    question: "Можно ли вести свой прайс?",
-    answer:
-      "Да. Сервис запоминает ваши прошлые позиции и подставляет единицу и цену, когда вы вводите похожее название работы.",
-  },
-  {
-    question: "Что увидит заказчик по ссылке?",
-    answer:
-      "Смету в читаемом виде на телефоне, кнопку скачать PDF и кнопку позвонить. Регистрация заказчику не нужна.",
-  },
-  {
-    question: "Можно ли заплатить за год?",
-    answer:
-      "Да. Годовая оплата дешевле месячной на 15%: например, «Про» стоит 15 198 ₽ за год вместо 17 880 ₽ при оплате по месяцам. Доступ действует весь оплаченный год, продление — по той же годовой цене.",
-  },
-  {
-    question: "Что будет после отмены подписки?",
-    answer:
-      "Сметы останутся доступными: их можно открыть, скачать и отправить заказчику. Новые сверх бесплатного лимита в три сметы создать не получится.",
-  },
-] as const;
-
-type LandingPreview = {
+type LandingExample = {
   title: string;
   number: string | null;
   date: string | null;
+  validUntil: string | null;
   contractor: string | null;
-  rows: Array<{ label: string; value: string }>;
+  contractorPhone: string | null;
   total: string;
+  rows: Array<{ label: string; value: string }>;
 };
 
 export async function loader({ request }: Route.LoaderArgs) {
   const session = await optionalSession(request);
   const sample = buildLandingSampleView();
+  const config = billingConfig();
+  const pricing = buildLandingPricing(
+    planTiers({ annualEnabled: config.annualEnabled }),
+  );
+
+  const example: LandingExample = {
+    title: sample.title,
+    number: sample.number,
+    date: sample.documentDateLabel,
+    validUntil: sample.validUntilLabel,
+    contractor: sample.contractor.name,
+    contractorPhone: sample.contractor.phone,
+    total: sample.totalLabel,
+    rows: sample.sections
+      .flatMap((section) => section.items)
+      .slice(0, 5)
+      .map((item) => ({ label: item.name, value: item.totalLabel })),
+  };
 
   return {
     signedIn: session !== null,
     ogUrl: new URL("/", request.url).toString(),
-    preview: {
-      title: sample.title,
-      number: sample.number,
-      date: sample.documentDateLabel,
-      contractor: sample.contractor.name,
-      rows: sample.sections
-        .flatMap((section) => section.items)
-        .slice(0, 4)
-        .map((item) => ({ label: item.name, value: item.totalLabel })),
-      total: sample.totalLabel,
-    } satisfies LandingPreview,
+    example,
+    pricing,
   };
 }
 
@@ -175,6 +143,18 @@ function LandingHeader({ signedIn }: { signedIn: boolean }) {
               Смета
             </Text>
           </Anchor>
+
+          <Group gap="md" wrap="nowrap" visibleFrom="md">
+            <Anchor href="#how" c="dimmed" size="sm" underline="hover">
+              Как это работает
+            </Anchor>
+            <Anchor href="#pricing" c="dimmed" size="sm" underline="hover">
+              Тарифы
+            </Anchor>
+            <Anchor href="#faq" c="dimmed" size="sm" underline="hover">
+              Вопросы
+            </Anchor>
+          </Group>
 
           <Group gap="xs" justify="flex-end" wrap="wrap">
             {signedIn ? (
@@ -198,18 +178,154 @@ function LandingHeader({ signedIn }: { signedIn: boolean }) {
   );
 }
 
-function DocumentPreview({ preview }: { preview: LandingPreview }) {
+function StatusRow({
+  label,
+  detail,
+  color,
+}: {
+  label: string;
+  detail: string;
+  color: "green" | "blue";
+}) {
+  return (
+    <Group gap="xs" align="flex-start" wrap="nowrap">
+      <Badge
+        variant="light"
+        color={color}
+        size="sm"
+        circle
+        aria-hidden="true"
+        style={{ flex: "0 0 auto" }}
+      >
+        {color === "green" ? "✓" : "•"}
+      </Badge>
+      <Stack gap={0} style={{ minWidth: 0 }}>
+        <Text size="sm" fw={500} style={{ overflowWrap: "anywhere" }}>
+          {label}
+        </Text>
+        <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
+          {detail}
+        </Text>
+      </Stack>
+    </Group>
+  );
+}
+
+function ResultCard({ example }: { example: LandingExample }) {
   return (
     <Paper
       withBorder
-      radius="md"
+      radius="lg"
       p={{ base: "md", sm: "lg" }}
-      maw={440}
+      maw={460}
       w="100%"
       mx="auto"
       style={{
         boxShadow: "0 18px 50px light-dark(rgba(0,0,0,0.10), rgba(0,0,0,0.45))",
       }}
+    >
+      <Stack gap="md">
+        <Group
+          justify="space-between"
+          align="flex-start"
+          gap="sm"
+          wrap="nowrap"
+        >
+          <Stack gap={2} style={{ minWidth: 0 }}>
+            <Text fw={700} style={{ overflowWrap: "anywhere" }}>
+              {example.title}
+            </Text>
+            <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
+              {example.contractor}
+            </Text>
+          </Stack>
+          <Badge variant="light" color="green" style={{ flex: "0 0 auto" }}>
+            Согласована
+          </Badge>
+        </Group>
+
+        <Divider />
+
+        <Group justify="space-between" gap="sm" wrap="nowrap">
+          <Text size="sm" c="dimmed">
+            Итого для заказчика
+          </Text>
+          <Text fw={700} size="xl" style={{ whiteSpace: "nowrap" }}>
+            {example.total}
+          </Text>
+        </Group>
+
+        <Stack gap="sm">
+          <StatusRow
+            label="Отправлена"
+            detail="ссылка без регистрации"
+            color="green"
+          />
+          <StatusRow
+            label="Открыта"
+            detail="заказчик посмотрел смету"
+            color="green"
+          />
+          <StatusRow
+            label="Согласована"
+            detail="имя, телефон и дата сохранены"
+            color="green"
+          />
+          <StatusRow
+            label="Оплата"
+            detail="аванс и этапы — в графике платежей"
+            color="blue"
+          />
+        </Stack>
+
+        <Text size="xs" c="dimmed">
+          Пример данных. Ваша смета проходит те же шаги.
+        </Text>
+      </Stack>
+    </Paper>
+  );
+}
+
+function SectionHeading({
+  eyebrow,
+  title,
+  description,
+}: {
+  eyebrow: string;
+  title: string;
+  description?: string;
+}) {
+  return (
+    <Stack gap="xs" mb={{ base: "lg", sm: "xl" }} maw={720}>
+      <Text size="sm" fw={600} c="dimmed" tt="uppercase" lts={0.6}>
+        {eyebrow}
+      </Text>
+      <Title order={2} size="h2">
+        {title}
+      </Title>
+      {description ? (
+        <Text c="dimmed" style={{ overflowWrap: "anywhere" }}>
+          {description}
+        </Text>
+      ) : null}
+    </Stack>
+  );
+}
+
+function PublicPagePreview({ example }: { example: LandingExample }) {
+  const subtitle = [
+    example.number ? "№ " + example.number : null,
+    example.date ? "от " + example.date : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <Paper
+      withBorder
+      radius="lg"
+      p={{ base: "md", sm: "lg" }}
+      data-testid="public-page-example"
     >
       <Stack gap="sm">
         <Group
@@ -220,14 +336,16 @@ function DocumentPreview({ preview }: { preview: LandingPreview }) {
         >
           <Stack gap={2} style={{ minWidth: 0 }}>
             <Text fw={700} style={{ overflowWrap: "anywhere" }}>
-              {preview.title}
-              {preview.number ? ` № ${preview.number}` : null}
+              {example.title}
             </Text>
-            <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
-              {[preview.contractor, preview.date].filter(Boolean).join(" · ")}
+            <Text size="xs" c="dimmed">
+              {subtitle}
+            </Text>
+            <Text size="sm" fw={500}>
+              {example.contractor}
             </Text>
           </Stack>
-          <Badge variant="light" color="gray">
+          <Badge variant="light" color="gray" style={{ flex: "0 0 auto" }}>
             Пример
           </Badge>
         </Group>
@@ -235,7 +353,7 @@ function DocumentPreview({ preview }: { preview: LandingPreview }) {
         <Divider />
 
         <Stack gap={8}>
-          {preview.rows.map((row) => (
+          {example.rows.map((row) => (
             <Group
               key={row.label}
               justify="space-between"
@@ -254,50 +372,199 @@ function DocumentPreview({ preview }: { preview: LandingPreview }) {
 
         <Divider />
 
-        <Group justify="space-between" wrap="nowrap">
-          <Text fw={700}>Итого</Text>
-          <Text fw={700} style={{ whiteSpace: "nowrap" }}>
-            {preview.total}
+        <Group justify="space-between" gap="sm" wrap="nowrap">
+          <Text fw={600}>Итого</Text>
+          <Text
+            fw={700}
+            size="xl"
+            style={{ whiteSpace: "nowrap" }}
+            data-testid="example-total"
+          >
+            {example.total}
           </Text>
         </Group>
+
+        <Group gap="sm" grow>
+          <Button disabled title="Кнопка появится у заказчика по вашей ссылке">
+            Согласовать смету
+          </Button>
+          <Button
+            component="a"
+            href={SAMPLE_PDF_URL}
+            target="_blank"
+            rel="noreferrer"
+            variant="default"
+          >
+            Скачать PDF
+          </Button>
+        </Group>
+
         <Text size="xs" c="dimmed">
-          Заказчик, объект, срок действия и примечание — в самом PDF.
+          Так заказчик видит смету по вашей ссылке: без регистрации, установки
+          приложения и горизонтальной прокрутки.
         </Text>
       </Stack>
     </Paper>
   );
 }
 
-function SectionHeading({
-  eyebrow,
-  title,
-  description,
+function PricingCard({
+  card,
+  signedIn,
 }: {
-  eyebrow: string;
-  title: string;
-  description?: string;
+  card: LandingPlanCard;
+  signedIn: boolean;
 }) {
+  const free = card.tier === "free";
+  const to = free
+    ? signedIn
+      ? "/estimates"
+      : "/signup"
+    : signedIn
+      ? "/billing"
+      : "/signup";
+  const label = free
+    ? signedIn
+      ? "Перейти к сметам"
+      : "Начать бесплатно"
+    : signedIn
+      ? "Выбрать тариф"
+      : "Создать аккаунт и выбрать";
+
   return (
-    <Stack gap="xs" mb={{ base: "lg", sm: "xl" }} maw={680}>
-      <Text size="sm" fw={600} c="dimmed" tt="uppercase" lts={0.6}>
-        {eyebrow}
-      </Text>
-      <Title order={2} size="h2">
-        {title}
-      </Title>
-      {description ? (
-        <Text c="dimmed" style={{ overflowWrap: "anywhere" }}>
-          {description}
+    <Card
+      withBorder
+      radius="md"
+      p="lg"
+      data-testid={"plan-" + card.tier}
+      style={
+        card.featured
+          ? {
+              borderColor: "var(--mantine-primary-color-filled)",
+              borderWidth: 2,
+            }
+          : undefined
+      }
+    >
+      <Stack gap="sm" h="100%">
+        <Group justify="space-between" align="flex-start" wrap="nowrap">
+          <Title order={3} size="h5">
+            {card.name}
+          </Title>
+          {card.featured ? (
+            <Badge variant="light" color="blue" style={{ flex: "0 0 auto" }}>
+              Чаще всего
+            </Badge>
+          ) : null}
+        </Group>
+
+        <Text size="sm" c="dimmed" style={{ minHeight: 42 }}>
+          {card.description}
         </Text>
-      ) : null}
-    </Stack>
+
+        <Stack gap={2}>
+          <Group gap={6} align="baseline" wrap="wrap">
+            <Text fw={700} size="xl" style={{ whiteSpace: "nowrap" }}>
+              {card.priceLabel}
+            </Text>
+            <Text size="sm" c="dimmed">
+              {card.priceNote}
+            </Text>
+          </Group>
+          {card.annualLabel && card.annualSavingPercent !== null ? (
+            <Text size="sm" c="dimmed">
+              или {card.annualLabel} за год · −{card.annualSavingPercent}%
+            </Text>
+          ) : null}
+        </Stack>
+
+        <Divider />
+
+        <List size="sm" spacing={6}>
+          {card.highlights.map((highlight) => (
+            <List.Item key={highlight}>{highlight}</List.Item>
+          ))}
+          <List.Item>{formatAiDrafts(card.aiDraftsPerMonth)}</List.Item>
+        </List>
+
+        <Button
+          component={Link}
+          to={to}
+          variant={card.featured ? "filled" : "default"}
+          fullWidth
+          mt="auto"
+        >
+          {label}
+        </Button>
+      </Stack>
+    </Card>
   );
 }
 
+function faqEntries({ annualEnabled }: { annualEnabled: boolean }) {
+  return [
+    {
+      question: "Сколько стоит и что входит в бесплатный тариф?",
+      answer:
+        "Бесплатно — три сметы, полный редактор, PDF с подписью сервиса, ссылка заказчику и 3 ИИ-черновика. Карта не нужна. Дальше — «Старт» за 690 ₽, «Про» за 1 490 ₽, «Бригада» за 2 990 ₽ и «Бизнес» за 6 990 ₽ в месяц; что входит, видно в таблице выше.",
+    },
+    ...(annualEnabled
+      ? [
+          {
+            question: "Как считается годовая оплата?",
+            answer:
+              "Год — это 12 месяцев со скидкой 15%. Точная сумма указана в карточке тарифа, и именно она списывается при оплате. Например, «Про» стоит 1 490 ₽ в месяц или 15 198 ₽ за год.",
+          },
+        ]
+      : []),
+    {
+      question: "Что заказчик увидит по ссылке?",
+      answer:
+        "Публичную страницу сметы: состав работ, количество, цены и итог. Заказчику не нужна регистрация или приложение. Он может скачать PDF, позвонить и согласовать смету. Страница закрыта от поисковых систем, а ссылку можно отозвать.",
+    },
+    {
+      question: "Как проходит согласование?",
+      answer:
+        "Заказчик указывает имя и телефон, подтверждает согласие на обработку данных и нажимает «Согласовать смету». Вы видите дату, имя, телефон, версию сметы и получаете уведомление. Если что-то не подходит, заказчик может задать вопрос или отклонить смету с причиной.",
+    },
+    {
+      question: "Можно ли принимать оплату в сервисе?",
+      answer:
+        "Да, вручную: аванс, этапы и остаток, способ оплаты и комментарий. Сервис считает полученное, ожидаемое, просрочку и остаток долга. Онлайн-оплата заказчиком по ссылке и автоматический чек — в разработке, мы не выдаём их за готовые.",
+    },
+    {
+      question: "Когда появится акт выполненных работ?",
+      answer:
+        "Акт и прогресс по актам — в разработке. В тарифах и на этой странице они помечены как «скоро». Пока для расчётов с заказчиком используйте смету, счёт, график платежей и учёт оплат.",
+    },
+    {
+      question: "Какие лимиты у ИИ?",
+      answer:
+        "На бесплатном тарифе — 3 ИИ-черновика в месяц, на платных — 50, 200, 500 и 1 500 по лестнице тарифов. ИИ берёт цены из вашего прайса, помечает результат как черновик и никогда не отправляет смету заказчику без вашего подтверждения.",
+    },
+    {
+      question: "Где хранятся данные и кто их видит?",
+      answer:
+        "Данные хранятся в сервисе. Публичная страница открывается только по ссылке с токеном и не индексируется. Ссылку можно отозвать в любой момент. Свои данные можно выгрузить или удалить в разделе «Аккаунт»; мы не подключаем сторонние трекеры.",
+    },
+    {
+      question: "Можно ли отменить подписку и вернуть деньги?",
+      answer:
+        "Подписку можно отменить в любой момент в разделе «Оплата». Доступ сохранится до конца оплаченного периода, скрытых списаний нет. Условия возврата — в публичной оферте и правилах возврата; неиспользованную часть периода можно вернуть.",
+    },
+    {
+      question: "Нужна ли карта, чтобы попробовать демо?",
+      answer:
+        "Нет. Демо-редактор работает без регистрации и карты на предзаполненной смете. Можно менять реквизиты, количество и цены и сразу видеть итог. Сохранение, отправка и PDF требуют входа; демо сохранится в браузере и создастся в один клик.",
+    },
+  ];
+}
+
 export default function Landing({ loaderData }: Route.ComponentProps) {
-  const { signedIn, preview } = loaderData;
+  const { signedIn, example, pricing } = loaderData;
   const primaryTo = signedIn ? "/estimates" : "/signup";
   const primaryLabel = signedIn ? "Перейти к сметам" : "Создать смету";
+  const faq = faqEntries({ annualEnabled: pricing.annualEnabled });
 
   return (
     <Stack gap={0}>
@@ -324,45 +591,44 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
                   Для бригад, прорабов и ИП в отделке
                 </Badge>
 
-                <Title order={1} fz={{ base: 36, sm: 52 }} lh={1.05} maw={600}>
-                  Смета за 5 минут
+                <Title order={1} fz={{ base: 36, sm: 52 }} lh={1.05} maw={660}>
+                  Смета, которую заказчик согласует и оплатит
                 </Title>
 
-                <Text fz={{ base: "lg", sm: "xl" }} c="dimmed" maw={600}>
-                  Смета и КП для бригады за 5 минут — с телефона, без обучения и
-                  нормативных баз.
-                </Text>
-
-                <Text fz="md" c="dimmed" maw={600}>
-                  Ваши расценки, аккуратный PDF и ссылка заказчику — вместо
-                  вечера в Excel.
+                <Text fz={{ base: "lg", sm: "xl" }} c="dimmed" maw={620}>
+                  Соберите смету и отправьте ссылку. Заказчик откроет её на
+                  телефоне, согласует и увидит сумму. Аванс, этапы и остаток вы
+                  отмечаете в том же месте — без Excel и переписки.
                 </Text>
 
                 <Group gap="sm">
-                  <Button component={Link} to={primaryTo} size="md">
-                    {primaryLabel}
+                  <Button component={Link} to="/demo" size="md">
+                    Попробовать демо
                   </Button>
-                  <Button component={Link} to="/demo" variant="light" size="md">
-                    Попробовать без регистрации
+                  <Button
+                    component={Link}
+                    to={primaryTo}
+                    variant="light"
+                    size="md"
+                  >
+                    {primaryLabel}
                   </Button>
                   <Button
                     component="a"
-                    href={SAMPLE_PDF_URL}
-                    target="_blank"
-                    rel="noreferrer"
+                    href="#example"
                     variant="default"
                     size="md"
                   >
-                    Посмотреть пример PDF
+                    Пример страницы
                   </Button>
                 </Group>
 
                 <Text size="sm" c="dimmed">
-                  Бесплатно — три сметы. Карта не нужна.
+                  Бесплатно — три сметы. Демо — без регистрации и карты.
                 </Text>
               </Stack>
 
-              <DocumentPreview preview={preview} />
+              <ResultCard example={example} />
             </SimpleGrid>
           </Container>
         </Box>
@@ -370,15 +636,13 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
         <Box
           component="section"
           py={{ base: 40, sm: 64 }}
-          style={{
-            borderTop: "1px solid var(--mantine-color-default-border)",
-          }}
+          style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}
         >
           <Container size="lg">
             <SectionHeading
               eyebrow="Для кого"
-              title="Для тех, кто считает сам"
-              description="Бригадир, прораб или ИП в отделке: 2–10 человек в бригаде и 5–20 смет в месяц."
+              title="Для тех, кто считает и отвечает за результат"
+              description="Бригада до 10 человек, 5–20 смет в месяц. Без внедрения и нормативных баз."
             />
 
             <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
@@ -400,18 +664,81 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
 
         <Box
           component="section"
+          id="example"
           py={{ base: 40, sm: 64 }}
-          style={{
-            borderTop: "1px solid var(--mantine-color-default-border)",
-          }}
+          style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}
+        >
+          <Container size="lg">
+            <SectionHeading
+              eyebrow="Пример"
+              title="Смета глазами заказчика"
+              description="Не таблица на два экрана, а понятное предложение с итогом и кнопками. Ниже — макет публичной страницы и настоящий пример PDF."
+            />
+
+            <SimpleGrid
+              cols={{ base: 1, md: 2 }}
+              spacing={{ base: 32, md: 56 }}
+            >
+              <PublicPagePreview example={example} />
+
+              <Stack gap="md">
+                <Title order={3} size="h4">
+                  Что увидит заказчик
+                </Title>
+                <List size="sm" spacing="sm">
+                  <List.Item>
+                    Состав работ, количество, цену и итог — без горизонтальной
+                    прокрутки.
+                  </List.Item>
+                  <List.Item>
+                    Кнопки «Согласовать смету», «Скачать PDF» и «Позвонить».
+                  </List.Item>
+                  <List.Item>
+                    Согласование с именем, телефоном и согласием на обработку
+                    данных.
+                  </List.Item>
+                  <List.Item>
+                    Страницу без индексации в поиске; ссылку можно отозвать.
+                  </List.Item>
+                </List>
+
+                <Group gap="sm">
+                  <Button
+                    component="a"
+                    href={SAMPLE_PDF_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    variant="default"
+                  >
+                    Посмотреть пример PDF
+                  </Button>
+                  <Button component={Link} to="/demo" variant="light">
+                    Открыть демо
+                  </Button>
+                </Group>
+
+                <Text size="sm" c="dimmed">
+                  Пример PDF собран тем же движком, что и ваши документы:
+                  условия, реквизиты и QR на согласование.
+                </Text>
+              </Stack>
+            </SimpleGrid>
+          </Container>
+        </Box>
+
+        <Box
+          component="section"
+          id="how"
+          py={{ base: 40, sm: 64 }}
+          style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}
         >
           <Container size="lg">
             <SectionHeading
               eyebrow="Как это работает"
-              title="Три шага до готового документа"
+              title="Создать → отправить → согласовать → оплата"
             />
 
-            <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="lg">
+            <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="lg">
               {STEPS.map((step, index) => (
                 <Stack key={step.title} gap="xs">
                   <Badge
@@ -429,6 +756,11 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
                   <Text size="sm" c="dimmed">
                     {step.text}
                   </Text>
+                  {index === STEPS.length - 1 ? (
+                    <Badge variant="outline" color="gray" w="fit-content">
+                      Часть — скоро
+                    </Badge>
+                  ) : null}
                 </Stack>
               ))}
             </SimpleGrid>
@@ -438,9 +770,7 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
         <Box
           component="section"
           py={{ base: 40, sm: 64 }}
-          style={{
-            borderTop: "1px solid var(--mantine-color-default-border)",
-          }}
+          style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}
         >
           <Container size="lg">
             <Paper withBorder radius="md" p={{ base: "lg", sm: "xl" }}>
@@ -464,28 +794,45 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
         <Box
           component="section"
           py={{ base: 40, sm: 64 }}
-          style={{
-            borderTop: "1px solid var(--mantine-color-default-border)",
-          }}
+          style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}
         >
           <Container size="lg">
             <SectionHeading
-              eyebrow="Возможности"
-              title="Всё, что нужно для сметы и КП"
-              description="Без лишних разделов, нормативных баз и внедрения. Только работа, цена и документ для заказчика."
+              eyebrow="Честно"
+              title="Что уже работает, а что — скоро"
+              description="Мы не прячем неготовые функции за формулировками. Вот как есть."
             />
 
-            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-              {CAPABILITIES.map((capability) => (
-                <Paper key={capability.title} withBorder radius="md" p="lg">
-                  <Stack gap="xs">
-                    <Text fw={600}>{capability.title}</Text>
-                    <Text size="sm" c="dimmed">
-                      {capability.text}
-                    </Text>
-                  </Stack>
-                </Paper>
-              ))}
+            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
+              <Paper withBorder radius="md" p="lg">
+                <Stack gap="sm">
+                  <Title order={3} size="h5">
+                    Уже работает
+                  </Title>
+                  <List size="sm" spacing={6}>
+                    {WORKS.map((item) => (
+                      <List.Item key={item}>{item}</List.Item>
+                    ))}
+                  </List>
+                </Stack>
+              </Paper>
+
+              <Paper withBorder radius="md" p="lg">
+                <Stack gap="sm">
+                  <Title order={3} size="h5">
+                    Скоро
+                  </Title>
+                  <List size="sm" spacing={6}>
+                    {SOON.map((item) => (
+                      <List.Item key={item}>{item}</List.Item>
+                    ))}
+                  </List>
+                  <Text size="sm" c="dimmed">
+                    Эти возможности появятся в тарифах «Бригада» и «Бизнес». Мы
+                    не продаём их как готовые и не обещаем точную дату.
+                  </Text>
+                </Stack>
+              </Paper>
             </SimpleGrid>
           </Container>
         </Box>
@@ -494,106 +841,52 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
           component="section"
           id="pricing"
           py={{ base: 40, sm: 64 }}
-          style={{
-            borderTop: "1px solid var(--mantine-color-default-border)",
-          }}
+          style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}
         >
           <Container size="lg">
             <SectionHeading
-              eyebrow="Тариф"
-              title="Сколько стоит"
-              description="Начните бесплатно. Переходите на «Смету», когда смет станет больше трёх. Годовая оплата дешевле месячной на 15%."
+              eyebrow="Тарифы"
+              title="0 / 690 / 1 490 / 2 990 / 6 990 ₽"
+              description={
+                pricing.annualEnabled
+                  ? "Цены — из того же каталога, что и оплата. Годовая оплата — 12 месяцев со скидкой 15%, точная сумма в карточке."
+                  : "Цены — из того же каталога, что и оплата. Начните бесплатно: карта не нужна."
+              }
             />
 
             <SimpleGrid
-              cols={{ base: 1, md: 2 }}
+              cols={{ base: 1, xs: 2, md: 3, xl: 5 }}
               spacing="md"
               style={{ alignItems: "stretch" }}
             >
-              <Card withBorder radius="md" p="xl">
-                <Stack gap="md" h="100%">
-                  <Stack gap={4}>
-                    <Text fw={600} c="dimmed">
-                      Бесплатно
-                    </Text>
-                    <Title order={3} size="h2">
-                      0 ₽
-                    </Title>
-                    <Text size="sm" c="dimmed">
-                      Попробовать на реальном заказчике.
-                    </Text>
-                  </Stack>
-
-                  <List size="sm" spacing={6}>
-                    {FREE_FEATURES.map((feature) => (
-                      <List.Item key={feature}>{feature}</List.Item>
-                    ))}
-                  </List>
-
-                  <Button
-                    component={Link}
-                    to="/signup"
-                    variant="default"
-                    fullWidth
-                    mt="auto"
-                  >
-                    Начать бесплатно
-                  </Button>
-                </Stack>
-              </Card>
-
-              <Card withBorder radius="md" p="xl">
-                <Stack gap="md" h="100%">
-                  <Group justify="space-between" gap="sm" wrap="wrap">
-                    <Text fw={600} c="dimmed">
-                      Про
-                    </Text>
-                    <Badge variant="light" color="gray">
-                      Для постоянной работы
-                    </Badge>
-                  </Group>
-
-                  <Stack gap={2}>
-                    <Title order={3} size="h2">
-                      1 490 ₽/мес
-                    </Title>
-                    <Text size="sm" c="dimmed">
-                      Или 15 198 ₽ за год — выгода 15%.
-                    </Text>
-                  </Stack>
-
-                  <List size="sm" spacing={6}>
-                    {PAID_FEATURES.map((feature) => (
-                      <List.Item key={feature}>{feature}</List.Item>
-                    ))}
-                  </List>
-
-                  <Button component={Link} to={primaryTo} fullWidth mt="auto">
-                    {signedIn ? "Перейти к сметам" : "Оформить «Смету»"}
-                  </Button>
-
-                  <Text size="xs" c="dimmed">
-                    Оплата через ЮKassa. Отменить можно в любой момент — сметы
-                    останутся доступными.
-                  </Text>
-                </Stack>
-              </Card>
+              {pricing.cards.map((card) => (
+                <PricingCard key={card.tier} card={card} signedIn={signedIn} />
+              ))}
             </SimpleGrid>
+
+            <Text size="xs" c="dimmed" mt="md">
+              Оплата через ЮKassa. Подписку можно отменить в любой момент —
+              доступ сохранится до конца оплаченного периода. Цены указаны в
+              рублях.
+            </Text>
           </Container>
         </Box>
 
         <Box
           component="section"
+          id="faq"
           py={{ base: 40, sm: 64 }}
-          style={{
-            borderTop: "1px solid var(--mantine-color-default-border)",
-          }}
+          style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}
         >
           <Container size="lg">
-            <SectionHeading eyebrow="Вопросы" title="Частые вопросы" />
+            <SectionHeading
+              eyebrow="Вопросы"
+              title="Частые вопросы"
+              description="Цена, данные, отмена, лимиты ИИ и бесплатный вход."
+            />
 
             <Accordion variant="separated" radius="md" chevronPosition="right">
-              {FAQ.map((entry, index) => (
+              {faq.map((entry, index) => (
                 <Accordion.Item key={entry.question} value={String(index)}>
                   <Accordion.Control>{entry.question}</Accordion.Control>
                   <Accordion.Panel>
@@ -610,23 +903,32 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
         <Box
           component="section"
           py={{ base: 40, sm: 64 }}
-          style={{
-            borderTop: "1px solid var(--mantine-color-default-border)",
-          }}
+          style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}
         >
           <Container size="lg">
             <Paper withBorder radius="md" p={{ base: "lg", sm: "xl" }}>
               <Stack gap="md" align="flex-start">
                 <Title order={2} size="h3">
-                  Соберите первую смету за 5 минут
+                  Начните с демо или трёх бесплатных смет
                 </Title>
                 <Text c="dimmed" maw={640}>
-                  Бесплатно, без карты. Три сметы — чтобы попробовать на
-                  настоящем заказчике и отправить ему готовый PDF.
+                  Демо — без регистрации и карты. Бесплатный тариф — три сметы,
+                  чтобы попробовать на настоящем заказчике и отправить ему
+                  ссылку.
                 </Text>
-                <Button component={Link} to={primaryTo} size="md">
-                  {primaryLabel}
-                </Button>
+                <Group gap="sm">
+                  <Button component={Link} to="/demo" size="md">
+                    Попробовать демо
+                  </Button>
+                  <Button
+                    component={Link}
+                    to={primaryTo}
+                    variant="light"
+                    size="md"
+                  >
+                    {primaryLabel}
+                  </Button>
+                </Group>
               </Stack>
             </Paper>
           </Container>
