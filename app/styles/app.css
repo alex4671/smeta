@@ -200,3 +200,23 @@ html.js .no-js-only {
     box-shadow: 0 -8px 24px rgb(0 0 0 / 12%);
   }
 }
+
+/* The procurement list is meant to be printed or shown at the supplier's
+   counter. Hide the site chrome and the controls, and keep a position from
+   splitting across pages. */
+@media print {
+  body:has(.procurement-page) header,
+  body:has(.procurement-page) footer,
+  .procurement-no-print {
+    display: none !important;
+  }
+
+  .procurement-page {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  [data-testid="procurement-item"] {
+    break-inside: avoid;
+  }
+}
