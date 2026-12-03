@@ -21,6 +21,11 @@ export default defineConfig({
     maxWorkers: 12,
     // A flaky test trains the agent to retry instead of fix, so fail loudly.
     retry: 0,
+    // Vitest's default `forks` pool spawns a fresh Node process for every test
+    // file: 76 files x ~0.6s of process + environment startup dominated the
+    // run (~106s). `threads` keeps per-file isolation but reuses a pool of
+    // worker threads, which measured ~32s for the same suite on 12 cores.
+    pool: "threads",
     // Each billing suite migrates a throwaway database in `beforeAll`. At the
     // default 10s, a loaded machine times out the hook and turns a green suite
     // red, which blocks the commit for the wrong reason.
