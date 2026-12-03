@@ -18,6 +18,9 @@ import {
 
 import { getEntitlements } from "../billing/entitlement.server";
 import { findOwnedClient, findOwnedObject } from "../clients/clients.server";
+import { currentWorkspace } from "../team/workspace-context.server";
+import { recordTeamActivity } from "../team/team.server";
+import { estimateVisibilityCondition } from "../team/visibility";
 import { db } from "../db/db.server";
 import {
   estimate,
@@ -146,6 +149,20 @@ export type EstimateDetail = Omit<EstimateSummary, "totalMinor"> & {
 };
 
 export type ReorderDirection = "up" | "down";
+
+/**
+ * The member who creates a row, or null for the owner. Null keeps every legacy
+ * row and every unit test on the owner's side of the visibility rule.
+ */
+function createdByFor(ownerId: string): string | null {
+  const workspace = currentWorkspace();
+
+  return workspace &&
+    workspace.role !== "owner" &&
+    workspace.ownerId === ownerId
+    ? workspace.actorId
+    : null;
+}
 
 type SectionWithItems = EstimateSectionRow & {
   items: EstimateItemRow[];
@@ -354,10 +371,17 @@ export async function ownsEstimate(
   userId: string,
   estimateId: string,
 ): Promise<boolean> {
+  const visibility = estimateVisibilityCondition();
   const [row] = await db
     .select({ id: estimate.id })
     .from(estimate)
-    .where(and(eq(estimate.id, estimateId), eq(estimate.userId, userId)))
+    .where(
+      and(
+        eq(estimate.id, estimateId),
+        eq(estimate.userId, userId),
+        ...(visibility ? [visibility] : []),
+      ),
+    )
     .limit(1);
 
   return Boolean(row);
@@ -371,10 +395,17 @@ export async function isAiGeneratedEstimate(
   userId: string,
   estimateId: string,
 ): Promise<boolean> {
+  const visibility = estimateVisibilityCondition();
   const [row] = await db
     .select({ aiGenerated: estimate.aiGenerated })
     .from(estimate)
-    .where(and(eq(estimate.id, estimateId), eq(estimate.userId, userId)))
+    .where(
+      and(
+        eq(estimate.id, estimateId),
+        eq(estimate.userId, userId),
+        ...(visibility ? [visibility] : []),
+      ),
+    )
     .limit(1);
 
   return row?.aiGenerated ?? false;
@@ -385,10 +416,17 @@ export async function getEstimateUpdatedAt(
   userId: string,
   estimateId: string,
 ): Promise<Date | null> {
+  const visibility = estimateVisibilityCondition();
   const [row] = await db
     .select({ updatedAt: estimate.updatedAt })
     .from(estimate)
-    .where(and(eq(estimate.id, estimateId), eq(estimate.userId, userId)))
+    .where(
+      and(
+        eq(estimate.id, estimateId),
+        eq(estimate.userId, userId),
+        ...(visibility ? [visibility] : []),
+      ),
+    )
     .limit(1);
 
   return row?.updatedAt ?? null;
@@ -508,6 +546,9 @@ function estimateListConditions(
   query: EstimateListQuery,
 ): SQL[] {
   const conditions: SQL[] = [eq(estimate.userId, userId)];
+  const visibility = estimateVisibilityCondition();
+
+  if (visibility) conditions.push(visibility);
 
   // Asking for the archive status means the archive scope; otherwise the two
   // filters apply together, so «Черновик» inside «Только архив» matches
@@ -681,10 +722,17 @@ export async function getEstimateForUser(
   userId: string,
   estimateId: string,
 ): Promise<EstimateDetail | null> {
+  const visibility = estimateVisibilityCondition();
   const [row] = await db
     .select()
     .from(estimate)
-    .where(and(eq(estimate.id, estimateId), eq(estimate.userId, userId)))
+    .where(
+      and(
+        eq(estimate.id, estimateId),
+        eq(estimate.userId, userId),
+        ...(visibility ? [visibility] : []),
+      ),
+    )
     .limit(1);
 
   if (!row) return null;
@@ -755,6 +803,7 @@ export async function createEstimate(
 ): Promise<string> {
   const entitlements = await getEntitlements(userId);
   const id = randomUUID();
+  const createdBy = createdByFor(userId);
 
   db.transaction((tx) => {
     assertEstimateCreationAllowedInTransaction(
@@ -762,7 +811,19 @@ export async function createEstimate(
       userId,
       entitlements.limits.estimates,
     );
-    tx.insert(estimate).values({ id, userId, title }).run();
+    tx.insert(estimate)
+      .values({ id, userId, title, createdByUserId: createdBy })
+      .run();
+
+    if (createdBy) {
+      recordTeamActivity(tx, {
+        ownerId: userId,
+        actorUserId: createdBy,
+        action: "estimate.created",
+        subjectType: "estimate",
+        subjectId: id,
+      });
+    }
   });
 
   return id;
@@ -793,7 +854,12 @@ export async function createEstimateFromTemplate(
       entitlements.limits.estimates,
     );
     tx.insert(estimate)
-      .values({ id: estimateId, userId, title: template.title })
+      .values({
+        id: estimateId,
+        userId,
+        title: template.title,
+        createdByUserId: createdByFor(userId),
+      })
       .run();
 
     template.sections.forEach((section, sectionPosition) => {
@@ -1562,10 +1628,17 @@ export async function duplicateEstimate(
   userId: string,
   estimateId: string,
 ): Promise<string | null> {
+  const visibility = estimateVisibilityCondition();
   const [source] = await db
     .select()
     .from(estimate)
-    .where(and(eq(estimate.id, estimateId), eq(estimate.userId, userId)))
+    .where(
+      and(
+        eq(estimate.id, estimateId),
+        eq(estimate.userId, userId),
+        ...(visibility ? [visibility] : []),
+      ),
+    )
     .limit(1);
 
   if (!source) return null;
@@ -1611,6 +1684,7 @@ export async function duplicateEstimate(
       .values({
         ...sourceFields,
         id: copyId,
+        createdByUserId: createdByFor(userId),
         title: `${source.title} (копия)`,
         // A copy starts a fresh lifecycle: it has never been sent, approved
         // or archived, whatever the source row was.

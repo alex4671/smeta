@@ -42,6 +42,7 @@ export default defineConfig({
     "./app/lib/db/telegram-schema.ts",
     "./app/lib/db/growth-schema.ts",
     "./app/lib/db/invoices-schema.ts",
+    "./app/lib/db/team-schema.ts",
   ],
   out: "./drizzle",
   dialect: "sqlite",

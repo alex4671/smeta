@@ -101,6 +101,8 @@ type ItemRowProps = {
   index: number;
   suggestions: readonly ItemSuggestion[];
   priceItems: readonly PriceItemPickerEntry[];
+  /** False for a role that may not see cost or margin. */
+  showCost?: boolean;
   action: string;
   totalLabel: string;
   quantityInput: string;
@@ -131,6 +133,7 @@ export function EstimateItemRow({
   index,
   suggestions,
   priceItems,
+  showCost = true,
   action,
   totalLabel,
   quantityInput,
@@ -460,17 +463,19 @@ export function EstimateItemRow({
           </Grid>
 
           <Grid gap="sm" align="end" mt="sm">
-            <Grid.Col span={{ base: 6, sm: 3 }}>
-              <TextInput
-                label="Себестоимость, ₽"
-                name="cost"
-                inputMode="decimal"
-                defaultValue={item.costInput}
-                onChange={change}
-                onBlur={blur}
-                styles={TOUCH_INPUT}
-              />
-            </Grid.Col>
+            {showCost ? (
+              <Grid.Col span={{ base: 6, sm: 3 }}>
+                <TextInput
+                  label="Себестоимость, ₽"
+                  name="cost"
+                  inputMode="decimal"
+                  defaultValue={item.costInput}
+                  onChange={change}
+                  onBlur={blur}
+                  styles={TOUCH_INPUT}
+                />
+              </Grid.Col>
+            ) : null}
             {attached ? (
               <>
                 <Grid.Col span={{ base: 6, sm: 3 }}>

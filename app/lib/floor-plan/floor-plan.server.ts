@@ -31,6 +31,7 @@ import {
   EstimateLimitError,
   type EstimateAccess,
 } from "../estimates/estimate-access.server";
+import { creatorForWorkspace } from "../team/team.server";
 import {
   FLOOR_PLAN_RETENTION_DAYS,
   buildFloorPlanSections,
@@ -602,7 +603,14 @@ export async function createEstimateFromFloorPlan(
         entitlements.limits.estimates,
       );
 
-      tx.insert(estimate).values({ id: estimateId, userId, title }).run();
+      tx.insert(estimate)
+        .values({
+          id: estimateId,
+          userId,
+          title,
+          createdByUserId: creatorForWorkspace(userId),
+        })
+        .run();
 
       draft.sections.forEach((section, sectionPosition) => {
         const sectionId = randomUUID();

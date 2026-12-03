@@ -21,6 +21,7 @@ import {
   type PriceItemKind,
 } from "../price-list/price-items";
 import { listPriceItems } from "../price-list/price-items.server";
+import { creatorForWorkspace } from "../team/team.server";
 import { aiConfig, aiCostMicros } from "./config.server";
 import {
   mapDraftResponse,
@@ -369,7 +370,13 @@ export async function saveAiDraft(
       );
 
       tx.insert(estimate)
-        .values({ id: estimateId, userId, title, aiGenerated: true })
+        .values({
+          id: estimateId,
+          userId,
+          title,
+          aiGenerated: true,
+          createdByUserId: creatorForWorkspace(userId),
+        })
         .run();
 
       const sections = new Map<string, { id: string; position: number }>();
