@@ -92,7 +92,7 @@ test("issue, download and cancel invoices with unique numbers", async ({
 
   const response = await page.request.get(downloadHref!);
   const body = await response.body();
-  const text = pdfText(body);
+  const text = await pdfText(body);
 
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toContain("application/pdf");

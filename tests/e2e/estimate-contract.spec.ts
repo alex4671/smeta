@@ -147,7 +147,7 @@ test("the customer signs the contract by click and the owner sees immutable evid
 
   expect(pdf.status()).toBe(200);
 
-  const text = pdfText(await pdf.body());
+  const text = await pdfText(await pdf.body());
 
   expect(text).toContain("Договор подряда");
   expect(text).toContain("Подписан простой электронной подписью");

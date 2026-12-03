@@ -85,7 +85,7 @@ async function createPortalEstimate(page: Page): Promise<string> {
     .getByLabel("Дата ожидания этапа", { exact: true })
     .fill("2030-01-01");
   const milestoneAdded = waitForAction(page, estimateUrl, "add-milestone");
-  await page.getByRole("button", { name: "Добавить этап" }).click();
+  await page.getByRole("button", { name: "Добавить этап оплаты" }).click();
   await milestoneAdded;
 
   return estimateUrl;

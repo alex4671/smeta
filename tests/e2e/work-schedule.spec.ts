@@ -82,23 +82,25 @@ test("schedule stages, dependencies, act completion and client visibility", asyn
   await panel.scrollIntoViewIfNeeded();
 
   // First stage: visible to the customer, no predecessor yet.
-  await newForm.getByLabel("Название", { exact: true }).fill("Демонтаж");
+  await newForm.getByLabel("Название этапа", { exact: true }).fill("Демонтаж");
   await newForm.getByLabel("Начало", { exact: true }).fill("2026-12-01");
   await newForm.getByLabel("Срок", { exact: true }).fill("2026-12-05");
   await newForm.getByLabel("Напоминание", { exact: true }).selectOption("1");
   const firstAdded = waitForAction(page, estimateUrl, "add-schedule-task");
-  await newForm.getByRole("button", { name: "Добавить этап" }).click();
+  await newForm.getByRole("button", { name: "Добавить этап работ" }).click();
   await firstAdded;
 
   await expect(page.getByTestId("schedule-task-row")).toHaveCount(1);
 
   // Second stage waits for the first one.
-  await newForm.getByLabel("Название", { exact: true }).fill("Штукатурка");
+  await newForm
+    .getByLabel("Название этапа", { exact: true })
+    .fill("Штукатурка");
   await newForm.getByLabel("Начало", { exact: true }).fill("2027-01-01");
   await newForm.getByLabel("Срок", { exact: true }).fill("2030-12-31");
   await newForm.getByLabel("Демонтаж", { exact: true }).check();
   const secondAdded = waitForAction(page, estimateUrl, "add-schedule-task");
-  await newForm.getByRole("button", { name: "Добавить этап" }).click();
+  await newForm.getByRole("button", { name: "Добавить этап работ" }).click();
   await secondAdded;
 
   await expect(page.getByTestId("schedule-task-row")).toHaveCount(2);
@@ -109,7 +111,7 @@ test("schedule stages, dependencies, act completion and client visibility", asyn
 
   // An internal, overdue stage: it must not reach the customer.
   await newForm
-    .getByLabel("Название", { exact: true })
+    .getByLabel("Название этапа", { exact: true })
     .fill("Закупка материалов");
   await newForm.getByLabel("Начало", { exact: true }).fill("2020-01-01");
   await newForm.getByLabel("Срок", { exact: true }).fill("2020-01-02");
@@ -118,7 +120,7 @@ test("schedule stages, dependencies, act completion and client visibility", asyn
     .fill("Проверить поставщика, клиенту не показывать");
   await newForm.getByLabel("Показывать заказчику", { exact: true }).uncheck();
   const thirdAdded = waitForAction(page, estimateUrl, "add-schedule-task");
-  await newForm.getByRole("button", { name: "Добавить этап" }).click();
+  await newForm.getByRole("button", { name: "Добавить этап работ" }).click();
   await thirdAdded;
 
   await expect(page.getByTestId("schedule-task-row")).toHaveCount(3);

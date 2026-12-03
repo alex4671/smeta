@@ -114,7 +114,7 @@ test("issue acts, warn about a duplicate period and show progress publicly", asy
     .first()
     .getAttribute("href");
   const response = await page.request.get(downloadHref!);
-  const text = pdfText(await response.body());
+  const text = await pdfText(await response.body());
 
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toContain("application/pdf");
@@ -143,7 +143,7 @@ test("issue acts, warn about a duplicate period and show progress publicly", asy
     .first()
     .getAttribute("href");
   const publicPdf = await page.request.get(publicHref!);
-  const publicText = pdfText(await publicPdf.body());
+  const publicText = await pdfText(await publicPdf.body());
 
   expect(publicPdf.status()).toBe(200);
   expect(publicText).toContain("Акт выполненных работ");

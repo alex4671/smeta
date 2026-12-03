@@ -113,7 +113,7 @@ test("schedule, manual payment, dashboard and client debt stay in sync", async (
     .getByLabel("Дата ожидания этапа", { exact: true })
     .fill("2030-01-01");
   const firstMilestone = waitForAction(page, estimateUrl, "add-milestone");
-  await page.getByRole("button", { name: "Добавить этап" }).click();
+  await page.getByRole("button", { name: "Добавить этап оплаты" }).click();
   await firstMilestone;
 
   await page.getByLabel("Вид этапа", { exact: true }).selectOption("final");
@@ -122,7 +122,7 @@ test("schedule, manual payment, dashboard and client debt stay in sync", async (
     .getByLabel("Дата ожидания этапа", { exact: true })
     .fill("2020-01-01");
   const secondMilestone = waitForAction(page, estimateUrl, "add-milestone");
-  await page.getByRole("button", { name: "Добавить этап" }).click();
+  await page.getByRole("button", { name: "Добавить этап оплаты" }).click();
   await secondMilestone;
 
   await expect(page.getByTestId("milestone-row")).toHaveCount(2);

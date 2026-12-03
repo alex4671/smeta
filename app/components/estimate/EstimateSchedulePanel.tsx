@@ -139,7 +139,7 @@ function TaskFields({
 
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
         <TextInput
-          label="Название"
+          label="Название этапа"
           name="title"
           defaultValue={task?.title ?? ""}
           placeholder="Например, штукатурка стен"
@@ -314,7 +314,7 @@ function NewTaskForm({
               loading={fetcher.state !== "idle"}
               style={{ minHeight: 44 }}
             >
-              Добавить этап
+              Добавить этап работ
             </Button>
           </Group>
         </form>

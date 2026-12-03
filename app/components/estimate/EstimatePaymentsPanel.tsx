@@ -217,7 +217,7 @@ function NewMilestoneForm({ action }: { action: string }) {
               loading={fetcher.state !== "idle"}
               style={{ minHeight: 44 }}
             >
-              Добавить этап
+              Добавить этап оплаты
             </Button>
           </Group>
         </form>

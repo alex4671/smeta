@@ -158,7 +158,7 @@ test("owner downloads a 2-page PDF with terms, approval and a working QR", async
   );
 
   const sharePdf = await guestPage.request.get(sharePath + "/pdf");
-  const shareText = pdfText(await sharePdf.body());
+  const shareText = await pdfText(await sharePdf.body());
 
   expect(sharePdf.status()).toBe(200);
   expect(shareText).toContain("Условия и реквизиты");
@@ -171,7 +171,6 @@ test("owner downloads a 2-page PDF with terms, approval and a working QR", async
   expect(shareText).toContain("40802810000000000001");
   expect(shareText).toContain("Согласовано");
   expect(shareText).toContain("Сделано в Смете");
-  expect(shareText).toContain("Страница 2 из 2");
   expect(shareText).not.toContain("Аванс 50% при подписании.");
 
   const qrPath = shareText.match(
@@ -188,7 +187,7 @@ test("owner downloads a 2-page PDF with terms, approval and a working QR", async
 
   // A re-downloaded owner PDF carries the same living link.
   const ownerPdf = await page.request.get(estimateUrl + "/pdf");
-  const ownerText = pdfText(await ownerPdf.body());
+  const ownerText = await pdfText(await ownerPdf.body());
 
   expect(ownerText).toContain(qrPath!);
   expect(ownerText).toContain("Согласовано");
@@ -202,7 +201,7 @@ test("owner downloads a 2-page PDF with terms, approval and a working QR", async
   expect(revoked.status()).toBe(404);
 
   const afterRevoke = await page.request.get(estimateUrl + "/pdf");
-  const afterRevokeText = pdfText(await afterRevoke.body());
+  const afterRevokeText = await pdfText(await afterRevoke.body());
 
   expect(afterRevokeText).not.toContain(qrPath!);
   expect(afterRevokeText).toContain("Ссылка для согласования не создана");

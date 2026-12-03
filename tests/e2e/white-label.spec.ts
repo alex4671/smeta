@@ -75,7 +75,7 @@ test("Бизнес applies the brand to the client page and the PDF without the 
 
   expect(pdf.status()).toBe(200);
 
-  const text = pdfText(Buffer.from(await pdf.body()));
+  const text = await pdfText(Buffer.from(await pdf.body()));
 
   expect(text).toContain("СтройМастер");
   expect(text).not.toContain("Сделано в Смете");

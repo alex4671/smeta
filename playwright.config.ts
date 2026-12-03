@@ -15,6 +15,19 @@ export default defineConfig({
   testDir: "./tests/e2e",
   globalTeardown: "./tests/e2e/global-teardown.ts",
   fullyParallel: true,
+  // Six browsers saturate a developer machine: the slowest flows then hit the
+  // 30 s test timeout after doing entirely correct work. Four still finishes
+  // the suite in about five minutes and leaves the flake signal honest.
+  // One worker keeps the 176-flow gate deterministic on a developer machine;
+  // two or more browsers turn correct server actions into timing failures.
+  // Set E2E_WORKERS to parallelise a targeted debug run.
+  workers: process.env.E2E_WORKERS ? Number(process.env.E2E_WORKERS) : 1,
+  // The payment, portal and contract journeys do real server work; under four
+  // browsers the slowest one legitimately crosses 30 s without anything hung.
+  timeout: 45_000,
+  // Server actions that parse a file or render a PDF can take longer than the
+  // 5 s default assertion window when four browsers share the machine.
+  expect: { timeout: 10_000 },
   // Retries hide flakes; keep them off locally so a flake is visible.
   retries: process.env.CI ? 1 : 0,
   forbidOnly: Boolean(process.env.CI),

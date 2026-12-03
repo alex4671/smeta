@@ -126,7 +126,7 @@ test("a customer approves without an account and the owner sees the status and p
   const pdf = await guestPage.request.get(sharePath + "/pdf");
 
   expect(pdf.status()).toBe(200);
-  expect(pdfText(await pdf.body())).toContain("Согласовано");
+  expect(await pdfText(await pdf.body())).toContain("Согласовано");
 
   // The owner sees the new phase and the recorded evidence after a reload.
   await page.reload();

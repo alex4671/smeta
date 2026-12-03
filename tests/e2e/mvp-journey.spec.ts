@@ -104,7 +104,7 @@ test("a free account carries an estimate from a template to a revoked link, then
   const freeBody = await freePdf.body();
 
   expect(freeBody.subarray(0, 5).toString()).toBe("%PDF-");
-  expect(pdfText(freeBody)).toContain(SERVICE_LINE);
+  expect(await pdfText(freeBody)).toContain(SERVICE_LINE);
 
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Скачать PDF" }).click();
@@ -216,7 +216,7 @@ test("a free account carries an estimate from a template to a revoked link, then
   const proBody = await proPdf.body();
 
   expect(proBody.subarray(0, 5).toString()).toBe("%PDF-");
-  expect(pdfText(proBody)).not.toContain(SERVICE_LINE);
+  expect(await pdfText(proBody)).not.toContain(SERVICE_LINE);
   expect(Buffer.compare(freeBody, proBody)).not.toBe(0);
 
   const proOverflow = await proPage.evaluate(

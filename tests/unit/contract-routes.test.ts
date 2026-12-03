@@ -273,7 +273,7 @@ describe("owner contract route", () => {
       context: {},
     })) as { result: Response };
     const body = Buffer.from(await (pdf.result as Response).arrayBuffer());
-    const text = pdfText(body);
+    const text = await pdfText(body);
 
     expect((pdf.result as Response).status).toBe(200);
     expect((pdf.result as Response).headers.get("content-type")).toContain(
@@ -423,7 +423,7 @@ describe("public contract route", () => {
       params: { token, contractId: contract.id },
       context: {},
     })) as { result: Response };
-    const text = pdfText(
+    const text = await pdfText(
       Buffer.from(await (pdf.result as Response).arrayBuffer()),
     );
 

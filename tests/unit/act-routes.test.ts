@@ -225,7 +225,7 @@ describe("act editor route", () => {
       context: {},
     })) as Response;
     const body = Buffer.from(await response.arrayBuffer());
-    const text = pdfText(body);
+    const text = await pdfText(body);
     const active = await share.getActiveShareLink(estimateId);
 
     expect(response.status).toBe(200);
@@ -377,7 +377,7 @@ describe("public act progress", () => {
       params: { token: active.token, actId },
       context: {},
     })) as Response;
-    const text = pdfText(Buffer.from(await response.arrayBuffer()));
+    const text = await pdfText(Buffer.from(await response.arrayBuffer()));
 
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");

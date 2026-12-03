@@ -204,7 +204,7 @@ test("the landing sends a visitor to the demo without registration", async ({
 }) => {
   await page.goto("/");
 
-  await page.getByRole("link", { name: "Попробовать без регистрации" }).click();
+  await page.getByRole("link", { name: "Попробовать демо" }).first().click();
 
   await expect(page).toHaveURL(/\/demo$/);
   await expect(

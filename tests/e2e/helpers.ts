@@ -37,6 +37,10 @@ export async function signUp(page: Page): Promise<string> {
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
 
   await expect(page).toHaveURL(/\/dashboard$/);
+  // The shell paints before React Router attaches its click handlers. A test
+  // that clicks the header immediately can otherwise preventDefault without a
+  // navigation, which looks like a missing link. Wait for the page to settle.
+  await page.waitForLoadState("networkidle");
 
   return email;
 }
@@ -55,6 +59,7 @@ export async function signIn(
   await page.getByRole("button", { name: "Войти" }).click();
 
   await expect(page).toHaveURL(/\/dashboard$/);
+  await page.waitForLoadState("networkidle");
 }
 
 export async function signOut(page: Page): Promise<void> {

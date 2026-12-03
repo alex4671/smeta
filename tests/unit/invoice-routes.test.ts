@@ -221,7 +221,7 @@ describe("invoice editor route", () => {
 
     const response = await getInvoicePdf(estimateId, list[0]!.id);
     const body = Buffer.from(await response.arrayBuffer());
-    const text = pdfText(body);
+    const text = await pdfText(body);
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("application/pdf");
@@ -279,7 +279,7 @@ describe("invoice editor route", () => {
       statusLabel: "Отменён",
     });
 
-    const text = pdfText(
+    const text = await pdfText(
       Buffer.from(
         await (await getInvoicePdf(estimateId, list[0]!.id)).arrayBuffer(),
       ),

@@ -81,6 +81,9 @@ test("refuses a pdf honestly and does not spend the import limit", async ({
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.7\n1 0 obj\n"),
   });
+  // The file input is controlled: wait until React has taken the file before
+  // submitting, otherwise a loaded machine posts an empty form.
+  await expect(page.getByText("old-estimate.pdf")).toBeVisible();
   await page
     .getByRole("button", { name: "Загрузить и показать предпросмотр" })
     .click();

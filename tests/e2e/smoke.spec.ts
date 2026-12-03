@@ -13,12 +13,12 @@ test("landing page renders server-side", async ({ page }) => {
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: /Смета за 5 минут/,
+      name: /Смета, которую заказчик согласует и оплатит/,
     }),
   ).toBeVisible();
   await expect(
     page.getByText(
-      "Смета и КП для бригады за 5 минут — с телефона, без обучения и нормативных баз.",
+      "Соберите смету и отправьте ссылку. Заказчик откроет её на телефоне, согласует и увидит сумму.",
     ),
   ).toBeVisible();
 });
