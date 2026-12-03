@@ -29,7 +29,8 @@
     "auth:generate": "auth generate --config ./app/lib/auth/auth.server.ts --adapter drizzle --dialect sqlite --output ./app/lib/db/schema.ts --yes",
     "auth:secret": "auth secret",
     "auth:backfill-verified": "node scripts/backfill-verified.mjs",
-    "sample:pdf": "node scripts/generate-sample-pdf.mjs"
+    "sample:pdf": "node scripts/generate-sample-pdf.mjs",
+    "mobile:icons": "node scripts/sync-mobile-icons.mjs"
   },
   "dependencies": {
     "@ai-sdk/deepseek": "^3.0.93",
