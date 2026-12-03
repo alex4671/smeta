@@ -122,7 +122,7 @@ export async function createWebhookEndpoint(
     return {
       ok: false,
       error:
-        "Webhook входит в тариф «Бизнес». Оформите его, чтобы подключить приёмник.",
+        "Webhook входит в тариф «Бригада». Оформите его, чтобы подключить приёмник.",
     };
   }
 

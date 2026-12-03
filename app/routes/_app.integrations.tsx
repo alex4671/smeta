@@ -179,7 +179,7 @@ function gate() {
   return data(
     {
       error:
-        "API и webhooks входят в тариф «Бизнес». Оформите его, чтобы подключить интеграции.",
+        "API и webhooks входят в тариф «Бригада». Оформите его, чтобы подключить интеграции.",
     },
     { status: 403 },
   );
@@ -284,11 +284,11 @@ export default function IntegrationsPage({
             <Title order={1} size="h3">
               Интеграции
             </Title>
-            <Alert color="blue" variant="light" title="Нужен тариф «Бизнес»">
+            <Alert color="blue" variant="light" title="Нужен тариф «Бригада»">
               <Stack gap="sm">
                 <Text size="sm">
                   API-ключи, webhooks и выгрузка для Google Sheets и 1С входят в
-                  «Бизнес». На младших тарифах данные доступны через обычные
+                  «Бригада». На младших тарифах данные доступны через обычные
                   страницы и PDF.
                 </Text>
                 <Button

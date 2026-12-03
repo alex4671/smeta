@@ -15,7 +15,7 @@ test("a free account sees the Business gate", async ({ page }) => {
   await page.goto("/integrations");
 
   await expect(
-    page.getByText("Нужен тариф «Бизнес»", { exact: false }),
+    page.getByText("Нужен тариф «Бригада»", { exact: false }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Перейти к тарифам" }),

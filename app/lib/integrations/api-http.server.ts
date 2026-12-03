@@ -180,7 +180,7 @@ export async function authenticateApi(
       response: apiError(
         403,
         "plan_required",
-        "API доступен на тарифе «Бизнес». Обновите тариф в разделе «Оплата».",
+        "API доступен на тарифе «Бригада». Обновите тариф в разделе «Оплата».",
       ),
     };
   }

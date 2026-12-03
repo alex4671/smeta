@@ -281,7 +281,7 @@ describe("api keys and the plan gate", () => {
 
     await db
       .update(billingSchema.subscription)
-      .set({ planId: "team-monthly" })
+      .set({ planId: "pro-monthly" })
       .where(eq(billingSchema.subscription.userId, USER_A))
       .run();
 
@@ -705,7 +705,7 @@ describe("webhook outbox", () => {
         .run();
     };
 
-    await setPlan("team-monthly");
+    await setPlan("pro-monthly");
     await seedEstimate(USER_A);
 
     const fanout = await webhooks.dispatchProductEvents(
@@ -725,7 +725,7 @@ describe("webhook outbox", () => {
     );
     expect(queued.deliveries).toBe(1);
 
-    await setPlan("team-monthly");
+    await setPlan("pro-monthly");
     const sent = await webhooks.sendDueWebhookDeliveries(
       new Date(Date.now() + 4_000),
       forbiddenTransport,
