@@ -11,7 +11,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { data, Form, useNavigation } from "react-router";
+import { data, Form, Link, useNavigation } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/_app.profile";
@@ -61,6 +61,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     profile,
     regions: REGIONS,
     pro: entitlements.features.contractorLogo,
+    whiteLabel: entitlements.features.whiteLabel,
     logoMaxKb: Math.round(LOGO_MAX_BYTES / 1024),
   };
 }
@@ -183,7 +184,7 @@ export default function Profile({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { profile, regions, pro, logoMaxKb } = loaderData;
+  const { profile, regions, pro, whiteLabel, logoMaxKb } = loaderData;
   const navigation = useNavigation();
   const submitting = (intent: string) =>
     submissionPhase(navigation, { path: "/profile", intent }).phase ===
@@ -200,6 +201,29 @@ export default function Profile({
             Эти данные попадут в PDF: название, контакты и логотип.
           </Text>
         </Stack>
+
+        <Paper withBorder p="md" radius="md">
+          <Group justify="space-between" align="center" wrap="wrap" gap="md">
+            <Stack gap={2}>
+              <Title order={2} size="h5">
+                Бренд и домен
+              </Title>
+              <Text size="sm" c="dimmed">
+                {whiteLabel
+                  ? "White-label: своё название, цвет, логотип и домен для клиентских страниц и PDF."
+                  : "White-label и свой домен доступны на тарифе «Бизнес»."}
+              </Text>
+            </Stack>
+            <Button
+              component={Link}
+              to="/branding"
+              variant="default"
+              style={{ minHeight: 44 }}
+            >
+              Настроить бренд
+            </Button>
+          </Group>
+        </Paper>
 
         {!profile ? (
           <Paper withBorder p="lg" radius="md">

@@ -117,6 +117,19 @@ export type PdfProfileSource = DocumentTermsOverrides & {
   logoDataUrl: string | null;
   signatureDataUrl?: string | null;
   stampDataUrl?: string | null;
+  /** A validated hex colour from the white-label brand, or null. */
+  accentColor?: string | null;
+};
+
+/**
+ * The brand assets an invoice or act layout may print. The estimate PDF
+ * receives the same values folded into its profile, because the contractor
+ * header already has a name and a logo slot.
+ */
+export type PdfBrand = {
+  accentColor: string | null;
+  logo: string | null;
+  name: string | null;
 };
 
 /** The server-generated QR and the address it encodes. */
@@ -190,6 +203,8 @@ export type EstimatePdfView = {
   hasStamp: boolean;
   /** The public page and its QR, or null when no active link exists. */
   share: EstimatePdfShare | null;
+  /** A white-label accent for the header, or null for the default layout. */
+  accentColor: string | null;
 };
 
 export type EstimatePdfApproval = {
@@ -301,6 +316,7 @@ export function buildEstimatePdfView(
     hasSignature: documentTerms.hasSignature,
     hasStamp: documentTerms.hasStamp,
     share,
+    accentColor: optional(profile?.accentColor),
   };
 }
 

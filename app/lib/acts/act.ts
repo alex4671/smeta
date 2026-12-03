@@ -24,6 +24,7 @@ import type { ParseResult } from "../estimates/inputs";
 import { parseDateInput } from "../estimates/inputs";
 import type {
   PdfAccess,
+  PdfBrand,
   PdfEstimateSource,
   PdfProfileSource,
 } from "../estimates/pdf-view";
@@ -681,6 +682,8 @@ export type ActPdfView = {
   stamp: string | null;
   share: ActPdfShare | null;
   watermark: boolean;
+  /** The white-label accent and logo, or null for the default document. */
+  brand: PdfBrand | null;
 };
 
 function isoDateLabel(value: string | null): string | null {
@@ -719,6 +722,7 @@ export function buildActPdfView(
   share: ActPdfShare | null,
   access: PdfAccess = { pro: true },
   locale: Locale = DEFAULT_LOCALE,
+  brand: PdfBrand | null = null,
 ): ActPdfView | null {
   const snapshot = parseActSnapshot(source.snapshot);
 
@@ -768,6 +772,7 @@ export function buildActPdfView(
     stamp: optional(profile?.stampDataUrl),
     share,
     watermark: access.watermark ?? !access.pro,
+    brand,
   };
 }
 

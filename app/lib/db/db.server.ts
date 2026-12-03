@@ -9,6 +9,7 @@ import * as aiSchema from "./ai-schema";
 import * as analyticsSchema from "./analytics-schema";
 import * as authSchema from "./schema";
 import * as billingSchema from "./billing-schema";
+import * as brandSchema from "./brand-schema";
 import * as brigadeSchema from "./brigade-schema";
 import * as clientsSchema from "./clients-schema";
 import * as contractsSchema from "./contracts-schema";
@@ -61,6 +62,7 @@ export const schema = {
   ...aiSchema,
   ...authSchema,
   ...billingSchema,
+  ...brandSchema,
   ...brigadeSchema,
   ...clientsSchema,
   ...contractsSchema,

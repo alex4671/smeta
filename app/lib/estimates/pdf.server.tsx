@@ -235,7 +235,15 @@ function ContractorHeader({ view }: { view: EstimatePdfView }) {
       )}
       <View style={styles.contractorBlock}>
         {contractor.name ? (
-          <Text style={styles.contractorName}>{contractor.name}</Text>
+          <Text
+            style={
+              view.accentColor
+                ? [styles.contractorName, { color: view.accentColor }]
+                : styles.contractorName
+            }
+          >
+            {contractor.name}
+          </Text>
         ) : null}
         {contractor.phone ? (
           <Text style={styles.contractorLine}>{contractor.phone}</Text>
@@ -342,7 +350,15 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
         {view.hasContractor ? <ContractorHeader view={view} /> : null}
 
         <View style={styles.titleBlock}>
-          <Text style={styles.title}>{view.title}</Text>
+          <Text
+            style={
+              view.accentColor
+                ? [styles.title, { color: view.accentColor }]
+                : styles.title
+            }
+          >
+            {view.title}
+          </Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
           {view.approvalLabel ? (
             <Text style={styles.approval}>{view.approvalLabel}</Text>
@@ -385,7 +401,20 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
             {tableHeader(view)}
             {view.sections.map((section) => (
               <View key={section.number}>
-                <View style={styles.sectionRow} minPresenceAhead={36}>
+                <View
+                  style={
+                    view.accentColor
+                      ? [
+                          styles.sectionRow,
+                          {
+                            borderLeftWidth: 3,
+                            borderLeftColor: view.accentColor,
+                          },
+                        ]
+                      : styles.sectionRow
+                  }
+                  minPresenceAhead={36}
+                >
                   <Text style={styles.sectionTitle}>
                     {section.number}. {section.title}
                   </Text>

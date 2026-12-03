@@ -84,7 +84,7 @@ import {
   recordEstimateApproval,
 } from "../lib/estimates/approval.server";
 import { parseApprovalSubmission } from "../lib/estimates/approval";
-import { getEntitlements } from "../lib/billing/entitlement.server";
+import { loadBrand } from "../lib/brand/brand-settings.server";
 import { getEstimateForUser } from "../lib/estimates/estimates.server";
 import {
   getEstimateRevisionForUser,
@@ -127,8 +127,6 @@ import {
   listPortalMessagesForEstimate,
   recordCustomerPortalMessage,
 } from "../lib/portal/messages.server";
-import { getProfileForUser } from "../lib/profile/profile.server";
-
 import { listPublicScheduleTasks } from "../lib/schedule/schedule.server";
 import { isSameOriginRequest } from "../lib/security/same-origin.server";
 import { formatRuDate } from "../lib/utils/dates";
@@ -154,7 +152,11 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [
     {
       title:
-        loaderData.estimate.title + " – " + t(loaderData.locale, "app.name"),
+        loaderData.estimate.title +
+        " – " +
+        (loaderData.brand.active && loaderData.brand.name
+          ? loaderData.brand.name
+          : t(loaderData.locale, "app.name")),
     },
     {
       name: "description",
@@ -319,23 +321,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // hides the document, so analytics cannot take the public page down.
   await recordShareView({ estimateId: share.estimateId, request });
 
-  const [
-    profile,
-    entitlements,
-    photoRows,
-    actProgress,
-    portalRows,
-    contractRow,
-    scheduleRows,
-  ] = await Promise.all([
-    getProfileForUser(share.userId),
-    getEntitlements(share.userId),
-    listClientVisiblePhotos(share.estimateId),
-    getPublicActProgress(share.estimateId, progressSource),
-    listPortalMessagesForEstimate(share.estimateId),
-    getLatestContractForEstimate(share.estimateId),
-    listPublicScheduleTasks(share.estimateId),
-  ]);
+  const [brand, photoRows, actProgress, portalRows, scheduleRows, contractRow] =
+    await Promise.all([
+      loadBrand(share.userId),
+      listClientVisiblePhotos(share.estimateId),
+      getPublicActProgress(share.estimateId, progressSource),
+      listPortalMessagesForEstimate(share.estimateId),
+      listPublicScheduleTasks(share.estimateId),
+      getLatestContractForEstimate(share.estimateId),
+    ]);
   const canDecide =
     (estimate.status === "sent" || estimate.status === "viewed") &&
     (!revisionId || revisionId === latestRevision?.id);
@@ -360,7 +354,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     photos: photos.filter((photo) => photo.kind === kind),
   })).filter((group) => group.photos.length > 0);
 
-  const contractorName = profile?.displayName?.trim();
+  const contractorName = brand.profile?.displayName?.trim();
   const portalMessages: PortalThreadMessage[] = portalRows.map((message) => ({
     id: message.id,
     author: message.author,
@@ -483,10 +477,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             revisionNumber: approvalForView.revisionNumber,
           }
         : null,
+    brand: {
+      name: brand.view.name,
+      accentColor: brand.view.accentColor,
+      active: brand.view.active,
+      showServiceBrand: brand.view.showServiceBrand,
+    },
     estimate: buildEstimatePdfView(
       document,
-      profile,
-      pdfAccessFromEntitlements(entitlements),
+      brand.profile,
+      pdfAccessFromEntitlements(brand.entitlements),
       approvalForView?.approvedAt
         ? { approvedAt: approvalForView.approvedAt }
         : null,
@@ -1025,6 +1025,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
     pdfHref,
     approval,
     estimate,
+    brand,
     photoGroups,
     acts,
     contract,
@@ -1055,7 +1056,17 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
     <Container size="sm" py={{ base: "lg", sm: 48 }}>
       <Stack gap="lg">
         <PublicLanguageSwitcher locale={locale} languages={languages} />
-        <Paper withBorder p="md" radius="md">
+        <Paper
+          withBorder
+          p="md"
+          radius="md"
+          data-testid="public-brand-card"
+          style={
+            brand.accentColor
+              ? { borderTop: "3px solid " + brand.accentColor }
+              : undefined
+          }
+        >
           <Stack gap="sm">
             {contractor.logo ? (
               <Image
@@ -1078,7 +1089,13 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
                 </Text>
               ) : null}
               {contractor.name ? (
-                <Text size="sm" fw={500}>
+                <Text
+                  size="sm"
+                  fw={500}
+                  style={
+                    brand.accentColor ? { color: brand.accentColor } : undefined
+                  }
+                >
                   {contractor.name}
                 </Text>
               ) : null}
@@ -1399,7 +1416,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
           </Paper>
         ) : null}
 
-        {estimate.watermark ? (
+        {brand.showServiceBrand ? (
           <Text size="xs" c="dimmed" ta="center">
             {SERVICE_ATTRIBUTION}
           </Text>

@@ -1,7 +1,7 @@
 import type { Route } from "./+types/_app.estimates_.$id.pdf";
 import { appLink } from "../lib/auth/urls";
 import { requireUser } from "../lib/auth/session.server";
-import { getEntitlements } from "../lib/billing/entitlement.server";
+import { loadBrand } from "../lib/brand/brand-settings.server";
 import {
   getApprovedApprovalForRevision,
   getLatestApprovedApproval,
@@ -24,7 +24,6 @@ import { getActiveShareLink } from "../lib/estimates/share-token.server";
 import { qrPngDataUrl } from "../lib/estimates/share-qr.server";
 import { markPdfDownloaded } from "../lib/onboarding/onboarding.server";
 import { resolveLocale } from "../lib/i18n/locale";
-import { getProfileForUser } from "../lib/profile/profile.server";
 
 /**
  * The PDF is a resource route, so it answers with the file itself rather than
@@ -91,8 +90,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     approvalForView = latestApproved;
   }
 
-  const profile = await getProfileForUser(user.id);
-  const entitlements = await getEntitlements(user.id);
+  const brand = await loadBrand(user.id);
 
   // The link row gives the same token back after a restart, so the QR in a
   // re-downloaded PDF points at the same living page. A legacy hash-only row
@@ -105,8 +103,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 
   const view = buildEstimatePdfView(
     document,
-    profile,
-    pdfAccessFromEntitlements(entitlements),
+    brand.profile,
+    pdfAccessFromEntitlements(brand.entitlements),
     approvalForView?.approvedAt
       ? { approvedAt: approvalForView.approvedAt }
       : null,

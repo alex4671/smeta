@@ -4,13 +4,13 @@ import { renderActPdf } from "../lib/acts/act-pdf.server";
 import { getActForEstimate } from "../lib/acts/acts.server";
 import { consumeShareRateLimit } from "../lib/auth/rate-limit.server";
 import { appLink } from "../lib/auth/urls";
-import { getEntitlements } from "../lib/billing/entitlement.server";
+import { brandPdfAssets } from "../lib/brand/brand";
+import { loadBrand } from "../lib/brand/brand-settings.server";
 import { pdfAccessFromEntitlements } from "../lib/estimates/pdf-access";
 import { pdfContentDisposition } from "../lib/estimates/pdf-view";
 import { qrPngDataUrl } from "../lib/estimates/share-qr.server";
 import { resolveShareLink } from "../lib/estimates/share-token.server";
 import { resolveLocale } from "../lib/i18n/locale";
-import { getProfileForUser } from "../lib/profile/profile.server";
 
 /**
  * The act PDF behind a share link. The token is the credential, and the act
@@ -66,19 +66,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   if (!row) notFound();
 
-  const [profile, entitlements] = await Promise.all([
-    getProfileForUser(share.userId),
-    getEntitlements(share.userId),
-  ]);
+  const brand = await loadBrand(share.userId);
   // The customer already holds this token, so the QR is the same address even
   // for a legacy hash-only link: a re-downloaded act keeps one living page.
   const shareUrl = appLink("/s/" + params.token);
   const view = buildActPdfView(
     row,
-    profile,
+    brand.profile,
     { url: shareUrl, qrDataUrl: qrPngDataUrl(shareUrl) },
-    pdfAccessFromEntitlements(entitlements),
+    pdfAccessFromEntitlements(brand.entitlements),
     locale,
+    brandPdfAssets(brand.view),
   );
 
   if (!view) notFound();

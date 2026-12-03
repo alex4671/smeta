@@ -31,6 +31,7 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   seller: { flexGrow: 1, paddingRight: 12 },
+  logo: { width: 110, height: 46, objectFit: "contain", marginRight: 12 },
   sellerName: { fontSize: 12, fontWeight: 700 },
   sellerLine: { fontSize: 8, color: "#4a5058", marginTop: 2 },
   titleBlock: { marginBottom: 16 },
@@ -153,11 +154,14 @@ function InvoicePdfDocument({ view }: { view: InvoicePdfView }) {
   return (
     <Document
       title={t(locale, "invoice.documentTitle", { number: view.number })}
-      author={view.seller.name ?? t(locale, "app.name")}
+      author={view.brand?.name ?? view.seller.name ?? t(locale, "app.name")}
       language={LOCALE_TAGS[locale]}
     >
       <Page size="A4" style={styles.page} wrap>
         <View style={styles.header}>
+          {view.brand?.logo ? (
+            <Image src={view.brand.logo} style={styles.logo} />
+          ) : null}
           <View style={styles.seller}>
             {view.seller.name ? (
               <Text style={styles.sellerName}>{view.seller.name}</Text>
@@ -174,7 +178,15 @@ function InvoicePdfDocument({ view }: { view: InvoicePdfView }) {
         </View>
 
         <View style={styles.titleBlock}>
-          <Text style={styles.title}>{t(locale, "invoice.title")}</Text>
+          <Text
+            style={
+              view.brand?.accentColor
+                ? [styles.title, { color: view.brand.accentColor }]
+                : styles.title
+            }
+          >
+            {t(locale, "invoice.title")}
+          </Text>
           <Text style={styles.subtitle}>
             {t(locale, "invoice.numberAndDate", {
               number: view.number,
@@ -207,7 +219,20 @@ function InvoicePdfDocument({ view }: { view: InvoicePdfView }) {
           {t(locale, "invoice.basis", { basis })}
         </Text>
 
-        <View style={styles.amountTable} wrap={false}>
+        <View
+          style={
+            view.brand?.accentColor
+              ? [
+                  styles.amountTable,
+                  {
+                    borderTopColor: view.brand.accentColor,
+                    borderBottomColor: view.brand.accentColor,
+                  },
+                ]
+              : styles.amountTable
+          }
+          wrap={false}
+        >
           <Text style={styles.amountLabel}>{t(locale, "invoice.amount")}</Text>
           <Text style={styles.amountValue}>{view.amountLabel}</Text>
         </View>

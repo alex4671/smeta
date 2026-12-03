@@ -1,7 +1,8 @@
 import type { Route } from "./+types/_app.estimates_.$id.acts.$actId.pdf";
 import { appLink } from "../lib/auth/urls";
 import { requireUser } from "../lib/auth/session.server";
-import { getEntitlements } from "../lib/billing/entitlement.server";
+import { brandPdfAssets } from "../lib/brand/brand";
+import { loadBrand } from "../lib/brand/brand-settings.server";
 import { actPdfFilename, buildActPdfView } from "../lib/acts/act";
 import { renderActPdf } from "../lib/acts/act-pdf.server";
 import { getActForUser } from "../lib/acts/acts.server";
@@ -10,7 +11,6 @@ import { pdfContentDisposition } from "../lib/estimates/pdf-view";
 import { resolveLocale } from "../lib/i18n/locale";
 import { qrPngDataUrl } from "../lib/estimates/share-qr.server";
 import { getActiveShareLink } from "../lib/estimates/share-token.server";
-import { getProfileForUser } from "../lib/profile/profile.server";
 
 /**
  * One act as a file. Ownership is checked in the domain module, so a missing
@@ -39,9 +39,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     });
   }
 
-  const [profile, entitlements, activeLink] = await Promise.all([
-    getProfileForUser(user.id),
-    getEntitlements(user.id),
+  const [brand, activeLink] = await Promise.all([
+    loadBrand(user.id),
     getActiveShareLink(params.id),
   ]);
   const shareUrl = activeLink?.token ? appLink("/s/" + activeLink.token) : null;
@@ -50,10 +49,11 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     : null;
   const view = buildActPdfView(
     row,
-    profile,
+    brand.profile,
     share,
-    pdfAccessFromEntitlements(entitlements),
+    pdfAccessFromEntitlements(brand.entitlements),
     locale,
+    brandPdfAssets(brand.view),
   );
 
   if (!view) {

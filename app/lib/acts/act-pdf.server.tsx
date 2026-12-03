@@ -31,6 +31,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   seller: { flexGrow: 1, paddingRight: 12 },
+  logo: { width: 110, height: 46, objectFit: "contain", marginBottom: 4 },
   sellerName: { fontSize: 12, fontWeight: 700 },
   sellerLine: { fontSize: 8, color: "#4a5058", marginTop: 2 },
   titleBlock: { marginBottom: 14 },
@@ -206,12 +207,15 @@ function ActPdfDocument({ view }: { view: ActPdfView }) {
   return (
     <Document
       title={t(locale, "act.documentTitle", { number: view.number })}
-      author={view.seller.name ?? t(locale, "app.name")}
+      author={view.brand?.name ?? view.seller.name ?? t(locale, "app.name")}
       language={LOCALE_TAGS[locale]}
     >
       <Page size="A4" style={styles.page} wrap>
         <View style={styles.header} wrap={false}>
           <View style={styles.seller}>
+            {view.brand?.logo ? (
+              <Image src={view.brand.logo} style={styles.logo} />
+            ) : null}
             {view.seller.name ? (
               <Text style={styles.sellerName}>{view.seller.name}</Text>
             ) : null}
@@ -227,7 +231,15 @@ function ActPdfDocument({ view }: { view: ActPdfView }) {
         </View>
 
         <View style={styles.titleBlock} wrap={false}>
-          <Text style={styles.title}>{t(locale, "act.title")}</Text>
+          <Text
+            style={
+              view.brand?.accentColor
+                ? [styles.title, { color: view.brand.accentColor }]
+                : styles.title
+            }
+          >
+            {t(locale, "act.title")}
+          </Text>
           <Text style={styles.subtitle}>
             {t(locale, "act.numberAndDate", {
               number: view.number,
