@@ -61,9 +61,19 @@ export const SHARE_RATE_LIMITS = {
   photoByViewer: { limit: 600, windowMs: 10 * 60_000 },
   /** The public approval form: one decision per visit, not a page render. */
   actionByViewer: { limit: 10, windowMs: 10 * 60_000 },
+  /**
+   * Starting a provider charge is the most expensive public write: it calls an
+   * external API, so it gets the same tight window as approval.
+   */
+  paymentByViewer: { limit: 10, windowMs: 10 * 60_000 },
 } satisfies Record<string, RateLimitRule>;
 
-export type ShareRateLimitScope = "page" | "pdf" | "photo" | "action";
+export type ShareRateLimitScope =
+  | "page"
+  | "pdf"
+  | "photo"
+  | "action"
+  | "payment";
 
 /**
  * The public estimate audit is a lead magnet: an anonymous visitor may create
@@ -157,7 +167,9 @@ export function consumeShareRateLimit(
         ? SHARE_RATE_LIMITS.pdfByViewer
         : scope === "photo"
           ? SHARE_RATE_LIMITS.photoByViewer
-          : SHARE_RATE_LIMITS.actionByViewer;
+          : scope === "payment"
+            ? SHARE_RATE_LIMITS.paymentByViewer
+            : SHARE_RATE_LIMITS.actionByViewer;
   const boundedToken = token.slice(0, MAX_SHARE_KEY_TOKEN_LENGTH);
 
   return consumeRateLimit(

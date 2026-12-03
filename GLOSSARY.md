@@ -184,21 +184,47 @@ PDF and the public page.
 One actual receipt of money from the contractor's customer, separate from a
 subscription payment: an amount in kopeck, the day it arrived, a method
 (`online`, `transfer`, `cash`, `other`), a status (`succeeded`, `pending`,
-`failed`, `refunded`), an optional comment and the provider reference for an
-online charge. A manual payment is written by the owner as `succeeded` in one
-transaction; the online case arrives through the provider webhook in ticket
-17, and the partial unique index on provider plus provider payment id makes a
-repeated delivery idempotent. Only a `succeeded` row is money received.
-Owned by `app/lib/payments/payments.server.ts` and the `estimate_payment`
-table; never touches an Entitlement.
+`failed`, `refunded`), an optional comment, the stage the customer chose
+(`milestone_id`) and the provider reference for an online charge. A manual
+payment is written by the owner as `succeeded` in one transaction. The online
+case is opened from the public page by `startOnlinePayment`: the server
+re-reads the stage, refuses an amount above its remaining part, writes a
+`pending` row first and calls the provider with that row's stable idempotency
+key. The provider's payment id is stored on the row, and the partial unique
+index on provider plus provider payment id makes a repeated webhook a no-op
+instead of a second receipt. `milestone_id` is a preference for allocation,
+not a separate ledger: the selected stage is paid first and only the leftover
+falls through to the oldest stage. A `pending` attempt reserves its part of
+the stage so a double submit cannot open two full-stage charges; only a
+`succeeded` row is money received, minus `refunded_minor`. Owned by
+`app/lib/payments/payments.server.ts`, `app/lib/payments/online.server.ts`
+and the `estimate_payment` table; never touches an Entitlement, a plan or a
+Subscription.
+
+## Estimate refund
+
+One request to return money from an `estimate_payment` through the same
+provider loop as a subscription refund: a row in `estimate_payment_refund` is
+written with a stable idempotency key before the provider call, several partial
+refunds may exist for one receipt, and their sum can never exceed the charge.
+The provider's refund id is stored on the row, so a repeated `refund.succeeded`
+notification settles at most once. A succeeded refund adds to the receipt's
+`refunded_minor`; a partial refund leaves the receipt `succeeded` while a full
+one also flips it to `refunded`. The schedule and the public page then show
+the smaller received amount through the ordinary derived arithmetic. Fiscal
+receipts use the same builder as billing: in `provider` mode the refund total
+is the exact returned amount and a missing payer address blocks the call rather
+than send an invalid receipt. Owned by
+`app/lib/payments/online.server.ts` and the `estimate_payment_refund` table.
 
 ## Payment milestone
 
 One planned amount in an estimate's schedule: an advance, a stage or the final
 remainder, with an integer-kopeck amount, an expected date and an editorial
 status `planned` or `canceled`. Paid, partial and overdue are never stored:
-the schedule module allocates settled payments to active milestones by due
-date, earliest first, and compares the due day with the calendar day. The plan
+the schedule module allocates each settled payment to the stage the customer
+chose, when it has one, and then to the remaining active stages by due date,
+earliest first; it compares the due day with the calendar day. The plan
 may add up to more or less than the estimate total; the signed discrepancy is
 shown and never blocks a payment. Owned by `app/lib/payments/schedule.ts` and
 the `estimate_payment_milestone` table.
@@ -567,7 +593,10 @@ be reconstructed, so their PDF has no QR until the owner reissues. There is one
 active link per estimate: reissuing replaces the token and revoking sets
 `revokedAt`, while an unknown, expired, tampered or revoked token is the same 404. A link may be issued for 7, 30 or 90 days, or without an expiry; the
 chosen timestamp is stored in `expires_at` and checked on the server on every
-page and PDF request, never in the browser. The address is deliberately the
+page and PDF request, never in the browser. A link also carries a purpose
+(`all`, `view`, `approval` or `payment`); `all` is the historic
+read/approve/pay link, and a narrower link refuses the actions it does not
+name. The address is deliberately the
 short form `/s/` plus the 43-character token — no external shortener and no
 extra redirect, so the QR points at the living page directly and the same
 string survives a re-download. The page is `noindex, nofollow` and `no-store`,
@@ -685,7 +714,8 @@ and variant exactly as they were at issue, so editing the estimate or profile
 does not rewrite a document the customer already received. Its status is
 `issued`, `paid` or `canceled`; cancellation withdraws the document without
 deleting it. The PDF carries the requisites, purpose, amount and a server-built
-QR to the stable signed public estimate link; payment is by transfer until the
-online-payment ticket exists. Owned by `app/lib/invoices/invoice.ts`
+QR to the stable signed public estimate link; the customer may pay online by
+card or SBP from that page, and a received payment that covers the invoice
+marks it `paid`. Owned by `app/lib/invoices/invoice.ts`
 (numbering, snapshot and view rules), `invoices.server.ts` (issue, list,
 cancel and ownership) and the `invoice` table.

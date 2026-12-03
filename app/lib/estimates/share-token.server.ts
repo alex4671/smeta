@@ -31,9 +31,12 @@ export type IssuedShareLink = {
   expiresAt: Date | null;
 };
 
+export type ShareLinkPurpose = "all" | "view" | "approval" | "payment";
+
 export type ResolvedShareLink = {
   estimateId: string;
   userId: string;
+  purpose: ShareLinkPurpose;
 };
 
 export type ActiveShareLink = {
@@ -63,6 +66,11 @@ export type ShareLinkDetails = {
 export type IssueShareLinkOptions = {
   /** Null or omitted means the link does not expire on its own. */
   expiresAt?: Date | null;
+  /**
+   * What the link may be used for. "all" is the historic read/approve/pay
+   * link and stays the default so an existing flow keeps working.
+   */
+  purpose?: ShareLinkPurpose;
 };
 
 /** A legacy base64url token of 32 random bytes is always 43 characters long. */
@@ -124,6 +132,7 @@ export async function issueShareLink(
         estimateId,
         tokenHash,
         tokenFormat: "signed",
+        purpose: options.purpose ?? "all",
         createdAt: now,
         expiresAt,
       })
@@ -250,6 +259,7 @@ async function resolveLegacyToken(
       tokenHash: shareLink.tokenHash,
       estimateId: shareLink.estimateId,
       userId: estimate.userId,
+      purpose: shareLink.purpose,
       expiresAt: shareLink.expiresAt,
     })
     .from(shareLink)
@@ -263,7 +273,11 @@ async function resolveLegacyToken(
     return null;
   }
 
-  return { estimateId: row.estimateId, userId: row.userId };
+  return {
+    estimateId: row.estimateId,
+    userId: row.userId,
+    purpose: readShareLinkPurpose(row.purpose),
+  };
 }
 
 async function resolveSignedToken(
@@ -276,6 +290,7 @@ async function resolveSignedToken(
     .select({
       estimateId: shareLink.estimateId,
       userId: estimate.userId,
+      purpose: shareLink.purpose,
       expiresAt: shareLink.expiresAt,
     })
     .from(shareLink)
@@ -289,14 +304,24 @@ async function resolveSignedToken(
     return null;
   }
 
-  return { estimateId: row.estimateId, userId: row.userId };
+  return {
+    estimateId: row.estimateId,
+    userId: row.userId,
+    purpose: readShareLinkPurpose(row.purpose),
+  };
+}
+
+function readShareLinkPurpose(value: string): ShareLinkPurpose {
+  return value === "view" || value === "approval" || value === "payment"
+    ? value
+    : "all";
 }
 
 /**
- * Turn a token from the URL into its estimate and owner. Unknown, malformed,
- * tampered and revoked tokens are all null, so the route can answer one 404.
+ * The token plus the link's purpose, for a caller that must check what the
+ * link allows. Unknown, malformed, tampered and revoked tokens are all null.
  */
-export async function resolveShareLink(
+export async function resolveShareLinkDetails(
   token: unknown,
 ): Promise<ResolvedShareLink | null> {
   const parsed = parseShareToken(token);
@@ -310,4 +335,20 @@ export async function resolveShareLink(
   if (!SHARE_TOKEN_PATTERN.test(parsed.token)) return null;
 
   return resolveLegacyToken(parsed.token);
+}
+
+/**
+ * Turn a token from the URL into its estimate and owner. Unknown, malformed,
+ * tampered and revoked tokens are all null, so the route can answer one 404.
+ * The purpose is deliberately not part of this historic shape; a caller that
+ * needs it asks resolveShareLinkDetails.
+ */
+export async function resolveShareLink(
+  token: unknown,
+): Promise<{ estimateId: string; userId: string } | null> {
+  const resolved = await resolveShareLinkDetails(token);
+
+  return resolved
+    ? { estimateId: resolved.estimateId, userId: resolved.userId }
+    : null;
 }

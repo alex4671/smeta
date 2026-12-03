@@ -5,6 +5,12 @@ import { and, eq } from "drizzle-orm";
 import { clientIp } from "../auth/rate-limit.server";
 import { billingEvent, payment } from "../db/billing-schema";
 import { db } from "../db/db.server";
+import {
+  applyEstimateOnlinePayment,
+  applyEstimatePaymentRefund,
+  getEstimatePaymentByProviderId,
+  getEstimateRefundByProviderRefundId,
+} from "../payments/online.server";
 import { transitionLog } from "../state-machine";
 import { applyProviderPayment } from "./activation.server";
 import { billingLog } from "./billing-log.server";
@@ -188,12 +194,33 @@ async function applyPaymentObject(providerPaymentId: string): Promise<boolean> {
     .where(eq(payment.providerPaymentId, providerPayment.id))
     .limit(1);
 
-  if (!row) return false;
+  if (row) {
+    const outcome = await applyProviderPayment(row.id, providerPayment);
 
-  const outcome = await applyProviderPayment(row.id, providerPayment);
+    billingLog("webhook.applied", {
+      paymentId: row.id,
+      outcome: outcome.status,
+    });
+
+    return true;
+  }
+
+  // A provider payment id may belong to a customer's estimate payment rather
+  // than a subscription. The same notification path applies it; the estimate
+  // scenario never touches an entitlement.
+  const estimatePayment = await getEstimatePaymentByProviderId(
+    providerPayment.id,
+  );
+
+  if (!estimatePayment) return false;
+
+  const outcome = await applyEstimateOnlinePayment(
+    estimatePayment.id,
+    providerPayment,
+  );
 
   billingLog("webhook.applied", {
-    paymentId: row.id,
+    estimatePaymentId: estimatePayment.id,
     outcome: outcome.status,
   });
 
@@ -211,12 +238,32 @@ async function applyRefundObject(providerRefundId: string): Promise<boolean> {
   const providerRefund = await getRefund(providerRefundId);
   const row = await getRefundByProviderRefundId(providerRefund.id);
 
-  if (!row) return false;
+  if (row) {
+    const outcome = await applyProviderRefund(row.id, providerRefund);
 
-  const outcome = await applyProviderRefund(row.id, providerRefund);
+    billingLog("webhook.applied", {
+      refundId: row.id,
+      outcome: outcome.status,
+    });
+
+    return true;
+  }
+
+  // A customer's estimate refund lives in its own table and is applied by the
+  // same notification handler, so a refund is tracked in one loop.
+  const estimateRefund = await getEstimateRefundByProviderRefundId(
+    providerRefund.id,
+  );
+
+  if (!estimateRefund) return false;
+
+  const outcome = await applyEstimatePaymentRefund(
+    estimateRefund.id,
+    providerRefund,
+  );
 
   billingLog("webhook.applied", {
-    refundId: row.id,
+    estimateRefundId: estimateRefund.id,
     outcome: outcome.status,
   });
 

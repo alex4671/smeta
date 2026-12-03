@@ -19,7 +19,7 @@
 
 ## Result
 
-Ветка feat/ticket-31-floor-plan, миграция 0032_previous_hawkeye.
+Ветка feat/ticket-31-floor-plan, миграция 0033_tiresome_swordsman.
 
 - **Вход.** /floor-plans принимает JPG, PNG, WEBP или PDF до 10 МБ,
   проверяет сигнатуру и заявленный MIME, хранит файл вне public/ под
