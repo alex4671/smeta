@@ -16,8 +16,13 @@ Router APIs; it identifies the mode and points at the matching reference.
 
 Verification is the gate. Run the cheapest checks first:
 
+- Batch independent work: put several shell commands in one `execute` call
+  instead of one call per command, and don't re-run a check after every edit.
+  Finish a coherent slice, then run the narrowest check that covers it.
 - `npm run verify:fast` — typegen, `tsc`, oxlint, the oxfmt check, Vitest and
-  fast-check unit/property tests while iterating.
+  fast-check unit/property tests. Run it once per coherent change, not after
+  every edit; for the tight loop use `npm run test -- tests/unit/<file>.test.ts`
+  or `npm run typecheck`.
 - `npm run verify` — the same plus Playwright against the production build and
   a real SSR server. Run it **once, at the end of the task** (before the commit),
   not after each edit — it is the slowest check and also writes the commit

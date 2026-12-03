@@ -14,8 +14,18 @@ export default defineConfig({
     // database at import time would otherwise read the developer's
     // ./data/app.db and race the other files against it.
     env: { DATABASE_URL: ":memory:" },
+    // `vitest run` defaults to `availableParallelism() - 1` (11 on this
+    // 12-thread machine) and watch mode to half (6). Pin all 12 logical
+    // processors so the gate uses the whole machine; keep isolation on —
+    // `isolate: false` is quicker but leaks state (11 suites fail).
+    maxWorkers: 12,
     // A flaky test trains the agent to retry instead of fix, so fail loudly.
     retry: 0,
+    // Vitest's default `forks` pool spawns a fresh Node process for every test
+    // file: 76 files x ~0.6s of process + environment startup dominated the
+    // run (~106s). `threads` keeps per-file isolation but reuses a pool of
+    // worker threads, which measured ~32s for the same suite on 12 cores.
+    pool: "threads",
     // Each billing suite migrates a throwaway database in `beforeAll`. At the
     // default 10s, a loaded machine times out the hook and turns a green suite
     // red, which blocks the commit for the wrong reason.
