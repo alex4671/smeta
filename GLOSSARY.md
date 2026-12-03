@@ -398,6 +398,24 @@ acts. Owned by `app/lib/estimates/margin.ts` (parsing, plan-versus-fact and
 margin), `material-actuals.server.ts` (ownership and storage) and the
 `estimate_material_actual` table.
 
+## Mobile wrapper (TWA)
+
+The Android app shell that opens the existing web product in a Trusted Web
+Activity — a Chrome Custom Tab without browser chrome. It is not a second
+client: login, the estimate list, the editor, PDF and shared links are the same
+routes, the session is Chrome's cookie, and the PWA service worker still owns
+the offline draft. The wrapper adds only native identity: an `applicationId`,
+an icon and splash copied from `public/icons`, version metadata, and one
+verified `https://<host>/estimates/*` app-link filter. Android authorises the
+package and release certificates through `/.well-known/assetlinks.json`
+(Digital Asset Links), served from `ANDROID_APP_PACKAGE` and
+`ANDROID_APP_CERT_SHA256`; an empty certificate list means no association
+rather than a placeholder fingerprint. Web deployments update the wrapper
+content immediately, so a new APK is needed only when native config, icons,
+target SDK or dependencies change. Native push is not part of it. Owned by
+`mobile/android/`, `app/lib/mobile/assetlinks.server.ts` and the well-known
+route.
+
 ## Work package
 
 A reusable named set of lines — «ванная под ключ» — that can be saved from a

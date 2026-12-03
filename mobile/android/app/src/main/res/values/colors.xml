@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches public/manifest.json theme_color. -->
+    <color name="theme_color">#0f172a</color>
+    <color name="splash_background">#ffffff</color>
+</resources>
