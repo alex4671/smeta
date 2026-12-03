@@ -11,6 +11,7 @@ import {
   freeEntitlements,
   type Entitlements,
 } from "../../app/lib/billing/entitlements";
+import { DEFAULT_LOCALE } from "../../app/lib/i18n/locale";
 import { buildInvoicePdfView } from "../../app/lib/invoices/invoice-pdf-view";
 import { pdfAccessFromEntitlements } from "../../app/lib/estimates/pdf-access";
 import {
@@ -144,6 +145,7 @@ describe("white-label PDF assets", () => {
       },
       null,
       pdfAccessFromEntitlements(entitlements),
+      DEFAULT_LOCALE,
       brandPdfAssets(brandView),
     );
 

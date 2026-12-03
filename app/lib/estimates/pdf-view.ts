@@ -7,6 +7,9 @@
  * Every amount is formatted here, with the shared money helper, so the
  * renderer never re-derives a total and cannot disagree with the editor.
  */
+import { localizedRequisiteFields, localizedTermLabel } from "../i18n/domain";
+import { DEFAULT_LOCALE, type Locale } from "../i18n/locale";
+import { t } from "../i18n/messages";
 import { formatRuDate } from "../utils/dates";
 import { formatRub } from "../utils/money";
 import { formatPercentBp } from "../utils/percent";
@@ -167,6 +170,8 @@ export type EstimatePdfContractor = {
 };
 
 export type EstimatePdfView = {
+  /** The customer's language; every fixed label below is already localized. */
+  locale: Locale;
   title: string;
   number: string | null;
   documentDateLabel: string | null;
@@ -214,12 +219,21 @@ function optional(value: string | null | undefined): string | null {
   return trimmed.length === 0 ? null : trimmed;
 }
 
-function adjustmentLabel(adjustment: EstimateAdjustment): string | null {
+function adjustmentLabel(
+  adjustment: EstimateAdjustment,
+  locale: Locale,
+): string | null {
   if (adjustment.kind === "none") return null;
 
-  const kind = adjustment.kind === "discount" ? "Скидка" : "Наценка";
+  const percent = formatPercentBp(adjustment.basisPoints);
 
-  return `${kind} ${formatPercentBp(adjustment.basisPoints)}%`;
+  return t(
+    locale,
+    adjustment.kind === "discount" ? "pdf.discount" : "pdf.markup",
+    {
+      percent,
+    },
+  );
 }
 
 export function buildEstimatePdfView(
@@ -228,6 +242,7 @@ export function buildEstimatePdfView(
   access: PdfAccess = { pro: true },
   approval: EstimatePdfApproval | null = null,
   share: EstimatePdfShare | null = null,
+  locale: Locale = DEFAULT_LOCALE,
 ): EstimatePdfView {
   const activeVariant = readBudgetVariant(estimate.activeVariant);
   const sections = visibleSections(estimate.sections, activeVariant);
@@ -257,13 +272,14 @@ export function buildEstimatePdfView(
       ? null
       : {
           kind: estimate.adjustment.kind,
-          label: adjustmentLabel(estimate.adjustment)!,
+          label: adjustmentLabel(estimate.adjustment, locale)!,
           amountLabel: formatRub(totals.adjustmentMinor),
         };
 
   const documentTerms = resolveDocumentTerms(estimate, profile);
 
   return {
+    locale,
     title: estimate.title,
     number: optional(estimate.number),
     documentDateLabel: estimate.documentDate
@@ -286,10 +302,13 @@ export function buildEstimatePdfView(
     hasContractor: Object.values(contractor).some((value) => value !== null),
     watermark: access.watermark ?? !access.pro,
     approvalLabel: approval
-      ? "Согласовано " + formatRuDate(approval.approvedAt)
+      ? t(locale, "pdf.approved", { date: formatRuDate(approval.approvedAt) })
       : null,
-    terms: documentTerms.terms,
-    requisites: documentTerms.requisites,
+    terms: documentTerms.terms.map((term) => ({
+      ...term,
+      label: localizedTermLabel(locale, term.field),
+    })),
+    requisites: localizedRequisiteFields(locale, documentTerms.requisites),
     hasTerms: documentTerms.hasTerms,
     hasRequisites: documentTerms.hasRequisites,
     signature: documentTerms.signatureDataUrl,
@@ -351,13 +370,21 @@ function isoDate(value: Date): string {
   return `${value.getUTCFullYear()}-${month}-${day}`;
 }
 
-/** "Смета-12-2026-12-02.pdf": number first, then the ISO document date. */
-export function estimatePdfFilename(source: PdfFilenameSource): string {
+/**
+ * "Смета-12-2026-12-02.pdf": the document word in the customer's language,
+ * then the number and the ISO document date.
+ */
+export function estimatePdfFilename(
+  source: PdfFilenameSource,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
   const number = source.number ? filenamePart(source.number) : "";
   const date = isoDate(source.documentDate ?? source.createdAt);
 
   return (
-    ["Смета", number, date].filter((part) => part.length > 0).join("-") + ".pdf"
+    [t(locale, "pdf.filenameEstimate"), number, date]
+      .filter((part) => part.length > 0)
+      .join("-") + ".pdf"
   );
 }
 

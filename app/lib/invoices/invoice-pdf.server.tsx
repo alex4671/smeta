@@ -8,6 +8,8 @@ import {
   renderToBuffer,
 } from "@react-pdf/renderer";
 
+import { LOCALE_TAGS } from "../i18n/locale";
+import { t } from "../i18n/messages";
 import { PDF_FONT_FAMILY } from "../pdf/pdf-fonts.server";
 import { SERVICE_ATTRIBUTION } from "../estimates/pdf-view";
 import type { InvoicePdfView } from "./invoice-pdf-view";
@@ -134,21 +136,26 @@ function InfoBlock({
 }
 
 function InvoicePdfDocument({ view }: { view: InvoicePdfView }) {
+  const locale = view.locale;
   const basis = [
-    "Смета «" + view.basis.title + "»",
+    t(locale, "act.basisEstimate", { title: view.basis.title }),
     view.basis.number ? "№ " + view.basis.number : null,
-    view.basis.documentDateLabel ? "от " + view.basis.documentDateLabel : null,
-    view.basis.revisionNumber ? "версия № " + view.basis.revisionNumber : null,
-    "вариант: " + view.basis.variantLabel,
+    view.basis.documentDateLabel
+      ? t(locale, "public.from") + " " + view.basis.documentDateLabel
+      : null,
+    view.basis.revisionNumber
+      ? t(locale, "act.version", { number: view.basis.revisionNumber })
+      : null,
+    t(locale, "act.variant", { variant: view.basis.variantLabel }),
   ]
     .filter((part): part is string => part !== null)
     .join(" · ");
 
   return (
     <Document
-      title={"Счёт № " + view.number}
-      author={view.brand?.name ?? view.seller.name ?? "Смета"}
-      language="ru-RU"
+      title={t(locale, "invoice.documentTitle", { number: view.number })}
+      author={view.brand?.name ?? view.seller.name ?? t(locale, "app.name")}
+      language={LOCALE_TAGS[locale]}
     >
       <Page size="A4" style={styles.page} wrap>
         <View style={styles.header}>
@@ -172,61 +179,67 @@ function InvoicePdfDocument({ view }: { view: InvoicePdfView }) {
 
         <View style={styles.titleBlock}>
           <Text
-            style={[
-              styles.title,
+            style={
               view.brand?.accentColor
-                ? { color: view.brand.accentColor }
-                : undefined,
-            ]}
+                ? [styles.title, { color: view.brand.accentColor }]
+                : styles.title
+            }
           >
-            Счёт на оплату
+            {t(locale, "invoice.title")}
           </Text>
           <Text style={styles.subtitle}>
-            № {view.number} от {view.documentDateLabel}
+            {t(locale, "invoice.numberAndDate", {
+              number: view.number,
+              date: view.documentDateLabel,
+            })}
           </Text>
           <Text style={[styles.status, view.canceled ? styles.canceled : {}]}>
-            Статус: {view.statusLabel}
+            {t(locale, "invoice.status", { status: view.statusLabel })}
           </Text>
         </View>
 
         <View style={styles.infoGrid}>
           <View style={styles.infoColumn}>
             <InfoBlock
-              label="Поставщик"
+              label={t(locale, "invoice.seller")}
               lines={[view.seller.name, view.address]}
             />
           </View>
           <View style={styles.infoColumn}>
             <InfoBlock
-              label="Покупатель"
+              label={t(locale, "invoice.buyer")}
               lines={[view.buyer.name, view.buyer.phone, view.objectName]}
             />
           </View>
         </View>
 
-        <Text style={styles.blockTitle}>Назначение платежа</Text>
+        <Text style={styles.blockTitle}>{t(locale, "invoice.purpose")}</Text>
         <Text style={styles.purpose}>{view.purpose}</Text>
-        <Text style={styles.basisText}>Основание: {basis}</Text>
+        <Text style={styles.basisText}>
+          {t(locale, "invoice.basis", { basis })}
+        </Text>
 
         <View
-          style={[
-            styles.amountTable,
+          style={
             view.brand?.accentColor
-              ? {
-                  borderTopColor: view.brand.accentColor,
-                  borderBottomColor: view.brand.accentColor,
-                }
-              : undefined,
-          ]}
+              ? [
+                  styles.amountTable,
+                  {
+                    borderTopColor: view.brand.accentColor,
+                    borderBottomColor: view.brand.accentColor,
+                  },
+                ]
+              : styles.amountTable
+          }
           wrap={false}
         >
-          <Text style={styles.amountLabel}>Сумма к оплате</Text>
+          <Text style={styles.amountLabel}>{t(locale, "invoice.amount")}</Text>
           <Text style={styles.amountValue}>{view.amountLabel}</Text>
         </View>
 
         {view.seller.requisites.length > 0 ? (
           <>
-            <Text style={styles.blockTitle}>Реквизиты исполнителя</Text>
+            <Text style={styles.blockTitle}>{t(locale, "pdf.requisites")}</Text>
             {view.seller.requisites.map((item) => (
               <View style={styles.requisitesRow} key={item.label}>
                 <Text style={styles.requisitesLabel}>{item.label}</Text>
@@ -237,29 +250,25 @@ function InvoicePdfDocument({ view }: { view: InvoicePdfView }) {
         ) : null}
 
         <View style={styles.paymentNote} wrap={false}>
-          <Text style={styles.paymentNoteTitle}>Порядок оплаты</Text>
+          <Text style={styles.paymentNoteTitle}>
+            {t(locale, "invoice.paymentTitle")}
+          </Text>
           <Text style={styles.paymentNoteText}>
-            Оплата переводом на расчётный счёт исполнителя по реквизитам выше.
-            Онлайн-оплата пока не подключена: QR ведёт на страницу сметы, а не
-            на платёжную форму.
+            {t(locale, "invoice.paymentNote")}
           </Text>
         </View>
 
         <View style={styles.qrBlock} wrap={false}>
           <View style={styles.qrInfo}>
-            <Text style={styles.qrTitle}>Смета онлайн</Text>
+            <Text style={styles.qrTitle}>{t(locale, "invoice.qrTitle")}</Text>
             {view.share ? (
               <>
-                <Text style={styles.qrHint}>
-                  Откройте страницу сметы по QR или ссылке, чтобы проверить
-                  состав и реквизиты.
-                </Text>
+                <Text style={styles.qrHint}>{t(locale, "invoice.qrHint")}</Text>
                 <Text style={styles.qrUrl}>{view.share.url}</Text>
               </>
             ) : (
               <Text style={styles.qrMissing}>
-                Ссылка на смету отозвана — QR появится после выпуска новой
-                ссылки в редакторе.
+                {t(locale, "invoice.qrMissing")}
               </Text>
             )}
           </View>
@@ -272,7 +281,10 @@ function InvoicePdfDocument({ view }: { view: InvoicePdfView }) {
           <Text>{view.watermark ? SERVICE_ATTRIBUTION : ""}</Text>
           <Text
             render={({ pageNumber, totalPages }) =>
-              "Страница " + pageNumber + " из " + totalPages
+              t(locale, "action.pageFooter", {
+                page: pageNumber,
+                total: totalPages,
+              })
             }
           />
         </View>

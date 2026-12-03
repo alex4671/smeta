@@ -2,11 +2,16 @@
  * The invoice PDF view model: formatted labels only, no React and no PDF
  * library, so the layout can be tested as plain data.
  */
+import {
+  localizedBudgetVariant,
+  localizedInvoiceStatus,
+  localizedRequisiteFields,
+} from "../i18n/domain";
+import { DEFAULT_LOCALE, type Locale } from "../i18n/locale";
 import { formatRuDate } from "../utils/dates";
 import { formatRub } from "../utils/money";
-import { budgetVariantLabel } from "../estimates/variants";
 import type { PdfAccess, PdfBrand } from "../estimates/pdf-view";
-import { invoiceStatusLabel, parseInvoiceSnapshot } from "./invoice";
+import { parseInvoiceSnapshot } from "./invoice";
 
 export type InvoicePdfShare = {
   url: string;
@@ -30,6 +35,8 @@ export type InvoicePdfRequisite = {
 };
 
 export type InvoicePdfView = {
+  /** The customer's language; every fixed label below is already localized. */
+  locale: Locale;
   number: string;
   documentDateLabel: string;
   amountLabel: string;
@@ -80,6 +87,7 @@ export function buildInvoicePdfView(
   source: InvoicePdfSource,
   share: InvoicePdfShare | null,
   access: PdfAccess = { pro: true },
+  locale: Locale = DEFAULT_LOCALE,
   brand: PdfBrand | null = null,
 ): InvoicePdfView | null {
   const snapshot = parseInvoiceSnapshot(source.snapshot);
@@ -87,18 +95,22 @@ export function buildInvoicePdfView(
   if (!snapshot) return null;
 
   return {
+    locale,
     number: source.number,
     documentDateLabel: formatRuDate(source.documentDate),
     amountLabel: formatRub(source.amountMinor),
     purpose: source.purpose,
-    statusLabel: invoiceStatusLabel(source.status),
+    statusLabel: localizedInvoiceStatus(locale, source.status),
     canceled: source.status === "canceled",
     seller: {
       name: optional(snapshot.seller.name),
-      requisites: snapshot.seller.requisites.map((item) => ({
+      requisites: localizedRequisiteFields(
+        locale,
+        snapshot.seller.requisites,
+      ).map((item, index) => ({
         field: item.field,
         label: item.label,
-        value: item.value,
+        value: snapshot.seller.requisites[index]?.value ?? "",
       })),
     },
     buyer: {
@@ -109,7 +121,7 @@ export function buildInvoicePdfView(
       title: snapshot.basis.title,
       number: optional(snapshot.basis.number),
       documentDateLabel: isoDateLabel(snapshot.basis.documentDate),
-      variantLabel: budgetVariantLabel(snapshot.basis.variant),
+      variantLabel: localizedBudgetVariant(locale, snapshot.basis.variant),
       revisionNumber: snapshot.basis.revisionNumber,
     },
     objectName: optional(snapshot.objectName),

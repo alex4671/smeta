@@ -10,6 +10,7 @@ import { pdfAccessFromEntitlements } from "../lib/estimates/pdf-access";
 import { pdfContentDisposition } from "../lib/estimates/pdf-view";
 import { qrPngDataUrl } from "../lib/estimates/share-qr.server";
 import { resolveShareLink } from "../lib/estimates/share-token.server";
+import { resolveLocale } from "../lib/i18n/locale";
 
 /**
  * The act PDF behind a share link. The token is the credential, and the act
@@ -52,6 +53,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     });
   }
 
+  const locale = resolveLocale(request);
   const limit = consumeShareRateLimit("pdf", request, params.token);
 
   if (!limit.allowed) return tooManyRequests(limit.retryAfterSeconds);
@@ -73,16 +75,20 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     brand.profile,
     { url: shareUrl, qrDataUrl: qrPngDataUrl(shareUrl) },
     pdfAccessFromEntitlements(brand.entitlements),
+    locale,
     brandPdfAssets(brand.view),
   );
 
   if (!view) notFound();
 
   const buffer = await renderActPdf(view);
-  const filename = actPdfFilename({
-    number: row.number,
-    documentDate: row.documentDate,
-  });
+  const filename = actPdfFilename(
+    {
+      number: row.number,
+      documentDate: row.documentDate,
+    },
+    locale,
+  );
   const headers = {
     ...SHARE_PDF_HEADERS,
     "Content-Type": "application/pdf",
