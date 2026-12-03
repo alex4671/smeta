@@ -134,6 +134,13 @@
       "when": 1796283951966,
       "tag": "0018_price-packages",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1796284077985,
+      "tag": "0019_clients-objects",
+      "breakpoints": true
     }
   ]
 }

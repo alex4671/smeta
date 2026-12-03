@@ -43,6 +43,13 @@ import { PricePackagePicker } from "../components/estimate/PricePackagePicker";
 import { SaveAsPackagePanel } from "../components/estimate/SaveAsPackagePanel";
 import { Notification } from "../components/Notification";
 import { requireUser } from "../lib/auth/session.server";
+import { parseClientInput, parseObjectInput } from "../lib/clients/clients";
+import {
+  createClientForEstimate,
+  createObjectForEstimate,
+  listClientOptions,
+  listObjectOptions,
+} from "../lib/clients/clients.server";
 import { appLink } from "../lib/auth/urls";
 import { estimatePaywallFrom } from "../lib/estimates/access-view";
 import { listEstimateApprovals } from "../lib/estimates/approval.server";
@@ -346,6 +353,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     revisionEntries,
     photoRows,
     approvalRows,
+    clients,
+    objects,
   ] = await Promise.all([
     getShareLinkStatus(user.id, params.id),
     listHistorySuggestions(user.id),
@@ -354,9 +363,13 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     listEstimateRevisions(user.id, params.id),
     listPhotosForEstimate(user.id, params.id),
     listEstimateApprovals(user.id, params.id),
+    listClientOptions(user.id),
+    listObjectOptions(user.id),
   ]);
 
   return {
+    clients,
+    objects,
     statusLabel: estimateStatusLabel(estimate.status),
     statusColor: statusBadgeColor(estimate.status),
     approvals: (approvalRows ?? []).map((approval) => ({
@@ -515,6 +528,8 @@ const intentSchema = z.enum([
   "insert-price-package",
   "attach-material",
   "duplicate-estimate",
+  "create-client",
+  "create-object",
   "create-share-link",
   "revoke-share-link",
   "save-revision",
@@ -873,6 +888,43 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       throw redirect("/estimates/" + copyId);
     }
 
+    case "create-client": {
+      const parsed = parseClientInput(formData);
+
+      if (!parsed.ok) return badRequest(parsed.error);
+
+      const created = await createClientForEstimate(
+        user.id,
+        params.id,
+        parsed.value,
+      );
+
+      if (!created.ok) notFound();
+
+      return data({
+        ok: "Клиент создан и выбран в смете.",
+        warning: created.duplicate
+          ? "Клиент с таким именем уже есть. Создана отдельная карточка — дубликаты не объединяются автоматически."
+          : null,
+      });
+    }
+
+    case "create-object": {
+      const parsed = parseObjectInput(formData);
+
+      if (!parsed.ok) return badRequest(parsed.error);
+
+      const created = await createObjectForEstimate(
+        user.id,
+        params.id,
+        parsed.value,
+      );
+
+      if (!created.ok) notFound();
+
+      return ok("Объект создан и выбран в смете.");
+    }
+
     case "create-share-link": {
       const issued = await issueShareLink(user.id, params.id);
 
@@ -1027,6 +1079,8 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
     revisions,
     photos,
     packages,
+    clients,
+    objects,
   } = loaderData;
   const paywall = estimatePaywallFrom(actionData);
   const navigation = useNavigation();
@@ -1047,6 +1101,8 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
       path === actionPath &&
       (intent === "save-item" ||
         intent === "save-meta" ||
+        intent === "create-client" ||
+        intent === "create-object" ||
         intent === "rename-section" ||
         intent === "set-adjustment" ||
         intent === "insert-price-item" ||
@@ -1340,7 +1396,12 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
             </Stack>
           </Paper>
 
-          <EstimateMetaForm estimate={estimate} action={actionPath} />
+          <EstimateMetaForm
+            estimate={estimate}
+            action={actionPath}
+            clients={clients}
+            objects={objects}
+          />
 
           {/* One list per page serves every row, and stays useful without JS. */}
           <datalist id={ITEM_NAME_LIST_ID}>

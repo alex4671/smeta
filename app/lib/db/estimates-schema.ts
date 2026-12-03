@@ -9,6 +9,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 
 import type { PhotoKind } from "../photos/photo-kind";
+import { client, siteObject } from "./clients-schema";
 import { priceItem } from "./price-list-schema";
 import { user } from "./schema";
 
@@ -72,6 +73,14 @@ export const estimate = sqliteTable(
     documentDate: timestamp("document_date"),
     /** The date the offer stops being valid. */
     validUntil: timestamp("valid_until"),
+    /** The linked client card; the text below is the document snapshot. */
+    clientId: text("client_id").references(() => client.id, {
+      onDelete: "set null",
+    }),
+    /** The linked object card; the text below is the document snapshot. */
+    objectId: text("object_id").references(() => siteObject.id, {
+      onDelete: "set null",
+    }),
     clientName: text("client_name"),
     clientPhone: text("client_phone"),
     objectName: text("object_name"),
@@ -103,6 +112,8 @@ export const estimate = sqliteTable(
   },
   (table) => [
     index("estimate_userId_createdAt_idx").on(table.userId, table.createdAt),
+    index("estimate_userId_clientId_idx").on(table.userId, table.clientId),
+    index("estimate_userId_objectId_idx").on(table.userId, table.objectId),
     index("estimate_userId_status_createdAt_idx").on(
       table.userId,
       table.status,

@@ -1,5 +1,9 @@
 import {
+  Anchor,
   Button,
+  Divider,
+  Group,
+  NativeSelect,
   Paper,
   SimpleGrid,
   Stack,
@@ -8,7 +12,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { useFetcher } from "react-router";
+import { Link, useFetcher } from "react-router";
 
 import type { EditorActionData } from "../../lib/estimates/editor-types";
 import { useAutosave } from "../../hooks/useAutosave";
@@ -22,6 +26,8 @@ export type EstimateMetaValues = {
   number: string | null;
   documentDateInput: string;
   validUntilInput: string;
+  clientId: string | null;
+  objectId: string | null;
   clientName: string | null;
   clientPhone: string | null;
   objectName: string | null;
@@ -29,21 +35,47 @@ export type EstimateMetaValues = {
   note: string | null;
 };
 
+export type MetaClientOption = {
+  id: string;
+  name: string;
+  phone: string | null;
+};
+export type MetaObjectOption = {
+  id: string;
+  name: string;
+  address: string | null;
+  clientId: string | null;
+};
+
 /**
- * The document block. Every field is in one form, and the whole block is saved
- * on change (debounced) or blur, so the user never looks for a save button.
- * The form itself is a real POST, which is the no-JS fallback.
+ * The document block. Every field is in one autosaved form, and the client and
+ * object pickers sit at its top. The text fields stay editable and are the
+ * snapshot the PDF and the public page render; picking a card copies its
+ * current values into that snapshot, but renaming the card never rewrites a
+ * document that was already issued.
+ *
+ * "New client" and "New object" are separate forms, because a form cannot nest
+ * inside the autosaved one. Each creates the card and selects it for this
+ * estimate in one server action.
  */
 export function EstimateMetaForm({
   estimate,
   action,
+  clients,
+  objects,
 }: {
   estimate: EstimateMetaValues;
   action: string;
+  clients: MetaClientOption[];
+  objects: MetaObjectOption[];
 }) {
   const fetcher = useFetcher<EditorActionData>();
+  const clientFetcher = useFetcher<EditorActionData>();
+  const objectFetcher = useFetcher<EditorActionData>();
   const autosave = useAutosave(fetcher);
   const error = fetcher.data?.error;
+  const linkKey =
+    (estimate.clientId ?? "none") + "-" + (estimate.objectId ?? "none");
 
   const change = () => {
     autosave.markDirty();
@@ -78,6 +110,7 @@ export function EstimateMetaForm({
         ) : null}
 
         <form
+          key={linkKey}
           ref={autosave.formRef}
           method="post"
           action={action}
@@ -97,6 +130,62 @@ export function EstimateMetaForm({
               styles={TOUCH_INPUT}
               required
             />
+
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+              <NativeSelect
+                label="Клиент в справочнике"
+                name="clientId"
+                defaultValue={estimate.clientId ?? ""}
+                onChange={change}
+                onBlur={blur}
+                styles={TOUCH_INPUT}
+                data={[
+                  { value: "", label: "Не выбран" },
+                  ...clients.map((entry) => ({
+                    value: entry.id,
+                    label: entry.name,
+                  })),
+                ]}
+              />
+              <NativeSelect
+                label="Объект в справочнике"
+                name="objectId"
+                defaultValue={estimate.objectId ?? ""}
+                onChange={change}
+                onBlur={blur}
+                styles={TOUCH_INPUT}
+                data={[
+                  { value: "", label: "Не выбран" },
+                  ...objects.map((entry) => ({
+                    value: entry.id,
+                    label: entry.name,
+                  })),
+                ]}
+              />
+            </SimpleGrid>
+
+            {estimate.clientId || estimate.objectId ? (
+              <Group gap="md" wrap="wrap">
+                {estimate.clientId ? (
+                  <Anchor
+                    component={Link}
+                    to={"/clients/" + estimate.clientId}
+                    size="sm"
+                  >
+                    Карточка клиента
+                  </Anchor>
+                ) : null}
+                {estimate.objectId ? (
+                  <Anchor
+                    component={Link}
+                    to={"/objects/" + estimate.objectId}
+                    size="sm"
+                  >
+                    Карточка объекта
+                  </Anchor>
+                ) : null}
+              </Group>
+            ) : null}
 
             <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
               <TextInput
@@ -179,6 +268,11 @@ export function EstimateMetaForm({
               placeholder="Условия, сроки, что входит в цену"
             />
 
+            <Text size="xs" c="dimmed">
+              Заказчик, телефон, объект и адрес в документе — снимок на момент
+              выбора. Переименование карточки не меняет уже созданные сметы.
+            </Text>
+
             <input type="hidden" name="intent" value="save-meta" />
 
             <Stack gap={4} align="flex-start">
@@ -189,6 +283,111 @@ export function EstimateMetaForm({
             </Stack>
           </Stack>
         </form>
+
+        <Divider />
+
+        <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
+          <Stack gap="sm">
+            <Text fw={600} size="sm">
+              Новый клиент
+            </Text>
+            <clientFetcher.Form method="post" action={action}>
+              <Stack gap="sm">
+                <input type="hidden" name="intent" value="create-client" />
+                <TextInput
+                  label="Имя нового клиента"
+                  name="name"
+                  required
+                  styles={TOUCH_INPUT}
+                  placeholder="Имя или организация"
+                />
+                <TextInput
+                  label="Телефон нового клиента"
+                  name="phone"
+                  type="tel"
+                  inputMode="tel"
+                  styles={TOUCH_INPUT}
+                  placeholder="+7 900 000-00-00"
+                />
+                <Button
+                  type="submit"
+                  variant="default"
+                  loading={clientFetcher.state !== "idle"}
+                  style={{ minHeight: 44, alignSelf: "flex-start" }}
+                >
+                  Создать клиента
+                </Button>
+              </Stack>
+            </clientFetcher.Form>
+            {clientFetcher.data?.error ? (
+              <Notification
+                type="error"
+                message={clientFetcher.data.error}
+                resetKey={clientFetcher.data}
+              />
+            ) : null}
+            {clientFetcher.data?.ok ? (
+              <Notification
+                type="success"
+                message={clientFetcher.data.ok}
+                resetKey={clientFetcher.data}
+              />
+            ) : null}
+            {clientFetcher.data?.warning ? (
+              <Notification
+                type="warning"
+                message={clientFetcher.data.warning}
+                resetKey={clientFetcher.data}
+              />
+            ) : null}
+          </Stack>
+
+          <Stack gap="sm">
+            <Text fw={600} size="sm">
+              Новый объект
+            </Text>
+            <objectFetcher.Form method="post" action={action}>
+              <Stack gap="sm">
+                <input type="hidden" name="intent" value="create-object" />
+                <TextInput
+                  label="Название нового объекта"
+                  name="name"
+                  required
+                  styles={TOUCH_INPUT}
+                  placeholder="Квартира, офис, дом"
+                />
+                <TextInput
+                  label="Адрес нового объекта"
+                  name="address"
+                  styles={TOUCH_INPUT}
+                  placeholder="Улица, дом, квартира"
+                />
+                <Button
+                  type="submit"
+                  variant="default"
+                  loading={objectFetcher.state !== "idle"}
+                  style={{ minHeight: 44, alignSelf: "flex-start" }}
+                >
+                  Создать объект
+                </Button>
+              </Stack>
+            </objectFetcher.Form>
+            {objectFetcher.data?.error ? (
+              <Notification
+                type="error"
+                message={objectFetcher.data.error}
+                resetKey={objectFetcher.data}
+              />
+            ) : null}
+            {objectFetcher.data?.ok ? (
+              <Notification
+                type="success"
+                message={objectFetcher.data.ok}
+                resetKey={objectFetcher.data}
+              />
+            ) : null}
+          </Stack>
+        </SimpleGrid>
       </Stack>
     </Paper>
   );

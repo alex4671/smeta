@@ -55,7 +55,7 @@ export default function AppLayout() {
         }}
       >
         <Container size="xl">
-          <Group h={56} justify="space-between" gap="md" wrap="nowrap">
+          <Group justify="space-between" gap="md" wrap="wrap" py="xs">
             <Anchor
               component={Link}
               to="/dashboard"
@@ -68,18 +68,44 @@ export default function AppLayout() {
             >
               Смета
             </Anchor>
-            <Anchor
-              component={Link}
-              to="/price-list"
-              fw={500}
-              style={{
-                minHeight: 44,
-                display: "flex",
-                alignItems: "center",
-              }}
-            >
-              Прайс-лист
-            </Anchor>
+            <Group gap="md" wrap="wrap">
+              <Anchor
+                component={Link}
+                to="/clients"
+                fw={500}
+                style={{
+                  minHeight: 44,
+                  display: "flex",
+                  alignItems: "center",
+                }}
+              >
+                Клиенты
+              </Anchor>
+              <Anchor
+                component={Link}
+                to="/objects"
+                fw={500}
+                style={{
+                  minHeight: 44,
+                  display: "flex",
+                  alignItems: "center",
+                }}
+              >
+                Объекты
+              </Anchor>
+              <Anchor
+                component={Link}
+                to="/price-list"
+                fw={500}
+                style={{
+                  minHeight: 44,
+                  display: "flex",
+                  alignItems: "center",
+                }}
+              >
+                Прайс-лист
+              </Anchor>
+            </Group>
           </Group>
         </Container>
       </Box>

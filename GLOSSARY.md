@@ -49,6 +49,27 @@ outcome and whether the provider could be reached. `unreachable` is transient
 and never stored, and a missing or another user's payment stays a 404 instead
 of a view. Owned by `app/lib/billing/checkout-return-view.server.ts`.
 
+## Client and object
+
+One customer and one site as first-class, owner-scoped cards, so an estimate
+can share a history, notes, a next action and a debt instead of repeating free
+text. An estimate links to a client and an object but keeps its own
+`client_name`, `client_phone`, `object_name` and `address` as the
+snapshot that the PDF, the public page and saved versions render. Picking a
+card copies its current values into the snapshot; renaming or deleting the card
+never rewrites an issued document. The card is therefore the source of truth
+for identity and history, while the text is the document. Two cards with the
+same folded name are never merged automatically: the client list and card warn
+about similar names and leave the decision to the owner. Debt is derived from
+the totals of open estimates — `sent`, `viewed`, `approved` and
+`in_progress` — minus recorded payments, clamped at zero; payments do not
+exist yet (ticket 17), so the interim card states that the payment term is
+zero. The legacy migration creates one card per estimate from its text, never
+groups equal names and keeps the text columns untouched. Owned by
+`app/lib/clients/clients.ts` (rules), `clients.server.ts` (ownership and
+reads) and `app/lib/db/clients-schema.ts`; a foreign or missing card is the
+same 404.
+
 ## Consent
 
 Evidence that a payer agreed to a repeat charge, or to the processing of
