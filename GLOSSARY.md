@@ -560,3 +560,16 @@ rejected outcome with a named reason. Persistence stays in the flow module,
 which also keeps the conditional SQL guard that protects against races. Every
 applied and rejected transition emits one structured log line carrying machine,
 from, event, to and outcome, with no card data or payment-method identifier.
+
+## ИИ-черновик
+
+A draft estimate built from a text or voice description by a provider behind
+`AiProvider`. The provider returns questions, names, units and quantities;
+every known line is resolved against the owner's `price_item` catalogue, so a
+model never supplies a price. An unknown position is proposed as a new price
+item with no price until the user types one. The result is saved as an ordinary
+`draft` estimate and is never sent automatically. Each call is logged in
+`ai_call` with provider, model, tokens, cost in micro-rubles, the user and
+whether it consumed one `aiDraftsPerMonth` unit; clarification passes are
+free. Without `AI_API_KEY` the deterministic local provider is used. Owned by
+`app/lib/ai`.
