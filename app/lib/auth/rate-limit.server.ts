@@ -66,6 +66,42 @@ export const SHARE_RATE_LIMITS = {
 export type ShareRateLimitScope = "page" | "pdf" | "photo" | "action";
 
 /**
+ * The public estimate audit is a lead magnet: an anonymous visitor may create
+ * a few summaries per hour, and the paid full report has its own render
+ * budget. A created summary is cheap (no model call), but it still writes a
+ * row, so the write is the tightest bucket.
+ */
+export const AUDIT_RATE_LIMITS = {
+  createByIp: { limit: 5, windowMs: 60 * 60_000 },
+  pageByViewer: { limit: 120, windowMs: 10 * 60_000 },
+  fullByViewer: { limit: 30, windowMs: 10 * 60_000 },
+} satisfies Record<string, RateLimitRule>;
+
+export type AuditRateLimitScope = "create" | "page" | "full";
+
+/** Consume the audit budget for one visitor and, when present, one token. */
+export function consumeAuditRateLimit(
+  scope: AuditRateLimitScope,
+  request: Request,
+  token = "",
+  now = Date.now(),
+): RateLimitResult {
+  const rule =
+    scope === "create"
+      ? AUDIT_RATE_LIMITS.createByIp
+      : scope === "page"
+        ? AUDIT_RATE_LIMITS.pageByViewer
+        : AUDIT_RATE_LIMITS.fullByViewer;
+  const boundedToken = token.slice(0, 64);
+
+  return consumeRateLimit(
+    "audit:" + scope + ":" + clientIp(request) + ":" + boundedToken,
+    rule,
+    now,
+  );
+}
+
+/**
  * The public brigade page has its own budgets. A page render and a photo read
  * are cheap but numerous; the lead form is the expensive write and gets the
  * smallest window. Keys include the slug, so one busy page cannot exhaust a

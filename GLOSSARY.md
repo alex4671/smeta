@@ -635,6 +635,28 @@ whether it consumed one `aiDraftsPerMonth` unit; clarification passes are
 free. Without `AI_API_KEY` the deterministic local provider is used. Owned by
 `app/lib/ai`.
 
+## ИИ-проверка сметы
+
+One audit of an uploaded or saved estimate, split into **facts** and
+**assumptions**. A fact is what the document itself proves: a line total that
+does not equal quantity × price, a declared total that does not add up, or the
+same normalized name and unit twice. An assumption is a judgement that carries
+its source: a price above the owner's catalogue, a price above the regional
+index p75, or a heuristic omission such as finishing without preparation.
+Questions to the contractor sit beside the two lists. The provider may add
+questions and possible gaps, never a price: its answer has no money field, and
+any sentence with a ruble amount is dropped. The free summary is a lead magnet
+available before sign-up (rate-limited, no model call); the full report is
+gated by the `aiAuditReport` capability and the `aiAuditsPerMonth` counter,
+and one provider call is logged in `ai_call` with model, tokens, cost and
+duration. CSV and `.xlsx` are parsed; an old `.xls`, PDF and photo are
+refused with an explanation instead of a fake recognition. A row keeps the
+normalized lines and the report, never the uploaded bytes, and is deleted after
+30 days. Owned by `app/lib/ai/audit.ts` (pure rules),
+`app/lib/ai/audit-file.ts` (upload boundary),
+`app/lib/ai/audit.server.ts` (storage, quota and the provider call) and the
+`estimate_audit` table.
+
 ## Invoice
 
 One payment request issued from an estimate, optionally pinned to one immutable
