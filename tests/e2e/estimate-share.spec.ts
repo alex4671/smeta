@@ -78,20 +78,22 @@ test("a customer opens the link without cookies, downloads the PDF and loses acc
   const shareUrl = await shareInput.inputValue();
   const sharePath = new URL(shareUrl).pathname;
 
-  expect(shareUrl).toMatch(/^https?:\/\/.+\/s\/[A-Za-z0-9_-]{43}$/);
+  expect(shareUrl).toMatch(
+    /^https?:\/\/.+\/s\/v2\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{23}$/,
+  );
   await expect(page.getByText("Ссылка активна")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Перевыпустить" }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Отозвать" })).toBeVisible();
 
-  // The full address is shown once: a reload keeps the active state but not
-  // the URL, because only its hash is stored.
+  // The signed link is reconstructible: a reload shows the same address, so
+  // the QR in a re-downloaded PDF keeps pointing at the same living page.
   await page.reload();
   await expect(page.getByText("Ссылка активна")).toBeVisible();
   await expect(
     page.getByLabel("Ссылка для заказчика", { exact: true }),
-  ).toHaveCount(0);
+  ).toHaveValue(shareUrl);
 
   const guest = await browser.newContext();
   const guestPage = await guest.newPage();

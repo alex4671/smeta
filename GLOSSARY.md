@@ -444,6 +444,20 @@ successful tick or the start). Precedence is
 the existing heartbeat fields and never fails readiness from it. Owned by
 `app/lib/billing/scheduler.server.ts`.
 
+## Document terms and requisites
+
+The page-2 text of an estimate PDF: what the price includes and excludes,
+dates, payment order, warranty, force majeure, plus the executor's legal name,
+INN, OGRN, bank and account details. A profile owns the default wording and
+requisites; one estimate may override any field and leave the rest inherited,
+and a blank field means inheritance, not an empty sentence. Terms are stored in
+the revision snapshot with the rest of the document, so rendering an old
+version shows the wording that version carried. The signature and seal images
+live on the profile and are not overridden per estimate. Owned by
+`app/lib/estimates/terms.ts` (resolution, parsing and labels),
+`app/lib/estimates/pdf-view.ts` (render shape) and
+`app/lib/estimates/pdf.server.tsx` (page 2 layout).
+
 ## Service attribution
 
 The line «Сделано в Смете» that marks a document produced on the free plan. It
@@ -465,13 +479,18 @@ Better Auth or reading another route's loader data by id.
 ## Share link
 
 A revocable, unguessable address (`/s/<token>`) that lets a customer read one
-estimate without signing in. The token is 32 random bytes in base64url; only
-its SHA-256 hash is stored, and the full address is shown once at issue time.
-There is one active link per estimate: reissuing replaces the token and
-revoking sets `revokedAt`, while an unknown or revoked token is the same 404.
-The page is `noindex, nofollow` and `no-store`, and its PDF is a separate
-route. Owned by `app/lib/estimates/share-token.server.ts`; the page and the
-file reuse the PDF view model so they cannot disagree.
+estimate without signing in. A v2 token is `v2.<link id>.<HMAC>`: the 16-char
+link id is the `share_link` primary key, and the signature is an HMAC-SHA256
+of that id under the server secret (`SHARE_LINK_SECRET`, falling back to
+`BETTER_AUTH_SECRET`). The full address can therefore be regenerated for every
+PDF download, which keeps the QR stable; the database still stores only the
+SHA-256 hash. Legacy 43-character hash-only tokens keep resolving, but cannot
+be reconstructed, so their PDF has no QR until the owner reissues. There is one
+active link per estimate: reissuing replaces the token and revoking sets
+`revokedAt`, while an unknown, expired, tampered or revoked token is the same 404. The page is `noindex, nofollow` and `no-store`, and its PDF is a separate
+route. Owned by `app/lib/estimates/share-token.server.ts` and
+`app/lib/estimates/share-link.ts`; the page and the file reuse the PDF view
+model so they cannot disagree.
 
 ## Social sign-in
 

@@ -53,6 +53,25 @@ export const contractorProfile = sqliteTable(
     address: text("address"),
     /** A validated PNG or JPEG data URL, at most 200 KB of decoded bytes. */
     logoDataUrl: text("logo_data_url"),
+    /** The formal executor name printed in the requisites block. */
+    legalName: text("legal_name"),
+    /** Requisites; the document renders only the values that are filled in. */
+    inn: text("inn"),
+    ogrn: text("ogrn"),
+    bankName: text("bank_name"),
+    bankAccount: text("bank_account"),
+    bankBik: text("bank_bik"),
+    bankCorrAccount: text("bank_corr_account"),
+    /** Default document terms; an estimate may override any of them. */
+    termsIncluded: text("terms_included"),
+    termsExcluded: text("terms_excluded"),
+    termsDates: text("terms_dates"),
+    termsPayment: text("terms_payment"),
+    termsWarranty: text("terms_warranty"),
+    termsForceMajeure: text("terms_force_majeure"),
+    /** A validated PNG or JPEG data URL, same rules as the logo. */
+    signatureDataUrl: text("signature_data_url"),
+    stampDataUrl: text("stamp_data_url"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -86,6 +105,24 @@ export const estimate = sqliteTable(
     objectName: text("object_name"),
     address: text("address"),
     note: text("note"),
+    /**
+     * Per-estimate overrides of the profile's terms and requisites. Null means
+     * "inherit from the profile"; an empty string is stored as null, so a term
+     * can only be removed back to the profile value, never blanked silently.
+     */
+    legalName: text("legal_name"),
+    inn: text("inn"),
+    ogrn: text("ogrn"),
+    bankName: text("bank_name"),
+    bankAccount: text("bank_account"),
+    bankBik: text("bank_bik"),
+    bankCorrAccount: text("bank_corr_account"),
+    termsIncluded: text("terms_included"),
+    termsExcluded: text("terms_excluded"),
+    termsDates: text("terms_dates"),
+    termsPayment: text("terms_payment"),
+    termsWarranty: text("terms_warranty"),
+    termsForceMajeure: text("terms_force_majeure"),
     /** The lifecycle phase; a legacy or unknown value reads as `draft`. */
     status: text("status").default("draft").notNull(),
     /** Set when the estimate is first sent to the customer. */
@@ -388,6 +425,11 @@ export const shareLink = sqliteTable(
       .references(() => estimate.id, { onDelete: "cascade" }),
     /** Lowercase hex SHA-256 of the base64url token. */
     tokenHash: text("token_hash").notNull(),
+    /**
+     * signed (v2: row id + HMAC) or legacy (hash-only). A legacy row still
+     * resolves, but its full URL cannot be reconstructed for a QR.
+     */
+    tokenFormat: text("token_format").default("legacy").notNull(),
     createdAt: createdAt(),
     /** Null means the link never expires; an expired link reads as a 404. */
     expiresAt: timestamp("expires_at"),

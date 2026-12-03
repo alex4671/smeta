@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildEstimatePdfView,
   type PdfEstimateSource,
+  type PdfProfileSource,
 } from "../../app/lib/estimates/pdf-view";
 import { renderEstimatePdf } from "../../app/lib/estimates/pdf.server";
+import { qrPngDataUrl } from "../../app/lib/estimates/share-qr.server";
 
 const LOGO =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
@@ -62,5 +64,47 @@ describe("PDF renderer", () => {
 
     expect(buffer.subarray(0, 5).toString()).toBe("%PDF-");
     expect(buffer.length).toBeGreaterThan(2_000);
+  });
+
+  it("renders a second page for terms, requisites and the sign-off", async () => {
+    const profile: PdfProfileSource = {
+      displayName: "Бригада Ивана",
+      phone: "+7 900 111-22-33",
+      email: "brigada@example.com",
+      address: "г. Москва, ул. Строителей, 7",
+      logoDataUrl: null,
+      legalName: "ИП Иванов Иван Иванович",
+      inn: "7701234567",
+      termsIncluded: "Работы и материалы по смете.",
+      termsPayment: "Аванс 50%, остаток после приёмки.",
+      signatureDataUrl: LOGO,
+      stampDataUrl: LOGO,
+    };
+    const view = buildEstimatePdfView(
+      source(),
+      profile,
+      { pro: false },
+      { approvedAt: new Date(Date.UTC(2026, 11, 3)) },
+      {
+        url: "https://smeta.example/s/v2.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBBB",
+        qrDataUrl: LOGO,
+      },
+    );
+    const buffer = await renderEstimatePdf(view);
+    const pages = buffer.toString("latin1").match(/\/Type\s*\/Page\b/g);
+
+    expect(pages).toHaveLength(2);
+  });
+
+  it("embeds the server QR image in the PDF", async () => {
+    const url =
+      "https://smeta.example/s/v2.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBBB";
+    const view = buildEstimatePdfView(source(), null, { pro: true }, null, {
+      url,
+      qrDataUrl: qrPngDataUrl(url),
+    });
+    const buffer = await renderEstimatePdf(view);
+
+    expect(buffer.toString("latin1")).toContain("/Subtype /Image");
   });
 });

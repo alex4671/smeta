@@ -39,10 +39,7 @@ export type EditorActionData = {
   warning?: string;
   /** The server row moved on; the offline draft was deliberately not applied. */
   conflict?: boolean;
-  /**
-   * The one-time full share URL. Only its token hash is stored, so this is the
-   * only moment the address can be copied.
-   */
+  /** The full share URL returned immediately after issuing or reissuing it. */
   shareUrl?: string;
   /** The result of a compare request; the versions panel renders it in place. */
   comparison?: import("./revisions").EstimateRevisionComparison;

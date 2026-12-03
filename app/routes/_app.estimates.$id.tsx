@@ -37,6 +37,7 @@ import { EstimateApprovalPanel } from "../components/estimate/EstimateApprovalPa
 import { EstimatePhotosPanel } from "../components/estimate/EstimatePhotosPanel";
 import { EstimateSectionCard } from "../components/estimate/EstimateSectionCard";
 import { EstimateVersionsPanel } from "../components/estimate/EstimateVersionsPanel";
+import { DocumentTermsPanel } from "../components/estimate/DocumentTermsPanel";
 import { ShareLinkPanel } from "../components/estimate/ShareLinkPanel";
 import { EstimateDeleteButton } from "../components/EstimateDeleteButton";
 import { EstimatePaywall } from "../components/EstimatePaywall";
@@ -75,6 +76,7 @@ import {
   saveItem,
   setEstimateAdjustment,
   updateEstimateMeta,
+  updateEstimateTerms,
 } from "../lib/estimates/estimates.server";
 import { collectUnitOptions } from "../lib/estimates/history";
 import { REVISION_LABEL_MAX } from "../lib/estimates/revisions";
@@ -116,10 +118,13 @@ import {
   readEstimateItemKind,
 } from "../lib/estimates/item-kind";
 import {
+  getActiveShareLink,
   getShareLinkStatus,
   issueShareLink,
   revokeShareLink,
 } from "../lib/estimates/share-token.server";
+import { parseDocumentTerms, termsProfileHint } from "../lib/estimates/terms";
+import { getProfileForUser } from "../lib/profile/profile.server";
 import {
   PHOTO_MAX_BYTES,
   exceedsPhotoRequestLimit,
@@ -358,6 +363,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 
   const [
     share,
+    activeLink,
+    profile,
     history,
     priceList,
     packageList,
@@ -368,6 +375,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     objects,
   ] = await Promise.all([
     getShareLinkStatus(user.id, params.id),
+    getActiveShareLink(params.id),
+    getProfileForUser(user.id),
     listHistorySuggestions(user.id),
     listPriceItems(user.id),
     listPricePackages(user.id),
@@ -489,7 +498,11 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     share: {
       active: share?.active ?? false,
       createdAt: share?.createdAt ?? null,
+      // A signed link is reproducible, so the editor can show it again after
+      // a reload; a legacy hash-only row still has no URL to show.
+      url: activeLink?.token ? appLink("/s/" + activeLink.token) : null,
     },
+    termsProfile: termsProfileHint(profile),
     estimate: {
       ...estimate,
       /**
@@ -537,6 +550,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 const intentSchema = z.enum([
   "delete",
   "save-meta",
+  "save-terms",
   "set-adjustment",
   "set-variant",
   "add-section",
@@ -614,6 +628,17 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       }
 
       return ok("Реквизиты сохранены.");
+    }
+
+    case "save-terms": {
+      const parsed = parseDocumentTerms(formData);
+
+      if (!parsed.ok) return badRequest(parsed.error);
+      if (!(await updateEstimateTerms(user.id, params.id, parsed.value))) {
+        notFound();
+      }
+
+      return ok("Условия сохранены.");
     }
 
     case "set-adjustment": {
@@ -1127,6 +1152,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
     share,
     variants,
     variantLocked,
+    termsProfile,
     priceItems,
     revisions,
     photos,
@@ -1153,6 +1179,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
       path === actionPath &&
       (intent === "save-item" ||
         intent === "save-meta" ||
+        intent === "save-terms" ||
         intent === "create-client" ||
         intent === "create-object" ||
         intent === "rename-section" ||
@@ -1485,6 +1512,12 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
             objects={objects}
           />
 
+          <DocumentTermsPanel
+            action={actionPath}
+            values={estimate}
+            hints={termsProfile}
+          />
+
           {/* One list per page serves every row, and stays useful without JS. */}
           <datalist id={ITEM_NAME_LIST_ID}>
             {itemSuggestions.map((suggestion) => (
@@ -1590,6 +1623,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
           <ShareLinkPanel
             action={actionPath}
             active={share.active}
+            url={share.url}
             actionData={actionData}
           />
 

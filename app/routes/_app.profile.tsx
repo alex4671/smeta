@@ -22,13 +22,20 @@ import {
   exceedsProfileRequestLimit,
   LOGO_MAX_BYTES,
   validateLogo,
+  validateSignature,
+  validateStamp,
 } from "../lib/profile/logo";
 import {
   deleteProfileLogo,
+  deleteProfileSignature,
+  deleteProfileStamp,
   getProfileForUser,
   saveProfile,
   saveProfileLogo,
+  saveProfileSignature,
+  saveProfileStamp,
 } from "../lib/profile/profile.server";
+import { REQUISITE_FIELDS, TERM_FIELDS } from "../lib/estimates/terms";
 import { submissionPhase } from "../lib/utils/forms";
 
 export function meta() {
@@ -55,7 +62,15 @@ export async function loader({ context }: Route.LoaderArgs) {
   };
 }
 
-const intentSchema = z.enum(["save-profile", "upload-logo", "delete-logo"]);
+const intentSchema = z.enum([
+  "save-profile",
+  "upload-logo",
+  "delete-logo",
+  "upload-signature",
+  "delete-signature",
+  "upload-stamp",
+  "delete-stamp",
+]);
 
 function uploadedFile(value: FormDataEntryValue | null): File | null {
   if (value === null || typeof value === "string") return null;
@@ -98,28 +113,67 @@ export async function action({ request, context }: Route.ActionArgs) {
     return data({ ok: "Логотип удалён." });
   }
 
-  const file = uploadedFile(formData.get("logo"));
+  if (intent.data === "delete-signature") {
+    await deleteProfileSignature(user.id);
+
+    return data({ ok: "Подпись удалена." });
+  }
+
+  if (intent.data === "delete-stamp") {
+    await deleteProfileStamp(user.id);
+
+    return data({ ok: "Печать удалена." });
+  }
+
+  const image =
+    intent.data === "upload-logo"
+      ? {
+          field: "logo",
+          label: "Логотип",
+          empty: "Выберите файл логотипа.",
+          success: "Логотип сохранён.",
+          validate: validateLogo,
+          save: saveProfileLogo,
+        }
+      : intent.data === "upload-signature"
+        ? {
+            field: "signature",
+            label: "Подпись",
+            empty: "Выберите файл подписи.",
+            success: "Подпись сохранена.",
+            validate: validateSignature,
+            save: saveProfileSignature,
+          }
+        : {
+            field: "stamp",
+            label: "Печать",
+            empty: "Выберите файл печати.",
+            success: "Печать сохранена.",
+            validate: validateStamp,
+            save: saveProfileStamp,
+          };
+  const file = uploadedFile(formData.get(image.field));
 
   if (!file) {
-    return data({ error: "Выберите файл логотипа." }, { status: 400 });
+    return data({ error: image.empty }, { status: 400 });
   }
 
   // Refuse an oversized upload before reading it into memory; the byte-level
   // check below remains the one that decides.
   if (file.size > LOGO_MAX_BYTES) {
-    return data({ error: "Логотип не больше 200 КБ." }, { status: 400 });
+    return data({ error: `${image.label} не больше 200 КБ.` }, { status: 400 });
   }
 
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const validated = validateLogo(bytes);
+  const validated = image.validate(bytes);
 
   if (!validated.ok) {
     return data({ error: validated.error }, { status: 400 });
   }
 
-  await saveProfileLogo(user.id, validated.dataUrl);
+  await image.save(user.id, validated.dataUrl);
 
-  return data({ ok: "Логотип сохранён." });
+  return data({ ok: image.success });
 }
 
 export default function Profile({
@@ -212,6 +266,44 @@ export default function Profile({
                 autosize
                 minRows={2}
               />
+              <Title order={2} size="h5" mt="xs">
+                Реквизиты
+              </Title>
+              <Text size="sm" c="dimmed">
+                ИНН, ОГРН и банковские реквизиты попадут на страницу условий
+                PDF. Пустые поля не печатаются.
+              </Text>
+              {REQUISITE_FIELDS.map((field) => (
+                <TextInput
+                  key={field.field}
+                  name={field.field}
+                  label={field.label}
+                  placeholder={field.placeholder}
+                  defaultValue={profile?.[field.field] ?? ""}
+                  maxLength={field.max}
+                />
+              ))}
+
+              <Title order={2} size="h5" mt="xs">
+                Условия
+              </Title>
+              <Text size="sm" c="dimmed">
+                Эти формулировки войдут во вторую страницу PDF. В смете их можно
+                переопределить.
+              </Text>
+              {TERM_FIELDS.map((field) => (
+                <Textarea
+                  key={field.field}
+                  name={field.field}
+                  label={field.label}
+                  placeholder={field.placeholder}
+                  defaultValue={profile?.[field.field] ?? ""}
+                  maxLength={field.max}
+                  autosize
+                  minRows={2}
+                />
+              ))}
+
               <Group justify="flex-end">
                 <Button
                   type="submit"
@@ -291,6 +383,146 @@ export default function Profile({
                 </Group>
               </Stack>
             </Form>
+          </Stack>
+        </Paper>
+
+        <Paper withBorder p="md" radius="md">
+          <Stack gap="lg">
+            <Stack gap={2}>
+              <Title order={2} size="h5">
+                Подпись и печать
+              </Title>
+              <Text size="sm" c="dimmed">
+                PNG или JPEG до {logoMaxKb} КБ. Картинки появятся на последней
+                странице PDF рядом с реквизитами.
+              </Text>
+            </Stack>
+
+            <Stack gap="sm">
+              <Text fw={500}>Подпись</Text>
+              {profile?.signatureDataUrl ? (
+                <Group gap="md" align="flex-start" wrap="wrap">
+                  <Image
+                    src={profile.signatureDataUrl}
+                    alt="Текущая подпись"
+                    h={64}
+                    w="auto"
+                    fit="contain"
+                  />
+                  <Form method="post">
+                    <input
+                      type="hidden"
+                      name="intent"
+                      value="delete-signature"
+                    />
+                    <Button
+                      type="submit"
+                      variant="light"
+                      color="red"
+                      loading={submitting("delete-signature")}
+                      style={{ minHeight: 44 }}
+                    >
+                      Удалить подпись
+                    </Button>
+                  </Form>
+                </Group>
+              ) : (
+                <Text size="sm" c="dimmed">
+                  Подпись пока не загружена.
+                </Text>
+              )}
+              <Form method="post" encType="multipart/form-data">
+                <Stack gap="sm">
+                  <input type="hidden" name="intent" value="upload-signature" />
+                  <Text
+                    component="label"
+                    htmlFor="signature-file"
+                    size="sm"
+                    fw={500}
+                  >
+                    Новый файл подписи
+                  </Text>
+                  <input
+                    id="signature-file"
+                    type="file"
+                    name="signature"
+                    accept="image/png,image/jpeg"
+                    required
+                  />
+                  <Group justify="flex-end">
+                    <Button
+                      type="submit"
+                      variant="default"
+                      loading={submitting("upload-signature")}
+                      style={{ minHeight: 44 }}
+                    >
+                      Загрузить подпись
+                    </Button>
+                  </Group>
+                </Stack>
+              </Form>
+            </Stack>
+
+            <Stack gap="sm">
+              <Text fw={500}>Печать</Text>
+              {profile?.stampDataUrl ? (
+                <Group gap="md" align="flex-start" wrap="wrap">
+                  <Image
+                    src={profile.stampDataUrl}
+                    alt="Текущая печать"
+                    h={64}
+                    w="auto"
+                    fit="contain"
+                  />
+                  <Form method="post">
+                    <input type="hidden" name="intent" value="delete-stamp" />
+                    <Button
+                      type="submit"
+                      variant="light"
+                      color="red"
+                      loading={submitting("delete-stamp")}
+                      style={{ minHeight: 44 }}
+                    >
+                      Удалить печать
+                    </Button>
+                  </Form>
+                </Group>
+              ) : (
+                <Text size="sm" c="dimmed">
+                  Печать пока не загружена.
+                </Text>
+              )}
+              <Form method="post" encType="multipart/form-data">
+                <Stack gap="sm">
+                  <input type="hidden" name="intent" value="upload-stamp" />
+                  <Text
+                    component="label"
+                    htmlFor="stamp-file"
+                    size="sm"
+                    fw={500}
+                  >
+                    Новый файл печати
+                  </Text>
+                  <input
+                    id="stamp-file"
+                    type="file"
+                    name="stamp"
+                    accept="image/png,image/jpeg"
+                    required
+                  />
+                  <Group justify="flex-end">
+                    <Button
+                      type="submit"
+                      variant="default"
+                      loading={submitting("upload-stamp")}
+                      style={{ minHeight: 44 }}
+                    >
+                      Загрузить печать
+                    </Button>
+                  </Group>
+                </Stack>
+              </Form>
+            </Stack>
           </Stack>
         </Paper>
       </Stack>

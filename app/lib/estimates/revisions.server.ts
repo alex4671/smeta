@@ -306,6 +306,30 @@ export async function restoreEstimateRevision(
       .where(eq(estimateSection.estimateId, estimateId))
       .run();
 
+    // Pre-2.0 snapshots have no terms fields. Restoring one must not wipe the
+    // overrides that were added later, so only present fields are written.
+    const termsValues: Record<string, string | null> = {};
+
+    for (const field of [
+      "legalName",
+      "inn",
+      "ogrn",
+      "bankName",
+      "bankAccount",
+      "bankBik",
+      "bankCorrAccount",
+      "termsIncluded",
+      "termsExcluded",
+      "termsDates",
+      "termsPayment",
+      "termsWarranty",
+      "termsForceMajeure",
+    ] as const) {
+      if (snapshot.estimate[field] !== undefined) {
+        termsValues[field] = snapshot.estimate[field] ?? null;
+      }
+    }
+
     tx.update(estimate)
       .set({
         title: snapshot.estimate.title,
@@ -317,6 +341,7 @@ export async function restoreEstimateRevision(
         objectName: snapshot.estimate.objectName,
         address: snapshot.estimate.address,
         note: snapshot.estimate.note,
+        ...termsValues,
         adjustmentKind: snapshot.estimate.adjustmentKind,
         adjustmentBasisPoints:
           snapshot.estimate.adjustmentKind === "none"

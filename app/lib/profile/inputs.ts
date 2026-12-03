@@ -1,7 +1,15 @@
 /**
  * Form parsing for the contractor profile. The rules stay in a pure module so
  * the route and the tests agree on the same limits and messages.
+ *
+ * Terms and requisites are validated by the shared document-terms module; the
+ * profile only owns the contact fields on top of that common shape.
  */
+import {
+  parseDocumentTerms,
+  type DocumentTermsInput,
+} from "../estimates/terms";
+
 export type ProfileParseResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: string };
@@ -11,7 +19,7 @@ export type ContractorProfileInput = {
   phone: string | null;
   email: string | null;
   address: string | null;
-};
+} & Partial<DocumentTermsInput>;
 
 export const PROFILE_NAME_MAX = 200;
 export const PROFILE_PHONE_MAX = 40;
@@ -74,5 +82,12 @@ export function parseProfileInput(
     };
   }
 
-  return { ok: true, value: { displayName, phone, email, address } };
+  const terms = parseDocumentTerms(formData);
+
+  if (!terms.ok) return { ok: false, error: terms.error };
+
+  return {
+    ok: true,
+    value: { displayName, phone, email, address, ...terms.value },
+  };
 }

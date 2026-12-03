@@ -104,4 +104,45 @@ describe("contractor profile persistence", () => {
 
     expect(await profile.getProfileForUser("user-b")).toBeNull();
   });
+
+  it("stores terms, requisites and the signature without touching contacts", async () => {
+    await seedUser("user-a");
+    await profile.saveProfile("user-a", {
+      ...input,
+      legalName: "ИП Иванов Иван Иванович",
+      inn: "7701234567",
+      ogrn: "321770000000001",
+      bankName: "Т-Банк",
+      bankAccount: "40802810000000000001",
+      bankBik: "044525974",
+      bankCorrAccount: "30101810145250000974",
+      termsIncluded: "Работы и материалы.",
+      termsExcluded: "Демонтаж сверх сметы.",
+      termsDates: "30 рабочих дней.",
+      termsPayment: "Аванс 50%.",
+      termsWarranty: "12 месяцев.",
+      termsForceMajeure: "Сроки сдвигаются.",
+    });
+    await profile.saveProfileSignature("user-a", "data:image/png;base64,SIG");
+    await profile.saveProfileStamp("user-a", "data:image/jpeg;base64,STAMP");
+
+    expect(await profile.getProfileForUser("user-a")).toMatchObject({
+      displayName: "Бригада Ивана",
+      legalName: "ИП Иванов Иван Иванович",
+      inn: "7701234567",
+      termsIncluded: "Работы и материалы.",
+      termsPayment: "Аванс 50%.",
+      signatureDataUrl: "data:image/png;base64,SIG",
+      stampDataUrl: "data:image/jpeg;base64,STAMP",
+    });
+
+    await profile.deleteProfileSignature("user-a");
+    await profile.deleteProfileStamp("user-a");
+
+    expect(await profile.getProfileForUser("user-a")).toMatchObject({
+      displayName: "Бригада Ивана",
+      signatureDataUrl: null,
+      stampDataUrl: null,
+    });
+  });
 });

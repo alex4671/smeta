@@ -38,6 +38,20 @@ export type RevisionDocument = {
   objectName: string | null;
   address: string | null;
   note: string | null;
+  /** Terms/requisites overrides. Optional so pre-2.0 snapshots still parse. */
+  legalName?: string | null;
+  inn?: string | null;
+  ogrn?: string | null;
+  bankName?: string | null;
+  bankAccount?: string | null;
+  bankBik?: string | null;
+  bankCorrAccount?: string | null;
+  termsIncluded?: string | null;
+  termsExcluded?: string | null;
+  termsDates?: string | null;
+  termsPayment?: string | null;
+  termsWarranty?: string | null;
+  termsForceMajeure?: string | null;
   adjustmentKind: AdjustmentKind;
   adjustmentBasisPoints: number;
   /** The offer the document showed when the version was captured. */
@@ -130,6 +144,19 @@ const revisionSnapshotSchema: z.ZodType<EstimateRevisionSnapshot> = z.object({
     objectName: z.string().nullable(),
     address: z.string().nullable(),
     note: z.string().nullable(),
+    legalName: z.string().nullable().optional(),
+    inn: z.string().nullable().optional(),
+    ogrn: z.string().nullable().optional(),
+    bankName: z.string().nullable().optional(),
+    bankAccount: z.string().nullable().optional(),
+    bankBik: z.string().nullable().optional(),
+    bankCorrAccount: z.string().nullable().optional(),
+    termsIncluded: z.string().nullable().optional(),
+    termsExcluded: z.string().nullable().optional(),
+    termsDates: z.string().nullable().optional(),
+    termsPayment: z.string().nullable().optional(),
+    termsWarranty: z.string().nullable().optional(),
+    termsForceMajeure: z.string().nullable().optional(),
     adjustmentKind: z.enum(["none", "discount", "markup"]),
     adjustmentBasisPoints: z.number().int(),
     activeVariant: z
@@ -158,6 +185,19 @@ export type RevisionSource = {
   objectName: string | null;
   address: string | null;
   note: string | null;
+  legalName?: string | null;
+  inn?: string | null;
+  ogrn?: string | null;
+  bankName?: string | null;
+  bankAccount?: string | null;
+  bankBik?: string | null;
+  bankCorrAccount?: string | null;
+  termsIncluded?: string | null;
+  termsExcluded?: string | null;
+  termsDates?: string | null;
+  termsPayment?: string | null;
+  termsWarranty?: string | null;
+  termsForceMajeure?: string | null;
   adjustment: EstimateAdjustment;
   /** The offer the live document is showing; the snapshot keeps it. */
   activeVariant: BudgetVariant;
@@ -214,6 +254,19 @@ export function buildRevisionSnapshot(
       objectName: source.objectName,
       address: source.address,
       note: source.note,
+      legalName: source.legalName ?? null,
+      inn: source.inn ?? null,
+      ogrn: source.ogrn ?? null,
+      bankName: source.bankName ?? null,
+      bankAccount: source.bankAccount ?? null,
+      bankBik: source.bankBik ?? null,
+      bankCorrAccount: source.bankCorrAccount ?? null,
+      termsIncluded: source.termsIncluded ?? null,
+      termsExcluded: source.termsExcluded ?? null,
+      termsDates: source.termsDates ?? null,
+      termsPayment: source.termsPayment ?? null,
+      termsWarranty: source.termsWarranty ?? null,
+      termsForceMajeure: source.termsForceMajeure ?? null,
       adjustmentKind: source.adjustment.kind,
       adjustmentBasisPoints: source.adjustment.basisPoints,
       activeVariant: source.activeVariant,
@@ -522,6 +575,19 @@ export function revisionSnapshotToPdfSource(
     objectName: snapshot.estimate.objectName,
     address: snapshot.estimate.address,
     note: snapshot.estimate.note,
+    legalName: snapshot.estimate.legalName ?? null,
+    inn: snapshot.estimate.inn ?? null,
+    ogrn: snapshot.estimate.ogrn ?? null,
+    bankName: snapshot.estimate.bankName ?? null,
+    bankAccount: snapshot.estimate.bankAccount ?? null,
+    bankBik: snapshot.estimate.bankBik ?? null,
+    bankCorrAccount: snapshot.estimate.bankCorrAccount ?? null,
+    termsIncluded: snapshot.estimate.termsIncluded ?? null,
+    termsExcluded: snapshot.estimate.termsExcluded ?? null,
+    termsDates: snapshot.estimate.termsDates ?? null,
+    termsPayment: snapshot.estimate.termsPayment ?? null,
+    termsWarranty: snapshot.estimate.termsWarranty ?? null,
+    termsForceMajeure: snapshot.estimate.termsForceMajeure ?? null,
     createdAt: dateOrNull(snapshot.estimate.createdAt) ?? new Date(0),
     adjustment: {
       kind: snapshot.estimate.adjustmentKind,

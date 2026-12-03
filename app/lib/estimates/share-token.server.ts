@@ -1,27 +1,31 @@
-import {
-  createHash,
-  randomBytes,
-  randomUUID,
-  timingSafeEqual,
-} from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, or } from "drizzle-orm";
 
 import { db } from "../db/db.server";
 import { estimate, shareLink } from "../db/estimates-schema";
 import { ownsEstimate } from "./estimates.server";
+import {
+  createShareLinkId,
+  parseShareToken,
+  signShareToken,
+  verifyShareSignature,
+} from "./share-link";
 
 /**
  * Public share links for estimates.
  *
- * A link is a random 32-byte token. The database stores only its SHA-256 hash,
- * so a leaked database cannot be turned into working links and the full URL
- * can be shown exactly once, when it is issued. Revocation keeps the row and
- * stamps `revokedAt`; the partial unique index permits one active link per
- * estimate, and resolving a revoked or unknown token is the same null.
+ * A v2 token is `v2.<row id>.<HMAC>`: the row id is stored, the signature is
+ * checked against the server secret, and the full URL can be rebuilt on every
+ * download. That is what lets a re-downloaded PDF carry the same QR without
+ * storing a bearer token. A legacy hash-only token still resolves through its
+ * SHA-256 hash; it cannot be reconstructed, so its PDF has no QR until the
+ * owner reissues the link. Revocation keeps the row and stamps `revokedAt`;
+ * the partial unique index permits one active link per estimate.
  */
 
 export type IssuedShareLink = {
+  id: string;
   token: string;
   createdAt: Date;
   expiresAt: Date | null;
@@ -30,6 +34,13 @@ export type IssuedShareLink = {
 export type ResolvedShareLink = {
   estimateId: string;
   userId: string;
+};
+
+export type ActiveShareLink = {
+  id: string;
+  /** Null for a legacy hash-only row: the token cannot be regenerated. */
+  token: string | null;
+  createdAt: Date;
 };
 
 export type ShareLinkStatus = {
@@ -42,11 +53,11 @@ export type IssueShareLinkOptions = {
   expiresAt?: Date | null;
 };
 
-/** A base64url token of 32 random bytes is always 43 characters long. */
+/** A legacy base64url token of 32 random bytes is always 43 characters long. */
 const SHARE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 export function createShareToken(): string {
-  return randomBytes(32).toString("base64url");
+  return signShareToken(createShareLinkId());
 }
 
 export function hashShareToken(token: string): string {
@@ -62,9 +73,17 @@ function sameHash(leftHex: string, rightHex: string): boolean {
   return timingSafeEqual(left, right);
 }
 
+function activeCondition() {
+  return and(
+    isNull(shareLink.revokedAt),
+    or(isNull(shareLink.expiresAt), gt(shareLink.expiresAt, new Date())),
+  );
+}
+
 /**
- * Issue a link, revoking the estimate's current active one first. The caller
- * must show the returned token immediately: it cannot be recovered later.
+ * Issue a signed link, revoking the estimate's current active one first. The
+ * returned token is reproducible from the row, so the caller may show it now
+ * and later.
  */
 export async function issueShareLink(
   userId: string,
@@ -73,7 +92,8 @@ export async function issueShareLink(
 ): Promise<IssuedShareLink | null> {
   if (!(await ownsEstimate(userId, estimateId))) return null;
 
-  const token = createShareToken();
+  const id = createShareLinkId();
+  const token = signShareToken(id);
   const tokenHash = hashShareToken(token);
   const now = new Date();
   const expiresAt = options.expiresAt ?? null;
@@ -88,16 +108,17 @@ export async function issueShareLink(
 
     tx.insert(shareLink)
       .values({
-        id: randomUUID(),
+        id,
         estimateId,
         tokenHash,
+        tokenFormat: "signed",
         createdAt: now,
         expiresAt,
       })
       .run();
   });
 
-  return { token, createdAt: now, expiresAt };
+  return { id, token, createdAt: now, expiresAt };
 }
 
 /** Replace the current link with a fresh one; the old token stops working. */
@@ -140,25 +161,42 @@ export async function getShareLinkStatus(
   const [row] = await db
     .select({ createdAt: shareLink.createdAt })
     .from(shareLink)
-    .where(
-      and(eq(shareLink.estimateId, estimateId), isNull(shareLink.revokedAt)),
-    )
+    .where(and(eq(shareLink.estimateId, estimateId), activeCondition()))
     .limit(1);
 
   return { active: Boolean(row), createdAt: row?.createdAt ?? null };
 }
 
 /**
- * Turn a token from the URL into its estimate and owner. Unknown, malformed
- * and revoked tokens are all null, so the route can answer a single 404.
+ * The active link row and its reproducible token. This is the seam the PDF
+ * uses: a signed row gives the same URL back after a restart; a legacy row
+ * resolves at its old address but has no token to put in a new QR.
  */
-export async function resolveShareLink(
-  token: unknown,
-): Promise<ResolvedShareLink | null> {
-  if (typeof token !== "string" || !SHARE_TOKEN_PATTERN.test(token)) {
-    return null;
-  }
+export async function getActiveShareLink(
+  estimateId: string,
+): Promise<ActiveShareLink | null> {
+  const [row] = await db
+    .select({
+      id: shareLink.id,
+      createdAt: shareLink.createdAt,
+      tokenFormat: shareLink.tokenFormat,
+    })
+    .from(shareLink)
+    .where(and(eq(shareLink.estimateId, estimateId), activeCondition()))
+    .limit(1);
 
+  if (!row) return null;
+
+  return {
+    id: row.id,
+    token: row.tokenFormat === "signed" ? signShareToken(row.id) : null,
+    createdAt: row.createdAt,
+  };
+}
+
+async function resolveLegacyToken(
+  token: string,
+): Promise<ResolvedShareLink | null> {
   const tokenHash = hashShareToken(token);
   const [row] = await db
     .select({
@@ -174,10 +212,55 @@ export async function resolveShareLink(
 
   if (!row || !sameHash(row.tokenHash, tokenHash)) return null;
 
-  // Expiry is checked on every read, so a link stops working without a job.
   if (row.expiresAt !== null && row.expiresAt.getTime() <= Date.now()) {
     return null;
   }
 
   return { estimateId: row.estimateId, userId: row.userId };
+}
+
+async function resolveSignedToken(
+  linkId: string,
+  signature: string,
+): Promise<ResolvedShareLink | null> {
+  if (!verifyShareSignature(linkId, signature)) return null;
+
+  const [row] = await db
+    .select({
+      estimateId: shareLink.estimateId,
+      userId: estimate.userId,
+      expiresAt: shareLink.expiresAt,
+    })
+    .from(shareLink)
+    .innerJoin(estimate, eq(shareLink.estimateId, estimate.id))
+    .where(and(eq(shareLink.id, linkId), isNull(shareLink.revokedAt)))
+    .limit(1);
+
+  if (!row) return null;
+
+  if (row.expiresAt !== null && row.expiresAt.getTime() <= Date.now()) {
+    return null;
+  }
+
+  return { estimateId: row.estimateId, userId: row.userId };
+}
+
+/**
+ * Turn a token from the URL into its estimate and owner. Unknown, malformed,
+ * tampered and revoked tokens are all null, so the route can answer one 404.
+ */
+export async function resolveShareLink(
+  token: unknown,
+): Promise<ResolvedShareLink | null> {
+  const parsed = parseShareToken(token);
+
+  if (!parsed) return null;
+
+  if (parsed.kind === "signed") {
+    return resolveSignedToken(parsed.linkId, parsed.signature);
+  }
+
+  if (!SHARE_TOKEN_PATTERN.test(parsed.token)) return null;
+
+  return resolveLegacyToken(parsed.token);
 }

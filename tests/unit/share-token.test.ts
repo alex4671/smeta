@@ -60,21 +60,21 @@ beforeEach(async () => {
 });
 
 describe("share link token", () => {
-  it("issues a 32-byte token and stores only its SHA-256 hash", async () => {
+  it("issues a signed v2 token and stores only its SHA-256 hash", async () => {
     await seedUser("user-a");
     const estimateId = await estimates.createEstimate("user-a");
 
     const issued = await share.issueShareLink("user-a", estimateId);
 
     expect(issued).not.toBeNull();
-    expect(issued!.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(Buffer.from(issued!.token, "base64url")).toHaveLength(32);
+    expect(issued!.token).toMatch(/^v2\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{23}$/);
 
     const rows = await db.select().from(estimatesSchema.shareLink);
 
     expect(rows).toHaveLength(1);
     expect(rows[0]?.tokenHash).toBe(sha256(issued!.token));
     expect(rows[0]?.tokenHash).not.toBe(issued!.token);
+    expect(rows[0]?.tokenFormat).toBe("signed");
     expect(rows[0]?.revokedAt).toBeNull();
   });
 

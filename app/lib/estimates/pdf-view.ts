@@ -11,6 +11,12 @@ import { formatRuDate } from "../utils/dates";
 import { formatRub } from "../utils/money";
 import { formatPercentBp } from "../utils/percent";
 import { formatQuantityMilli } from "../utils/quantity";
+import {
+  resolveDocumentTerms,
+  type DocumentTermsOverrides,
+  type ResolvedRequisite,
+  type ResolvedTerm,
+} from "./terms";
 import { computeEstimateDocument, type EstimateAdjustment } from "./totals";
 import {
   lineAppliesToVariant,
@@ -18,7 +24,7 @@ import {
   type BudgetVariant,
 } from "./variants";
 
-export type PdfEstimateSource = {
+export type PdfEstimateSource = DocumentTermsOverrides & {
   title: string;
   number: string | null;
   documentDate: Date | null;
@@ -100,12 +106,20 @@ export type PdfAccess = {
 
 export const SERVICE_ATTRIBUTION = "Сделано в Смете";
 
-export type PdfProfileSource = {
+export type PdfProfileSource = DocumentTermsOverrides & {
   displayName: string;
   phone: string | null;
   email: string | null;
   address: string | null;
   logoDataUrl: string | null;
+  signatureDataUrl?: string | null;
+  stampDataUrl?: string | null;
+};
+
+/** The server-generated QR and the address it encodes. */
+export type EstimatePdfShare = {
+  url: string;
+  qrDataUrl: string;
 };
 
 export type EstimatePdfItem = {
@@ -160,6 +174,17 @@ export type EstimatePdfView = {
   watermark: boolean;
   /** "Согласовано 03.12.2026" for the version the customer approved. */
   approvalLabel: string | null;
+  /** The second page: terms, requisites and the sign-off. */
+  terms: ResolvedTerm[];
+  requisites: ResolvedRequisite[];
+  hasTerms: boolean;
+  hasRequisites: boolean;
+  signature: string | null;
+  stamp: string | null;
+  hasSignature: boolean;
+  hasStamp: boolean;
+  /** The public page and its QR, or null when no active link exists. */
+  share: EstimatePdfShare | null;
 };
 
 export type EstimatePdfApproval = {
@@ -187,6 +212,7 @@ export function buildEstimatePdfView(
   profile: PdfProfileSource | null,
   access: PdfAccess = { pro: true },
   approval: EstimatePdfApproval | null = null,
+  share: EstimatePdfShare | null = null,
 ): EstimatePdfView {
   const activeVariant = readBudgetVariant(estimate.activeVariant);
   const sections = visibleSections(estimate.sections, activeVariant);
@@ -220,6 +246,8 @@ export function buildEstimatePdfView(
           amountLabel: formatRub(totals.adjustmentMinor),
         };
 
+  const documentTerms = resolveDocumentTerms(estimate, profile);
+
   return {
     title: estimate.title,
     number: optional(estimate.number),
@@ -245,6 +273,15 @@ export function buildEstimatePdfView(
     approvalLabel: approval
       ? "Согласовано " + formatRuDate(approval.approvedAt)
       : null,
+    terms: documentTerms.terms,
+    requisites: documentTerms.requisites,
+    hasTerms: documentTerms.hasTerms,
+    hasRequisites: documentTerms.hasRequisites,
+    signature: documentTerms.signatureDataUrl,
+    stamp: documentTerms.stampDataUrl,
+    hasSignature: documentTerms.hasSignature,
+    hasStamp: documentTerms.hasStamp,
+    share,
   };
 }
 
