@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   },
   qrInfo: { flexGrow: 1, paddingRight: 10 },
   qrTitle: { fontSize: 10, fontWeight: 700, marginBottom: 3 },
-  qrUrl: { fontSize: 7, color: "#4a5058", marginTop: 2 },
+  qrUrl: { fontSize: 6, color: "#4a5058", marginTop: 2 },
   qrHint: { fontSize: 8, color: "#4a5058", marginTop: 4 },
   qrMissing: { fontSize: 8, color: "#6b7280" },
   qrImage: { width: 94, height: 94 },

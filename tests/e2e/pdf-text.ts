@@ -24,26 +24,65 @@ function inflate(chunk: Buffer): string | null {
 
 function readObjects(pdf: string): Map<string, PdfObject> {
   const objects = new Map<string, PdfObject>();
-  const objectPattern = /(\d+) 0 obj\r?\n([\s\S]*?)endobj/g;
-  let match: RegExpExecArray | null;
+  let cursor = 0;
 
-  while ((match = objectPattern.exec(pdf)) !== null) {
-    const body = match[2];
-    let stream: string | null = null;
+  while (cursor < pdf.length) {
+    const header = /(\d+) 0 obj\b/.exec(pdf.slice(cursor));
 
-    if (body.includes("stream")) {
-      const streamStart = match.index + match[0].indexOf("stream") + 6;
+    if (!header) break;
+
+    const headerStart = cursor + header.index;
+    const bodyStart = headerStart + header[0].length;
+    const streamAt = pdf.indexOf("stream", bodyStart);
+    const endobjAt = pdf.indexOf("endobj", bodyStart);
+
+    if (endobjAt === -1) break;
+
+    // A compressed stream can contain the bytes "endobj" or even a fake object
+    // header. Bracket it by "endstream" first, otherwise the next match starts
+    // inside binary data and pairs fonts with the wrong CMap.
+    if (streamAt !== -1 && streamAt < endobjAt) {
       const contentStart =
-        streamStart +
-        (pdf.slice(streamStart, streamStart + 2) === "\r\n" ? 2 : 1);
-      const contentEnd = pdf.indexOf("endstream", contentStart);
+        streamAt +
+        6 +
+        (pdf.slice(streamAt + 6, streamAt + 8) === "\r\n" ? 2 : 1);
+      // Prefer the declared length: compressed bytes may themselves contain
+      // the word "endstream", and searching for it would cut the stream short.
+      const dictionary = pdf.slice(bodyStart, streamAt);
+      const declared = dictionary.match(/\/Length\s+(\d+)(?![\s\d]*\d+\s+R)/);
+      const marker = pdf.indexOf("endstream", contentStart);
+      const contentEnd = declared ? contentStart + Number(declared[1]) : marker;
 
-      stream = inflate(
-        Buffer.from(pdf.slice(contentStart, contentEnd), "latin1"),
+      if (contentEnd <= contentStart || contentEnd > pdf.length) {
+        throw new Error("PDF stream has no endstream");
+      }
+
+      const endobjAfterStream = pdf.indexOf(
+        "endobj",
+        Math.max(contentEnd, marker + 9),
       );
+
+      if (endobjAfterStream === -1) {
+        throw new Error("PDF stream object has no endobj");
+      }
+
+      objects.set(header[1], {
+        body: pdf.slice(bodyStart, contentEnd),
+        stream: inflate(
+          Buffer.from(pdf.slice(contentStart, contentEnd), "latin1"),
+        ),
+      });
+
+      cursor = endobjAfterStream + 6;
+      continue;
     }
 
-    objects.set(match[1], { body, stream });
+    objects.set(header[1], {
+      body: pdf.slice(bodyStart, endobjAt),
+      stream: null,
+    });
+
+    cursor = endobjAt + 6;
   }
 
   return objects;
