@@ -41,6 +41,7 @@ import { EstimateActsPanel } from "../components/estimate/EstimateActsPanel";
 import { EstimateInvoicesPanel } from "../components/estimate/EstimateInvoicesPanel";
 import { EstimateMaterialFactsPanel } from "../components/estimate/EstimateMaterialFactsPanel";
 import { EstimatePaymentsPanel } from "../components/estimate/EstimatePaymentsPanel";
+import { EstimateSchedulePanel } from "../components/estimate/EstimateSchedulePanel";
 import { EstimatePhotosPanel } from "../components/estimate/EstimatePhotosPanel";
 import { EstimateSectionCard } from "../components/estimate/EstimateSectionCard";
 import { EstimateVersionsPanel } from "../components/estimate/EstimateVersionsPanel";
@@ -59,6 +60,20 @@ import {
 import { getActBasis, issueAct } from "../lib/acts/acts.server";
 import { requireUser } from "../lib/auth/session.server";
 import { workspaceFor } from "../lib/team/workspace-context.server";
+import {
+  parseScheduleTaskInput,
+  reminderOffsetLabel,
+  schedulePhaseLabel,
+  scheduleTaskKindLabel,
+} from "../lib/schedule/schedule";
+import {
+  addScheduleTask,
+  completeScheduleTask,
+  deleteScheduleTask,
+  listScheduleTasks,
+  reopenScheduleTask,
+  updateScheduleTask,
+} from "../lib/schedule/schedule.server";
 import { parseClientInput, parseObjectInput } from "../lib/clients/clients";
 import {
   createClientForEstimate,
@@ -481,6 +496,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     portalMessageRows,
     materialActualRows,
     aiGenerated,
+    schedule,
   ] = await Promise.all([
     getShareLinkDetails(user.id, params.id),
     getShareViewSummary(user.id, params.id),
@@ -500,10 +516,12 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     listPortalMessages(user.id, params.id),
     listMaterialActuals(user.id, params.id),
     isAiGeneratedEstimate(user.id, params.id),
+    listScheduleTasks(user.id, params.id),
   ]);
 
   if (!money) notFound();
   if (!actBasis) notFound();
+  if (!schedule) notFound();
 
   const materialLines = estimate.sections.flatMap((section) =>
     section.items.filter((item) => item.kind === "material"),
@@ -517,6 +535,15 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       itemId: row.itemId,
       amountMinor: row.amountMinor,
     })),
+  );
+  const scheduleTaskById = new Map(
+    schedule.tasks.map((entry) => [entry.task.id, entry.task] as const),
+  );
+  const sectionTitleById = new Map(
+    estimate.sections.map((section) => [section.id, section.title] as const),
+  );
+  const actNumberById = new Map(
+    actBasis.acts.map((row) => [row.id, row.number] as const),
   );
 
   // A member without the money capability receives no cost, margin, payment,
@@ -961,6 +988,69 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         };
       }),
     },
+    schedule: {
+      todayInput: formatDateInput(new Date()),
+      summary: {
+        total: schedule.summary.total,
+        done: schedule.summary.done,
+        overdue: schedule.summary.overdue,
+        blocked: schedule.summary.blocked,
+        nextDueLabel: schedule.summary.nextDueDate
+          ? formatRuDate(schedule.summary.nextDueDate)
+          : null,
+      },
+      sections: estimate.sections.map((section) => ({
+        id: section.id,
+        title: section.title,
+      })),
+      acts: actBasis.acts.map((row) => ({
+        id: row.id,
+        number: row.number,
+      })),
+      tasks: schedule.tasks.map(({ task, dependencyIds, phase }) => {
+        const liveTitle = task.sectionId
+          ? sectionTitleById.get(task.sectionId)
+          : undefined;
+
+        return {
+          id: task.id,
+          kind: task.kind,
+          kindLabel: scheduleTaskKindLabel(task.kind),
+          title: task.title,
+          description: task.description,
+          startDateInput: formatDateInput(task.startDate),
+          startLabel: formatRuDate(task.startDate),
+          dueDateInput: formatDateInput(task.dueDate),
+          dueLabel: formatRuDate(task.dueDate),
+          status: task.status,
+          phase,
+          phaseLabel: schedulePhaseLabel(phase),
+          clientVisible: task.clientVisible,
+          reminderDaysBefore: task.reminderDaysBefore,
+          reminderLabel:
+            task.reminderDaysBefore === null
+              ? null
+              : reminderOffsetLabel(task.reminderDaysBefore),
+          sectionId: task.sectionId,
+          sectionTitle: liveTitle ?? task.sectionTitle,
+          sectionMissing:
+            task.sectionId === null
+              ? task.sectionTitle.length > 0
+              : liveTitle === undefined,
+          dependencyIds,
+          dependencyTitles: dependencyIds
+            .map((id) => scheduleTaskById.get(id)?.title ?? "")
+            .filter((title) => title.length > 0),
+          completedAtLabel: task.completedAt
+            ? formatRuDate(task.completedAt)
+            : null,
+          completedActId: task.completedActId,
+          completedActLabel: task.completedActId
+            ? (actNumberById.get(task.completedActId) ?? null)
+            : null,
+        };
+      }),
+    },
   };
 }
 
@@ -1007,6 +1097,11 @@ const intentSchema = z.enum([
   "issue-invoice",
   "cancel-invoice",
   "issue-act",
+  "add-schedule-task",
+  "save-schedule-task",
+  "delete-schedule-task",
+  "complete-schedule-task",
+  "reopen-schedule-task",
 ]);
 
 /** Intents that touch cost, margin, payments, invoices or acts. */
@@ -1831,6 +1926,89 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
       return ok("Акт " + issued.act.number + " сформирован.");
     }
+
+    case "add-schedule-task": {
+      const parsed = parseScheduleTaskInput(formData);
+
+      if (!parsed.ok) return badRequest(parsed.error);
+
+      const added = await addScheduleTask(user.id, params.id, parsed.value);
+
+      if (!added.ok) {
+        if (added.reason === "not_found") notFound();
+
+        return badRequest(added.message);
+      }
+
+      return ok("Этап добавлен.");
+    }
+
+    case "save-schedule-task": {
+      const taskId = requiredId(formData, "taskId");
+      const parsed = parseScheduleTaskInput(formData);
+
+      if (!taskId) return badRequest("Не выбран этап.");
+      if (!parsed.ok) return badRequest(parsed.error);
+
+      const saved = await updateScheduleTask(
+        user.id,
+        params.id,
+        taskId,
+        parsed.value,
+      );
+
+      if (!saved.ok) {
+        if (saved.reason === "not_found") notFound();
+
+        return badRequest(saved.message);
+      }
+
+      return ok("Этап сохранён.");
+    }
+
+    case "delete-schedule-task": {
+      const taskId = requiredId(formData, "taskId");
+
+      if (!taskId) return badRequest("Не выбран этап.");
+      if (!(await deleteScheduleTask(user.id, params.id, taskId))) notFound();
+
+      return ok("Этап удалён.");
+    }
+
+    case "complete-schedule-task": {
+      const taskId = requiredId(formData, "taskId");
+      const rawActId = formData.get("actId");
+      const actId =
+        typeof rawActId === "string" && rawActId.trim().length > 0
+          ? rawActId.trim()
+          : null;
+
+      if (!taskId) return badRequest("Не выбран этап.");
+
+      const completed = await completeScheduleTask(
+        user.id,
+        params.id,
+        taskId,
+        actId,
+      );
+
+      if (!completed.ok) {
+        if (completed.reason === "not_found") notFound();
+
+        return badRequest(completed.message);
+      }
+
+      return ok("Этап отмечен выполненным.");
+    }
+
+    case "reopen-schedule-task": {
+      const taskId = requiredId(formData, "taskId");
+
+      if (!taskId) return badRequest("Не выбран этап.");
+      if (!(await reopenScheduleTask(user.id, params.id, taskId))) notFound();
+
+      return ok("Этап возвращён в работу.");
+    }
   }
 }
 
@@ -1867,6 +2045,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
     invoices,
     invoiceDefaults,
     actBasis,
+    schedule,
   } = loaderData;
   const paywall = estimatePaywallFrom(actionData);
   const navigation = useNavigation();
@@ -1907,6 +2086,11 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
         intent === "delete-payment" ||
         intent === "issue-invoice" ||
         intent === "issue-act" ||
+        intent === "add-schedule-task" ||
+        intent === "save-schedule-task" ||
+        intent === "delete-schedule-task" ||
+        intent === "complete-schedule-task" ||
+        intent === "reopen-schedule-task" ||
         intent === "add-material-fact" ||
         intent === "delete-material-fact")
     );
@@ -2434,6 +2618,15 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
               />
             </>
           ) : null}
+
+          <EstimateSchedulePanel
+            action={actionPath}
+            tasks={schedule.tasks}
+            summary={schedule.summary}
+            sections={schedule.sections}
+            acts={schedule.acts}
+            today={schedule.todayInput}
+          />
 
           <EstimateApprovalPanel approvals={approvals} />
 

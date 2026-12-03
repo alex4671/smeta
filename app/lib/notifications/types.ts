@@ -74,6 +74,17 @@ export type NotificationPayloads = {
     methodLabel?: string;
     occurredAt?: string;
   };
+  "schedule.due": {
+    estimateTitle: string;
+    /** A server-built link to the estimate, never a request-derived origin. */
+    estimateUrl: string;
+    taskTitle: string;
+    /** DD.MM.YYYY, already formatted for the message. */
+    dueDateLabel: string;
+    /** How many days before the deadline; 0 means today. */
+    daysBefore: number;
+    occurredAt?: string;
+  };
 };
 
 export type NotificationEventType = keyof NotificationPayloads;
@@ -88,6 +99,7 @@ export const NOTIFICATION_EVENT_TYPES = [
   "estimate.question",
   "estimate.message",
   "payment.received",
+  "schedule.due",
 ] as const satisfies readonly NotificationEventType[];
 
 export function isNotificationEventType(

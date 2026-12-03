@@ -37,6 +37,9 @@ import NotificationDigestEmail, {
 import PaymentReceivedEmail, {
   type PaymentReceivedEmailProps,
 } from "@emails/payment-received";
+import ScheduleDueEmail, {
+  type ScheduleDueEmailProps,
+} from "@emails/schedule-due";
 import PasswordChangedEmail, {
   type PasswordChangedEmailProps,
 } from "@emails/password-changed";
@@ -82,6 +85,7 @@ type TemplatePropsMap = {
   "estimate-question": EstimateQuestionEmailProps;
   "estimate-message": EstimateMessageEmailProps;
   "payment-received": PaymentReceivedEmailProps;
+  "schedule-due": ScheduleDueEmailProps;
   "notification-digest": NotificationDigestEmailProps;
   "subscription-started": SubscriptionStartedEmailProps;
   "charge-succeeded": ChargeSucceededEmailProps;
@@ -149,6 +153,11 @@ const templates: {
   "payment-received": {
     component: PaymentReceivedEmail,
     subject: ({ amountLabel }) => `Платёж ${amountLabel} получен`,
+  },
+  "schedule-due": {
+    component: ScheduleDueEmail,
+    subject: ({ taskTitle, dueDate }) =>
+      `Срок этапа «${taskTitle}» — ${dueDate}`,
   },
   "notification-digest": {
     component: NotificationDigestEmail,
