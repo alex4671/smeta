@@ -599,3 +599,20 @@ item with no price until the user types one. The result is saved as an ordinary
 whether it consumed one `aiDraftsPerMonth` unit; clarification passes are
 free. Without `AI_API_KEY` the deterministic local provider is used. Owned by
 `app/lib/ai`.
+
+## Invoice
+
+One payment request issued from an estimate, optionally pinned to one immutable
+estimate revision. The printed number is sequential per owner and document year
+(`СЧ-2026-0001`) and unique on owner plus number; the document date may repeat.
+The amount is copied once from the source total — the active budget variant for
+a live estimate, the stored totals for a revision — and is never recomputed on
+read. A JSON snapshot keeps the seller requisites, buyer text, source heading
+and variant exactly as they were at issue, so editing the estimate or profile
+does not rewrite a document the customer already received. Its status is
+`issued`, `paid` or `canceled`; cancellation withdraws the document without
+deleting it. The PDF carries the requisites, purpose, amount and a server-built
+QR to the stable signed public estimate link; payment is by transfer until the
+online-payment ticket exists. Owned by `app/lib/invoices/invoice.ts`
+(numbering, snapshot and view rules), `invoices.server.ts` (issue, list,
+cancel and ownership) and the `invoice` table.

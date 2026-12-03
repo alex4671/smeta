@@ -31,6 +31,7 @@ export default defineConfig({
     "./app/lib/db/onboarding-schema.ts",
     "./app/lib/db/payments-schema.ts",
     "./app/lib/db/growth-schema.ts",
+    "./app/lib/db/invoices-schema.ts",
   ],
   out: "./drizzle",
   dialect: "sqlite",

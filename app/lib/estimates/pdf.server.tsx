@@ -1,8 +1,5 @@
-import { resolve } from "node:path";
-
 import {
   Document,
-  Font,
   Image,
   Page,
   StyleSheet,
@@ -11,46 +8,15 @@ import {
   renderToBuffer,
 } from "@react-pdf/renderer";
 
+import { PDF_FONT_DIR, PDF_FONT_FAMILY } from "../pdf/pdf-fonts.server";
 import { SERVICE_ATTRIBUTION, type EstimatePdfView } from "./pdf-view";
 
 /**
- * The only module that imports @react-pdf/renderer. Everything above it works
- * with the plain view model, so the layout stays replaceable and the routes
- * never depend on the PDF library.
- *
- * Fonts are committed in assets/fonts and copied into the runtime image; the
- * directory can be overridden with PDF_FONT_DIR for tests or a different
- * deployment layout.
+ * The only estimate module that lays out @react-pdf/renderer. Everything above
+ * it works with the plain view model, so the layout stays replaceable and the
+ * routes never depend on the PDF library.
  */
-export const PDF_FONT_FAMILY = "NotoSans";
-export const PDF_FONT_DIR = resolve(process.env.PDF_FONT_DIR ?? "assets/fonts");
-
-Font.register({
-  family: PDF_FONT_FAMILY,
-  fonts: [
-    {
-      src: resolve(PDF_FONT_DIR, "NotoSans-Regular.ttf"),
-      fontWeight: "normal",
-    },
-    { src: resolve(PDF_FONT_DIR, "NotoSans-Bold.ttf"), fontWeight: "bold" },
-  ],
-});
-
-// Cyrillic words are not hyphenated by the default callback, and a single very
-// long word would overflow a cell. Split only words that cannot fit the widest
-// column; normal words stay whole.
-Font.registerHyphenationCallback((word) => {
-  if (word.length <= 24) return [word];
-
-  const chunks: string[] = [];
-
-  for (let index = 0; index < word.length; index += 24) {
-    chunks.push(word.slice(index, index + 24));
-  }
-
-  return chunks;
-});
-
+export { PDF_FONT_DIR, PDF_FONT_FAMILY };
 const styles = StyleSheet.create({
   page: {
     fontFamily: PDF_FONT_FAMILY,
