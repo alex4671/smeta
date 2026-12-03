@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   blob,
+  type AnySQLiteColumn,
   index,
   integer,
   sqliteTable,
@@ -223,5 +224,87 @@ export const workMaterial = sqliteTable(
       table.materialPriceItemId,
     ),
     index("work_material_workId_idx").on(table.workPriceItemId, table.position),
+  ],
+);
+
+/**
+ * A reusable set of lines — «ванная под ключ» — that can be inserted into any
+ * estimate in one action. The package is a template, not a live reference: a
+ * line snapshots the name, unit, client price, purchase cost, norm, waste and
+ * visibility from the catalogue (or from the estimate it was saved from), and
+ * keeps only a nullable link to the price item.
+ *
+ * Changing a price item, archiving it or deleting it therefore never rewrites
+ * the package, and inserting a package never reads the current catalogue
+ * price. Inserted estimate lines are new rows with new identifiers, so editing
+ * a package after insertion leaves every estimate that already used it alone.
+ */
+export const pricePackage = sqliteTable(
+  "price_package",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Optional human note shown on the package page and in the picker. */
+    description: text("description").default("").notNull(),
+    /** Free text grouping, like a price item's category. */
+    category: text("category").default("").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    index("price_package_userId_createdAt_idx").on(
+      table.userId,
+      table.createdAt,
+    ),
+    index("price_package_userId_category_idx").on(table.userId, table.category),
+  ],
+);
+
+export const pricePackageItem = sqliteTable(
+  "price_package_item",
+  {
+    id: text("id").primaryKey(),
+    packageId: text("package_id")
+      .notNull()
+      .references(() => pricePackage.id, { onDelete: "cascade" }),
+    /**
+     * The catalogue position the line came from. Null after the position is
+     * deleted; the snapshot below still inserts correctly.
+     */
+    priceItemId: text("price_item_id").references(() => priceItem.id, {
+      onDelete: "set null",
+    }),
+    /**
+     * A material line points at the work line it belongs to inside the same
+     * package, so insertion can rebuild the parent link with the new ids.
+     */
+    parentItemId: text("parent_item_id").references(
+      (): AnySQLiteColumn => pricePackageItem.id,
+      { onDelete: "set null" },
+    ),
+    /** work | material | free, matching the estimate line it becomes. */
+    kind: text("kind").default("work").notNull(),
+    name: text("name").notNull(),
+    unit: text("unit").notNull(),
+    quantityMilli: integer("quantity_milli").default(0).notNull(),
+    unitPriceMinor: integer("unit_price_minor").default(0).notNull(),
+    costPriceMinor: integer("cost_price_minor").default(0).notNull(),
+    normQuantityMilli: integer("norm_quantity_milli").default(0).notNull(),
+    wasteBasisPoints: integer("waste_basis_points").default(0).notNull(),
+    clientVisible: integer("client_visible", { mode: "boolean" })
+      .default(true)
+      .notNull(),
+    position: integer("position").default(0).notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("price_package_item_packageId_idx").on(
+      table.packageId,
+      table.position,
+    ),
+    index("price_package_item_priceItemId_idx").on(table.priceItemId),
   ],
 );

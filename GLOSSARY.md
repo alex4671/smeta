@@ -199,6 +199,21 @@ work price looks. Owned by the `work_material` table in
 `app/lib/db/price-list-schema.ts` and by `insertPriceItemLine` and
 `attachMaterialToItem` in `app/lib/estimates/estimates.server.ts`.
 
+## Work package
+
+A reusable named set of lines — «ванная под ключ» — that can be saved from a
+section or selected lines of an estimate and inserted into another estimate in
+one transaction. Each package line snapshots the name, unit, client price,
+purchase cost, norm, waste and client visibility it had when saved, and keeps a
+nullable link to the price item; archiving or repricing the catalogue position
+therefore never changes the package. Insertion creates new estimate lines with
+new identifiers and rebuilds work-material parent links, using the package
+snapshot rather than the current catalogue price, and never mutates the
+package. Editing a package after insertion leaves every estimate that already
+used it untouched. The free estimate limit guards creation only, not insertion.
+Owned by `app/lib/price-list/packages.server.ts` and the
+`price_package`/`price_package_item` tables.
+
 ## Estimate template
 
 A fixed set of sections and sample lines — «Ремонт квартиры», «Санузел»,
