@@ -285,8 +285,15 @@
     {
       "idx": 40,
       "version": "6",
-      "when": 1796324370339,
-      "tag": "0040_ticket-32-schedule-tasks",
+      "when": 1796324166227,
+      "tag": "0040_ticket-33-procurement",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1796324742943,
+      "tag": "0041_ticket-32-schedule-tasks",
       "breakpoints": true
     }
   ]
