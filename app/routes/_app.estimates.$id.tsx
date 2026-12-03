@@ -37,6 +37,8 @@ import { EstimateVersionsPanel } from "../components/estimate/EstimateVersionsPa
 import { ShareLinkPanel } from "../components/estimate/ShareLinkPanel";
 import { EstimateDeleteButton } from "../components/EstimateDeleteButton";
 import { EstimatePaywall } from "../components/EstimatePaywall";
+import { PricePackagePicker } from "../components/estimate/PricePackagePicker";
+import { SaveAsPackagePanel } from "../components/estimate/SaveAsPackagePanel";
 import { Notification } from "../components/Notification";
 import { requireUser } from "../lib/auth/session.server";
 import { appLink } from "../lib/auth/urls";
@@ -107,10 +109,20 @@ import {
   uploadPhoto,
 } from "../lib/photos/photos.server";
 import {
+  PACKAGE_NAME_MAX,
+  parsePricePackageMeta,
+} from "../lib/price-list/package-inputs";
+import {
   isPriceItemKind,
   priceItemKindLabel,
 } from "../lib/price-list/price-items";
 import { listPriceItems } from "../lib/price-list/price-items.server";
+import {
+  createPricePackageFromItems,
+  createPricePackageFromSection,
+  insertPricePackage,
+  listPricePackages,
+} from "../lib/price-list/packages.server";
 import {
   computeEstimateMoney,
   materialQuantityMilli,
@@ -289,11 +301,12 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   // Another user's row and a missing row are deliberately the same answer.
   if (!estimate) notFound();
 
-  const [share, history, priceList, revisionEntries, photoRows] =
+  const [share, history, priceList, packageList, revisionEntries, photoRows] =
     await Promise.all([
       getShareLinkStatus(user.id, params.id),
       listHistorySuggestions(user.id),
       listPriceItems(user.id),
+      listPricePackages(user.id),
       listEstimateRevisions(user.id, params.id),
       listPhotosForEstimate(user.id, params.id),
     ]);
@@ -343,6 +356,23 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       category: item.category,
       priceLabel: formatRub(item.priceMinor),
       favorite: item.favorite,
+    })),
+    packages: packageList.map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+      description: entry.description,
+      category: entry.category,
+      lines: entry.items.map((line) => ({
+        id: line.id,
+        name: line.name,
+        unit: line.unit,
+        quantityLabel: formatQuantityMilli(line.quantityMilli),
+        priceLabel: formatRub(line.unitPriceMinor),
+        kindLabel: estimateItemKindLabel(
+          line.kind === "material" || line.kind === "free" ? line.kind : "work",
+        ),
+        archived: line.archived,
+      })),
     })),
     // The datalists read plain rows: the count is an internal detail of the
     // selection and never reaches the page.
@@ -412,6 +442,9 @@ const intentSchema = z.enum([
   "move-item",
   "duplicate-item",
   "insert-price-item",
+  "create-package-from-section",
+  "create-package-from-items",
+  "insert-price-package",
   "attach-material",
   "duplicate-estimate",
   "create-share-link",
@@ -641,6 +674,81 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       return ok("Позиция добавлена из прайса.");
     }
 
+    case "create-package-from-section": {
+      const sectionId = requiredId(formData, "sectionId");
+      const rawName = formData.get("name");
+      const name = typeof rawName === "string" ? rawName.trim() : "";
+
+      if (!sectionId) return badRequest("Не выбран раздел.");
+      if (name.length > PACKAGE_NAME_MAX) {
+        return badRequest(
+          `Название пакета не длиннее ${PACKAGE_NAME_MAX} символов.`,
+        );
+      }
+
+      // An empty name falls back to the section title inside the domain
+      // module, so the form does not need to guess which section is selected.
+      const packageId = await createPricePackageFromSection(
+        user.id,
+        params.id,
+        sectionId,
+        name,
+      );
+
+      if (!packageId) notFound();
+
+      return ok("Раздел сохранён как пакет.");
+    }
+
+    case "create-package-from-items": {
+      const parsed = parsePricePackageMeta(formData);
+      const itemIds = formData
+        .getAll("itemIds")
+        .filter((value): value is string => typeof value === "string");
+
+      if (!parsed.ok) return badRequest(parsed.error);
+      if (itemIds.length === 0)
+        return badRequest("Выберите хотя бы одну строку.");
+
+      const packageId = await createPricePackageFromItems(
+        user.id,
+        params.id,
+        itemIds,
+        parsed.value.name,
+      );
+
+      if (!packageId) notFound();
+
+      return ok("Выбранные строки сохранены как пакет.");
+    }
+
+    case "insert-price-package": {
+      const packageId = requiredId(formData, "packageId");
+      const sectionId = requiredId(formData, "sectionId");
+      const rawTitle = formData.get("newSectionTitle");
+      const newSectionTitle =
+        typeof rawTitle === "string" ? rawTitle.trim() : "";
+
+      if (!packageId) return badRequest("Не выбран пакет.");
+
+      const inserted = await insertPricePackage(
+        user.id,
+        params.id,
+        packageId,
+        sectionId
+          ? { sectionId }
+          : {
+              newSectionTitle:
+                newSectionTitle.length > 0 ? newSectionTitle : "Пакет работ",
+            },
+      );
+
+      if (!inserted) notFound();
+      if (!inserted.ok) return badRequest("В пакете нет строк.");
+
+      return ok("Пакет вставлен в смету.");
+    }
+
     case "attach-material": {
       const sectionId = requiredId(formData, "sectionId");
       const itemId = requiredId(formData, "itemId");
@@ -843,6 +951,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
     priceItems,
     revisions,
     photos,
+    packages,
   } = loaderData;
   const paywall = estimatePaywallFrom(actionData);
   const navigation = useNavigation();
@@ -866,6 +975,9 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
         intent === "rename-section" ||
         intent === "set-adjustment" ||
         intent === "insert-price-item" ||
+        intent === "create-package-from-section" ||
+        intent === "create-package-from-items" ||
+        intent === "insert-price-package" ||
         intent === "attach-material" ||
         intent === "restore-revision")
     );
@@ -1204,6 +1316,28 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
           )}
 
           <AddSectionForm action={actionPath} />
+
+          <PricePackagePicker
+            action={actionPath}
+            packages={packages}
+            sections={estimate.sections.map((section) => ({
+              id: section.id,
+              title: section.title,
+            }))}
+          />
+
+          <SaveAsPackagePanel
+            action={actionPath}
+            sections={estimate.sections.map((section) => ({
+              id: section.id,
+              title: section.title,
+              items: section.items.map((item) => ({
+                id: item.id,
+                name: item.name,
+                unit: item.unit,
+              })),
+            }))}
+          />
 
           <EstimatePhotosPanel
             action={actionPath}

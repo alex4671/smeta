@@ -180,6 +180,14 @@ export default function PriceList({
           <Group gap="sm" wrap="wrap">
             <Button
               component={Link}
+              to="/price-list/packages"
+              variant="default"
+              style={{ minHeight: 44 }}
+            >
+              Пакеты работ
+            </Button>
+            <Button
+              component={Link}
               to="/price-list/import"
               variant="default"
               style={{ minHeight: 44 }}
