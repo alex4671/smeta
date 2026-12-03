@@ -1560,6 +1560,14 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                 К списку
               </Button>
               <Button
+                component={Link}
+                to="/estimates/ai"
+                variant="light"
+                style={{ minHeight: 44 }}
+              >
+                Собрать смету с ИИ
+              </Button>
+              <Button
                 component="a"
                 href={pdfHref}
                 variant="default"

@@ -205,6 +205,14 @@ export default function Estimates({
               >
                 Создать из шаблона
               </Button>
+              <Button
+                component={Link}
+                to="/estimates/ai"
+                variant="light"
+                style={{ minHeight: 44 }}
+              >
+                Собрать смету с ИИ
+              </Button>
             </Group>
           ) : null}
         </Group>
@@ -466,6 +474,14 @@ export default function Estimates({
                     style={{ minHeight: 44 }}
                   >
                     Создать из шаблона
+                  </Button>
+                  <Button
+                    component={Link}
+                    to="/estimates/ai"
+                    variant="light"
+                    style={{ minHeight: 44 }}
+                  >
+                    Собрать смету с ИИ
                   </Button>
                 </Group>
               </Stack>
