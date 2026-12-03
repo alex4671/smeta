@@ -356,7 +356,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     paymentMilestones,
     payment: {
       enabled: paymentsEnabled,
-      configError,
+      configError:
+        configError ??
+        (revisionId
+          ? "Это ссылка на сохранённую версию сметы. Оплата доступна по текущей смете."
+          : null),
       payerEmailRequired,
       methodLabels: { card: "Оплатить картой", sbp: "Оплатить через СБП" },
       totalLabel: formatRub(money?.totalMinor ?? estimate.totalMinor),

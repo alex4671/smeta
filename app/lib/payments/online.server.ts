@@ -30,6 +30,7 @@ import {
 import { emitNotification } from "../notifications/outbox.server";
 import { formatRub, parseAmountMinor } from "../utils/money";
 import {
+  canPayEstimate,
   ESTIMATE_PAYMENT_CURRENCY,
   ESTIMATE_PAYMENT_PROVIDER,
   estimatePaymentStatusFromProvider,
@@ -215,17 +216,7 @@ export async function startOnlinePayment(
     .limit(1);
 
   if (!detail) return { ok: false, reason: "not_found" };
-  if (
-    !(
-      detail.status === "sent" ||
-      detail.status === "viewed" ||
-      detail.status === "approved" ||
-      detail.status === "in_progress" ||
-      detail.status === "completed"
-    )
-  ) {
-    return { ok: false, reason: "status" };
-  }
+  if (!canPayEstimate(detail.status)) return { ok: false, reason: "status" };
 
   const [milestone] = await db
     .select()
