@@ -15,15 +15,20 @@ import {
 } from "@mantine/core";
 import IconDownload from "@tabler/icons-react/icons/IconDownload";
 import IconPhone from "@tabler/icons-react/icons/IconPhone";
-import { data } from "react-router";
+import { data, redirect } from "react-router";
 
 import type { Route } from "./+types/s.$token";
 import { PublicApprovalPanel } from "../components/estimate/PublicApprovalPanel";
 import { actPeriodLabel, type ActDocumentSource } from "../lib/acts/act";
 import { getPublicActProgress } from "../lib/acts/acts.server";
+import { PublicPaymentPanel } from "../components/estimate/PublicPaymentPanel";
 import { PublicVariantSwitcher } from "../components/estimate/PublicVariantSwitcher";
 import { clientIp, consumeShareRateLimit } from "../lib/auth/rate-limit.server";
 import { appLink } from "../lib/auth/urls";
+import {
+  billingConfig,
+  checkoutConfigurationError,
+} from "../lib/billing/config.server";
 import {
   getApprovedApprovalForRevision,
   getLatestApprovedApproval,
@@ -44,7 +49,7 @@ import {
   type EstimatePdfView,
   type PdfEstimateSource,
 } from "../lib/estimates/pdf-view";
-import { resolveShareLink } from "../lib/estimates/share-token.server";
+import { resolveShareLinkDetails } from "../lib/estimates/share-token.server";
 import { recordShareView } from "../lib/estimates/share-view.server";
 import { applyPublicEstimateStatus } from "../lib/estimates/status.server";
 import {
@@ -61,6 +66,21 @@ import {
 } from "../lib/photos/photo-kind";
 import { listClientVisiblePhotos } from "../lib/photos/photos.server";
 import { emitNotification } from "../lib/notifications/outbox.server";
+import {
+  canPayEstimate,
+  parsePublicPaymentInput,
+  shareLinkAllowsPurpose,
+} from "../lib/payments/online";
+import {
+  refreshEstimateOnlinePayment,
+  startOnlinePayment,
+} from "../lib/payments/online.server";
+import { getEstimateMoney } from "../lib/payments/payments.server";
+import {
+  milestoneDerivedStatusLabel,
+  milestoneKindLabel,
+  paymentStatusLabel,
+} from "../lib/payments/schedule";
 import { getProfileForUser } from "../lib/profile/profile.server";
 import { isSameOriginRequest } from "../lib/security/same-origin.server";
 import { formatRuDate } from "../lib/utils/dates";
@@ -138,7 +158,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   if (!limit.allowed) throw tooManyRequests(limit.retryAfterSeconds);
 
-  const share = await resolveShareLink(params.token);
+  const share = await resolveShareLinkDetails(params.token);
 
   if (!share) notFound();
 
@@ -248,6 +268,69 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     photos: photos.filter((photo) => photo.kind === kind),
   })).filter((group) => group.photos.length > 0);
 
+  const money = await getEstimateMoney(share.userId, share.estimateId);
+  const paymentParam = new URL(request.url).searchParams.get("payment");
+  const selectedPayment = paymentParam
+    ? await refreshEstimateOnlinePayment(
+        share.userId,
+        share.estimateId,
+        paymentParam,
+      )
+    : null;
+  const allocationById = new Map(
+    (money?.allocations ?? []).map((entry) => [entry.id, entry] as const),
+  );
+  const pendingByMilestone = new Map<string, number>();
+
+  for (const payment of money?.payments ?? []) {
+    if (
+      payment.method === "online" &&
+      payment.status === "pending" &&
+      payment.milestoneId
+    ) {
+      pendingByMilestone.set(
+        payment.milestoneId,
+        (pendingByMilestone.get(payment.milestoneId) ?? 0) +
+          payment.amountMinor,
+      );
+    }
+  }
+
+  const configError = checkoutConfigurationError();
+  const paymentsEnabled =
+    configError === null &&
+    canPayEstimate(estimate.status) &&
+    // A version link shows an immutable document; its schedule is the live
+    // one, so taking money from that page would pay for a different offer.
+    revisionId === null &&
+    shareLinkAllowsPurpose(share.purpose, "payment");
+  const payerEmailRequired = billingConfig().fiscalMode === "provider";
+  const paymentMilestones = (money?.milestones ?? [])
+    .filter((milestone) => milestone.status !== "canceled")
+    .map((milestone) => {
+      const allocation = allocationById.get(milestone.id);
+      const allocatedMinor = allocation?.allocatedMinor ?? 0;
+      const remainingMinor = Math.max(
+        0,
+        (allocation?.remainingMinor ?? milestone.amountMinor) -
+          (pendingByMilestone.get(milestone.id) ?? 0),
+      );
+
+      return {
+        id: milestone.id,
+        kindLabel: milestoneKindLabel(milestone.kind),
+        amountLabel: formatRub(milestone.amountMinor),
+        paidLabel: formatRub(allocatedMinor),
+        remainingLabel: formatRub(remainingMinor),
+        remainingMinor,
+        dueDateLabel: formatRuDate(milestone.dueDate),
+        statusLabel: milestoneDerivedStatusLabel(
+          allocation?.status ?? "expected",
+        ),
+        pending: (pendingByMilestone.get(milestone.id) ?? 0) > 0,
+      };
+    });
+
   return {
     token: params.token,
     status: estimate.status,
@@ -306,6 +389,35 @@ export async function loader({ request, params }: Route.LoaderArgs) {
               pdfHref: "/s/" + params.token + "/acts/" + row.id + "/pdf",
             })),
           },
+    paymentMilestones,
+    payment: {
+      enabled: paymentsEnabled,
+      // The customer gets a plain sentence; the technical configuration error
+      // belongs on the owner's billing/settings page, not here.
+      configError: revisionId
+        ? "Это ссылка на сохранённую версию сметы. Оплата доступна по текущей смете."
+        : configError
+          ? "Исполнитель ещё не подключил онлайн-оплату. Свяжитесь с ним по телефону."
+          : null,
+      payerEmailRequired,
+      methodLabels: { card: "Оплатить картой", sbp: "Оплатить через СБП" },
+      totalLabel: formatRub(money?.totalMinor ?? estimate.totalMinor),
+      receivedLabel: formatRub(money?.summary.receivedMinor ?? 0),
+      debtLabel: formatRub(money?.summary.remainingDebtMinor ?? 0),
+      selected: selectedPayment
+        ? {
+            id: selectedPayment.id,
+            amountLabel: formatRub(selectedPayment.amountMinor),
+            status: selectedPayment.status,
+            statusLabel: paymentStatusLabel(selectedPayment.status),
+            paidAtLabel: formatRuDate(selectedPayment.paidAt),
+            refundedLabel:
+              selectedPayment.refundedMinor > 0
+                ? formatRub(selectedPayment.refundedMinor)
+                : null,
+          }
+        : null,
+    },
     clientName: estimate.clientName,
     clientPhone: estimate.clientPhone,
   };
@@ -331,17 +443,91 @@ export async function action({ request, params }: Route.ActionArgs) {
     });
   }
 
-  const limit = consumeShareRateLimit("action", request, params.token);
-
-  if (!limit.allowed) throw tooManyRequests(limit.retryAfterSeconds);
-
-  const share = await resolveShareLink(params.token);
+  const share = await resolveShareLinkDetails(params.token);
 
   if (!share) notFound();
 
   const formData = await request.formData();
+  const intent = formData.get("intent");
 
-  if (formData.get("intent") === "select-variant") {
+  if (intent === "pay") {
+    if (!shareLinkAllowsPurpose(share.purpose, "payment")) {
+      return data(
+        { error: "Эта ссылка не предназначена для оплаты." },
+        { status: 403 },
+      );
+    }
+
+    const paymentLimit = consumeShareRateLimit(
+      "payment",
+      request,
+      params.token,
+    );
+
+    if (!paymentLimit.allowed) {
+      throw tooManyRequests(paymentLimit.retryAfterSeconds);
+    }
+
+    const parsed = parsePublicPaymentInput(formData);
+
+    if (!parsed.ok) {
+      return data({ error: parsed.error }, { status: 400 });
+    }
+
+    const payment = await startOnlinePayment({
+      userId: share.userId,
+      estimateId: share.estimateId,
+      milestoneId: parsed.value.milestoneId,
+      amountMinor: parsed.value.amountMinor,
+      method: parsed.value.method,
+      payerEmail: parsed.value.payerEmail,
+      returnUrl: appLink("/s/" + params.token),
+    });
+
+    if (!payment.ok) {
+      switch (payment.reason) {
+        case "not_found":
+          notFound();
+        case "status":
+          return data(
+            {
+              error:
+                "Эта смета сейчас не принимает оплату. Свяжитесь с исполнителем.",
+            },
+            { status: 409 },
+          );
+        case "milestone_not_payable":
+          return data(
+            { error: "Этот этап уже оплачен или отменён." },
+            { status: 409 },
+          );
+        case "amount":
+          return data({ error: payment.error }, { status: 400 });
+        case "receipt":
+        case "provider":
+          return data({ error: payment.error }, { status: 409 });
+      }
+    }
+
+    if (!payment.confirmationUrl) {
+      return redirect("/s/" + params.token + "?payment=" + payment.paymentId);
+    }
+
+    return redirect(payment.confirmationUrl);
+  }
+
+  const limit = consumeShareRateLimit("action", request, params.token);
+
+  if (!limit.allowed) throw tooManyRequests(limit.retryAfterSeconds);
+
+  if (!shareLinkAllowsPurpose(share.purpose, "approval")) {
+    return data(
+      { error: "Эта ссылка не предназначена для согласования." },
+      { status: 403 },
+    );
+  }
+
+  if (intent === "select-variant") {
     const variant = formData.get("variant");
 
     if (!isBudgetVariant(variant)) {
@@ -475,6 +661,8 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
     estimate,
     photoGroups,
     acts,
+    paymentMilestones,
+    payment,
     clientName,
     clientPhone,
   } = loaderData;
@@ -754,6 +942,19 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
             </Group>
           </Stack>
         </Paper>
+
+        <PublicPaymentPanel
+          action={"/s/" + token}
+          enabled={payment.enabled}
+          configError={payment.configError}
+          payerEmailRequired={payment.payerEmailRequired}
+          methodLabels={payment.methodLabels}
+          totalLabel={payment.totalLabel}
+          receivedLabel={payment.receivedLabel}
+          debtLabel={payment.debtLabel}
+          milestones={paymentMilestones}
+          selectedPayment={payment.selected}
+        />
 
         <PublicApprovalPanel
           action={"/s/" + token}

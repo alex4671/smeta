@@ -145,6 +145,21 @@ export function isCountedPayment(status: unknown): boolean {
   return status === "succeeded";
 }
 
+/**
+ * What one receipt still contributes to the estimate. A refunded payment
+ * contributes nothing; a succeeded one contributes its amount minus whatever
+ * was returned. Clamping keeps a corrupt negative or oversized refund from
+ * turning into negative money.
+ */
+export function settledPaymentMinor(payment: SchedulePayment): number {
+  if (!isCountedPayment(payment.status)) return 0;
+
+  const amount = Math.max(0, payment.amountMinor);
+  const refunded = Math.max(0, payment.refundedMinor ?? 0);
+
+  return Math.max(0, amount - refunded);
+}
+
 export type MilestoneInput = {
   kind: MilestoneKind;
   amountMinor: number;
@@ -260,6 +275,18 @@ export type SchedulePayment = {
   paidAt: Date;
   status: string;
   method: string;
+  /**
+   * Money already returned against this receipt, in integer kopeck. A partial
+   * refund leaves the payment "succeeded" and only this amount stops counting;
+   * an omitted value is the common zero.
+   */
+  refundedMinor?: number;
+  /**
+   * The stage the customer chose to pay online. It is a preference, not a
+   * separate ledger: the payment pays this stage first and only the leftover
+   * falls through to the oldest stage. Manual entries leave it null.
+   */
+  milestoneId?: string | null;
 };
 
 export type AllocatedMilestone = {
@@ -379,33 +406,48 @@ export function allocatePayments(
   // oxlint-disable-next-line unicorn/no-array-sort
   settled.sort(comparePayments);
 
+  const need = new Map<string, number>();
   const allocated = new Map<string, number>();
-  let paymentIndex = 0;
-  let paymentLeft =
-    settled.length === 0 ? 0 : Math.max(0, settled[0].amountMinor);
 
   for (const milestone of active) {
-    let need = Math.max(0, milestone.amountMinor);
-    let received = 0;
+    need.set(milestone.id, Math.max(0, milestone.amountMinor));
+    allocated.set(milestone.id, 0);
+  }
 
-    while (need > 0 && paymentIndex < settled.length) {
-      if (paymentLeft <= 0) {
-        paymentIndex += 1;
-        paymentLeft =
-          paymentIndex < settled.length
-            ? Math.max(0, settled[paymentIndex].amountMinor)
-            : 0;
-        continue;
-      }
+  // Each payment pays its chosen stage first, then the oldest stage with a
+  // need left. A targeted online payment therefore reduces exactly the stage
+  // the customer saw, while an untargeted manual entry keeps the old
+  // earliest-first behaviour.
+  for (const payment of settled) {
+    let left = settledPaymentMinor(payment);
+    const preferred = payment.milestoneId
+      ? need.get(payment.milestoneId)
+      : undefined;
 
-      const take = Math.min(need, paymentLeft);
+    if (payment.milestoneId && preferred !== undefined && preferred > 0) {
+      const take = Math.min(preferred, left);
 
-      received += take;
-      need -= take;
-      paymentLeft -= take;
+      allocated.set(
+        payment.milestoneId,
+        (allocated.get(payment.milestoneId) ?? 0) + take,
+      );
+      need.set(payment.milestoneId, preferred - take);
+      left -= take;
     }
 
-    allocated.set(milestone.id, received);
+    for (const milestone of active) {
+      if (left <= 0) break;
+
+      const remaining = need.get(milestone.id) ?? 0;
+
+      if (remaining <= 0) continue;
+
+      const take = Math.min(remaining, left);
+
+      allocated.set(milestone.id, (allocated.get(milestone.id) ?? 0) + take);
+      need.set(milestone.id, remaining - take);
+      left -= take;
+    }
   }
 
   return milestones.map((milestone) => {
@@ -471,7 +513,7 @@ export function summarizeSchedule(input: {
   const receivedMinor = safeSum(
     input.payments
       .filter((entry) => isCountedPayment(entry.status))
-      .map((entry) => Math.max(0, entry.amountMinor)),
+      .map((entry) => settledPaymentMinor(entry)),
     "Received amount",
   );
   const scheduledMinor = safeSum(

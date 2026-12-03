@@ -467,6 +467,12 @@ export const shareLink = sqliteTable(
      * resolves, but its full URL cannot be reconstructed for a QR.
      */
     tokenFormat: text("token_format").default("legacy").notNull(),
+    /**
+     * What the link may be used for: all (the historic read/approve/pay
+     * link), view only, or payment only. Existing and default links are
+     * "all"; a narrower link is refused by the action it does not cover.
+     */
+    purpose: text("purpose").default("all").notNull(),
     createdAt: createdAt(),
     /** Null means the link never expires; an expired link reads as a 404. */
     expiresAt: timestamp("expires_at"),

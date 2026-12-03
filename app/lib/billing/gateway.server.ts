@@ -65,6 +65,11 @@ export type CreateInitialPaymentInput = CreatePaymentBaseInput & {
   returnUrl: string;
   /** Defaults to true: the initial payment is what stores the method. */
   savePaymentMethod?: boolean;
+  /**
+   * Preselect a method on the provider's page. A subscription stores a card,
+   * while a customer's estimate payment may choose a card form or an SBP QR.
+   */
+  paymentMethodType?: "bank_card" | "sbp";
 };
 
 export type CreateRenewalPaymentInput = CreatePaymentBaseInput & {
@@ -416,6 +421,10 @@ export async function createInitialPayment(
   };
 
   if (input.metadata) body.metadata = input.metadata;
+
+  if (input.paymentMethodType) {
+    body.payment_method_data = { type: input.paymentMethodType };
+  }
 
   const receipt = receiptPayload(input.receipt);
   if (receipt) body.receipt = receipt;
