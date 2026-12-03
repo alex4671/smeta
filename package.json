@@ -8,6 +8,7 @@
     "email:dev": "email dev --dir emails",
     "start": "node server.js",
     "typecheck": "react-router typegen && tsc",
+    "pretypecheck": "node scripts/clean-build.mjs",
     "lint": "oxlint --deny-warnings .",
     "lint:fix": "oxlint --fix .",
     "format": "oxfmt .",

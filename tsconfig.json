@@ -5,7 +5,14 @@
     "**/.client/**/*",
     ".react-router/types/**/*"
   ],
-  "exclude": ["build", "test-results", "playwright-report", "blob-report"],
+  "exclude": [
+    "build",
+    "build/**/*",
+    "**/build/**/*",
+    "test-results",
+    "playwright-report",
+    "blob-report"
+  ],
   "compilerOptions": {
     "allowJs": true,
     "lib": ["DOM", "DOM.Iterable", "ES2022"],
