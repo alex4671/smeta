@@ -33,4 +33,4 @@
   персистентность и проверки владения, brand в PDF. E2E: бренд на клиентской
   странице и в PDF без «Сделано в Смете», pending-домен с инструкцией,
   закрытый раздел на младшем тарифе.
-- **Миграция.** `0044_ticket-40-white-label.sql`. ADR — `docs/adr/0003-white-label.md`.
+- **Миграция.** `0045_ticket-40-white-label.sql`. ADR — `docs/adr/0003-white-label.md`.

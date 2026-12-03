@@ -24,6 +24,7 @@ import { ensureEstimateImportScheduler } from "../lib/ai/estimate-import-schedul
 import { ensureScheduleReminderScheduler } from "../lib/schedule/reminders.server";
 import { ensureFloorPlanScheduler } from "../lib/floor-plan/floor-plan-scheduler.server";
 import { ensureBillingScheduler } from "../lib/billing/scheduler.server";
+import { ensureWebhookScheduler } from "../lib/integrations/webhook-scheduler.server";
 import { ensureNotificationScheduler } from "../lib/notifications/scheduler.server";
 import { ensurePriceImportScheduler } from "../lib/price-list/import-scheduler.server";
 import { ensurePriceIndexScheduler } from "../lib/price-index/scheduler.server";
@@ -45,6 +46,8 @@ export function loader({ context }: Route.LoaderArgs) {
   ensureBillingScheduler();
   // The product outbox has its own clock, independent of billing.
   ensureNotificationScheduler();
+  // Outbound webhooks have their own clock too.
+  ensureWebhookScheduler();
   // The same lazy start for the import clock: a large price list is parsed and
   // written by the tick, never by the request that uploaded it.
   ensurePriceImportScheduler();
@@ -217,6 +220,20 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                   {workspace.roleLabel}
                 </Text>
               )}
+              {canManageSettings ? (
+                <Anchor
+                  component={Link}
+                  to="/integrations"
+                  fw={500}
+                  style={{
+                    minHeight: 44,
+                    display: "flex",
+                    alignItems: "center",
+                  }}
+                >
+                  Интеграции
+                </Anchor>
+              ) : null}
             </Group>
           </Group>
         </Container>

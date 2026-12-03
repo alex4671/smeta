@@ -10,6 +10,7 @@ import { sql } from "drizzle-orm";
 
 import { billingSchedulerStatus } from "../lib/billing/scheduler.server";
 import { db } from "../lib/db/db.server";
+import { webhookSchedulerStatus } from "../lib/integrations/webhook-scheduler.server";
 import { notificationSchedulerStatus } from "../lib/notifications/scheduler.server";
 import { priceIndexSchedulerStatus } from "../lib/price-index/scheduler.server";
 
@@ -26,6 +27,7 @@ export function loader() {
         status: "ok",
         billing: billingSchedulerStatus(),
         notifications: notificationSchedulerStatus(),
+        webhooks: webhookSchedulerStatus(),
         priceIndex: priceIndexSchedulerStatus(),
       },
       { headers: { "Cache-Control": "no-store" } },

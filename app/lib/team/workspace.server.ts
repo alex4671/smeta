@@ -29,6 +29,7 @@ const OWNER_ONLY_PREFIXES = [
   "/team",
   "/analytics",
   "/sales",
+  "/integrations",
 ] as const;
 
 /** Route words under a collection that are pages, not row ids. */
