@@ -797,6 +797,33 @@ normalized lines and the report, never the uploaded bytes, and is deleted after
 `app/lib/ai/audit.server.ts` (storage, quota and the provider call) and the
 `estimate_audit` table.
 
+## ИИ-импорт сметы
+
+One uploaded old estimate turned into a reviewed list of lines: name, unit,
+quantity and unit price. Only CSV and .xlsx are read; an old .xls, a PDF and a
+photo are refused with a sentence instead of a fake recognition. The AI seam
+receives only the header row — never the document rows, prices or a client's
+details — and returns column indexes; the server then reads every number from
+the user's own cells. Header labels are found by name, not position, so a
+title row above the table is tolerated, while a row with no known label is
+treated as data and never sent to the model.
+
+A preview row is `ok`, `duplicate` or `error`. A duplicate is either a
+catalogue position with the same owner, kind, normalized name and unit, or an
+earlier row in the same file; an error keeps its raw text and one plain
+reason. Only ticked rows are written, an error on a ticked row blocks the
+whole confirmation, and catalogue duplicates require an explicit skip or
+update when the price list is a target. The destinations are a new draft
+estimate, an existing draft estimate, the price list, or both; the same
+transaction writes them. The uploaded bytes are not stored: the job keeps the
+parsed rows, which are deleted on cancel, after a confirmed write, and after
+30 days. Each import is logged in `ai_call` with kind `estimate_import`,
+model, tokens, cost and whether it consumed `aiImportsPerMonth`; an
+unsupported format is refused before the provider and never charges the
+limit. Owned by `app/lib/ai/estimate-import.ts` (rules),
+`estimate-import.server.ts` (storage, quota and the write) and the
+`estimate_import_job`/`estimate_import_row` tables.
+
 ## Invoice
 
 One payment request issued from an estimate, optionally pinned to one immutable

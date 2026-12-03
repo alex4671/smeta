@@ -15,6 +15,7 @@ import type { Route } from "./+types/_app";
 import { SiteFooter } from "../components/SiteFooter";
 import { requiredAuth, requireUser } from "../lib/auth/session.server";
 import { ensureAuditScheduler } from "../lib/ai/audit-scheduler.server";
+import { ensureEstimateImportScheduler } from "../lib/ai/estimate-import-scheduler.server";
 import { ensureFloorPlanScheduler } from "../lib/floor-plan/floor-plan-scheduler.server";
 import { ensureBillingScheduler } from "../lib/billing/scheduler.server";
 import { ensureNotificationScheduler } from "../lib/notifications/scheduler.server";
@@ -44,6 +45,8 @@ export function loader({ context }: Route.LoaderArgs) {
   ensureAuditScheduler();
   // Floor plans are user data too: rows and files expire after 30 days.
   ensureFloorPlanScheduler();
+  // Old-estimate imports keep only parsed rows, and those also expire.
+  ensureEstimateImportScheduler();
 
   return requireUser(context);
 }

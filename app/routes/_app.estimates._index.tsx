@@ -215,6 +215,14 @@ export default function Estimates({
               </Button>
               <Button
                 component={Link}
+                to="/estimates/import"
+                variant="default"
+                style={{ minHeight: 44 }}
+              >
+                Импорт старой сметы
+              </Button>
+              <Button
+                component={Link}
                 to="/floor-plans"
                 variant="default"
                 style={{ minHeight: 44 }}
@@ -498,6 +506,14 @@ export default function Estimates({
                     style={{ minHeight: 44 }}
                   >
                     Собрать смету с ИИ
+                  </Button>
+                  <Button
+                    component={Link}
+                    to="/estimates/import"
+                    variant="default"
+                    style={{ minHeight: 44 }}
+                  >
+                    Импорт старой сметы
                   </Button>
                   <Button
                     component={Link}

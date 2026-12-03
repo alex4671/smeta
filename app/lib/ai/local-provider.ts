@@ -6,6 +6,7 @@
  * as a new position without a price. The same input always produces the same
  * output, so route and e2e tests never need a network or a model.
  */
+import { guessEstimateColumns } from "./estimate-import";
 import {
   AI_MAX_LINES,
   type AiAuditDocument,
@@ -428,6 +429,16 @@ export function localAudit(input: AiAuditDocument): AiAuditResponse {
   };
 }
 
+/**
+ * Label the header row with the same deterministic rules the importer uses.
+ * No data row is part of the input, so the local provider has nothing to leak.
+ */
+export function localEstimateColumns(
+  headers: readonly string[],
+): ReturnType<typeof guessEstimateColumns> {
+  return guessEstimateColumns(headers);
+}
+
 export function createLocalProvider(): AiProvider {
   return {
     id: "local",
@@ -452,5 +463,20 @@ export function createLocalProvider(): AiProvider {
       reason:
         "Локальный провайдер не читает фото и PDF. Введите комнаты вручную — загруженный файл останется справочником.",
     }),
+    // The local provider can label a text table honestly: it uses the same
+    // header hints as the parser and returns only column indexes.
+    parseEstimateFile: async (input) => {
+      const columns = guessEstimateColumns(input.headers);
+      const inputText = input.headers.join(" ");
+      const outputText = Object.values(columns).join(" ");
+
+      return {
+        columns,
+        usage: {
+          inputTokens: Math.ceil(inputText.length / 4),
+          outputTokens: Math.ceil(outputText.length / 4),
+        },
+      };
+    },
   };
 }
