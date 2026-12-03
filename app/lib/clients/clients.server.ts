@@ -6,10 +6,10 @@ import { db } from "../db/db.server";
 import { client, siteObject } from "../db/clients-schema";
 import { estimate } from "../db/estimates-schema";
 import {
-  clientDebtMinor,
   hasDuplicateName,
   isOpenEstimateStatus,
   normalizeClientName,
+  openDebtMinor,
   type ClientInput,
   type ObjectInput,
 } from "./clients";
@@ -17,6 +17,7 @@ import {
   listEstimateTotals,
   type EstimateTotalRow,
 } from "../estimates/estimate-totals.server";
+import { listPaymentTotalsByEstimate } from "../payments/payments.server";
 
 /**
  * Persistence and ownership for client and object cards.
@@ -90,14 +91,22 @@ function emptyStats(): Stats {
   };
 }
 
-function statsFor(entries: readonly EstimateTotalRow[]): Stats {
+function statsFor(
+  entries: readonly EstimateTotalRow[],
+  receivedByEstimate: ReadonlyMap<string, number>,
+): Stats {
   const stats = emptyStats();
 
   stats.estimateCount = entries.length;
   stats.openCount = entries.filter((entry) =>
     isOpenEstimateStatus(entry.status),
   ).length;
-  stats.debtMinor = clientDebtMinor(entries);
+  stats.debtMinor = openDebtMinor(
+    entries.map((entry) => ({
+      ...entry,
+      receivedMinor: receivedByEstimate.get(entry.id) ?? 0,
+    })),
+  );
 
   for (const entry of entries) {
     if (
@@ -195,10 +204,14 @@ export async function listClients(
 
   if (rows.length === 0) return [];
 
-  const byClient = groupTotals(await listEstimateTotals(userId));
+  const [totals, receivedByEstimate] = await Promise.all([
+    listEstimateTotals(userId),
+    listPaymentTotalsByEstimate(userId),
+  ]);
+  const byClient = groupTotals(totals);
 
   return rows.map((row) => {
-    const stats = statsFor(byClient.get(row.id) ?? []);
+    const stats = statsFor(byClient.get(row.id) ?? [], receivedByEstimate);
 
     return {
       id: row.id,
@@ -219,7 +232,7 @@ export async function getClientCard(
 
   if (!row) return null;
 
-  const [totals, objects, allClients] = await Promise.all([
+  const [totals, objects, allClients, receivedByEstimate] = await Promise.all([
     listEstimateTotals(userId),
     db
       .select({
@@ -236,6 +249,7 @@ export async function getClientCard(
       .select({ id: client.id, name: client.name, phone: client.phone })
       .from(client)
       .where(eq(client.userId, userId)),
+    listPaymentTotalsByEstimate(userId),
   ]);
 
   const entries = totals.filter((entry) => entry.clientId === clientId);
@@ -250,7 +264,7 @@ export async function getClientCard(
     phone: row.phone,
     note: row.note,
     nextAction: row.nextAction,
-    ...statsFor(entries),
+    ...statsFor(entries, receivedByEstimate),
     estimates: entries.map(cardEstimate),
     objects,
     similar,
@@ -440,7 +454,10 @@ export async function listObjects(
 
   if (rows.length === 0) return [];
 
-  const allTotals = await listEstimateTotals(userId);
+  const [allTotals, receivedByEstimate] = await Promise.all([
+    listEstimateTotals(userId),
+    listPaymentTotalsByEstimate(userId),
+  ]);
   const byObject = new Map<string, EstimateTotalRow[]>();
 
   for (const entry of allTotals) {
@@ -454,7 +471,7 @@ export async function listObjects(
 
   return rows.map((row) => ({
     ...row,
-    ...statsFor(byObject.get(row.id) ?? []),
+    ...statsFor(byObject.get(row.id) ?? [], receivedByEstimate),
   }));
 }
 
@@ -466,9 +483,10 @@ export async function getObjectCard(
 
   if (!row) return null;
 
-  const [totals, owner] = await Promise.all([
+  const [totals, owner, receivedByEstimate] = await Promise.all([
     listEstimateTotals(userId),
     row.clientId === null ? null : findOwnedClient(userId, row.clientId),
+    listPaymentTotalsByEstimate(userId),
   ]);
 
   const entries = totals.filter((entry) => entry.objectId === objectId);
@@ -480,7 +498,7 @@ export async function getObjectCard(
     clientId: row.clientId,
     clientName: owner?.name ?? null,
     note: row.note,
-    ...statsFor(entries),
+    ...statsFor(entries, receivedByEstimate),
     client: owner
       ? { id: owner.id, name: owner.name, phone: owner.phone }
       : null,

@@ -62,9 +62,9 @@ for identity and history, while the text is the document. Two cards with the
 same folded name are never merged automatically: the client list and card warn
 about similar names and leave the decision to the owner. Debt is derived from
 the totals of open estimates — `sent`, `viewed`, `approved` and
-`in_progress` — minus recorded payments, clamped at zero; payments do not
-exist yet (ticket 17), so the interim card states that the payment term is
-zero. The legacy migration creates one card per estimate from its text, never
+`in_progress` — minus the settled estimate payments tied to those estimates,
+clamped at zero; an overpayment on one estimate never turns another
+estimate's debt into a credit. The legacy migration creates one card per estimate from its text, never
 groups equal names and keeps the text columns untouched. Owned by
 `app/lib/clients/clients.ts` (rules), `clients.server.ts` (ownership and
 reads) and `app/lib/db/clients-schema.ts`; a foreign or missing card is the
@@ -161,6 +161,42 @@ the margin is the client total minus that cost. Only the owner sees cost and
 margin. Owned by `computeEstimateMoney` in `app/lib/estimates/totals.ts`;
 `computeEstimateDocument` remains the client-only arithmetic shared with the
 PDF and the public page.
+
+## Estimate payment
+
+One actual receipt of money from the contractor's customer, separate from a
+subscription payment: an amount in kopeck, the day it arrived, a method
+(`online`, `transfer`, `cash`, `other`), a status (`succeeded`, `pending`,
+`failed`, `refunded`), an optional comment and the provider reference for an
+online charge. A manual payment is written by the owner as `succeeded` in one
+transaction; the online case arrives through the provider webhook in ticket
+17, and the partial unique index on provider plus provider payment id makes a
+repeated delivery idempotent. Only a `succeeded` row is money received.
+Owned by `app/lib/payments/payments.server.ts` and the `estimate_payment`
+table; never touches an Entitlement.
+
+## Payment milestone
+
+One planned amount in an estimate's schedule: an advance, a stage or the final
+remainder, with an integer-kopeck amount, an expected date and an editorial
+status `planned` or `canceled`. Paid, partial and overdue are never stored:
+the schedule module allocates settled payments to active milestones by due
+date, earliest first, and compares the due day with the calendar day. The plan
+may add up to more or less than the estimate total; the signed discrepancy is
+shown and never blocks a payment. Owned by `app/lib/payments/schedule.ts` and
+the `estimate_payment_milestone` table.
+
+## Payment schedule
+
+The derived money view of one estimate: received (settled payments), expected
+(unpaid plan due today or later), overdue (unpaid plan past its due day),
+remaining debt (estimate total minus received, clamped at zero), overpayment
+(received above the total) and the signed plan-versus-estimate discrepancy.
+Every number is recomputed from the milestone and payment rows, so a payment,
+a corrected date or a canceled stage changes the view without a stored flag.
+The dashboard groups the same numbers by object and only counts expected,
+overdue and debt on estimates that are still open to the customer. Owned by
+`summarizeSchedule` in `app/lib/payments/schedule.ts`.
 
 ## Estimate revision
 

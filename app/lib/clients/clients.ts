@@ -66,6 +66,49 @@ export function clientDebtMinor(
   return Math.max(0, total - paymentsMinor);
 }
 
+/**
+ * The debt of one estimate after real payments: only an open estimate is
+ * owed, and a payment on it reduces the debt but never turns another
+ * estimate's debt into a credit. A negative per-estimate result is clamped.
+ */
+export function estimateDebtMinor(entry: {
+  status: unknown;
+  totalMinor: number;
+  receivedMinor?: number;
+}): number {
+  if (!isOpenEstimateStatus(entry.status)) return 0;
+
+  const received = entry.receivedMinor ?? 0;
+  const total = entry.totalMinor - received;
+
+  if (!Number.isSafeInteger(total)) {
+    throw new Error("Client debt is outside the safe integer range.");
+  }
+
+  return Math.max(0, total);
+}
+
+/** The card debt: the per-estimate debts summed, never an overpaid credit. */
+export function openDebtMinor(
+  entries: readonly {
+    status: unknown;
+    totalMinor: number;
+    receivedMinor?: number;
+  }[],
+): number {
+  let total = 0;
+
+  for (const entry of entries) {
+    total += estimateDebtMinor(entry);
+
+    if (!Number.isSafeInteger(total)) {
+      throw new Error("Client debt is outside the safe integer range.");
+    }
+  }
+
+  return total;
+}
+
 /** Trim, collapse inner spacing and fold case: the duplicate-name key. */
 export function normalizeClientName(name: string): string {
   return name.trim().replace(/\s+/gu, " ").toLowerCase();

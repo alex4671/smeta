@@ -187,7 +187,7 @@ export default function ObjectCard({
                 {object.debtLabel}
               </Text>
               <Text size="xs" c="dimmed">
-                Платежи пока не учитываются.
+                С учётом записанных платежей.
               </Text>
             </Stack>
           </Paper>

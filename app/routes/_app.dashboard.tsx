@@ -5,6 +5,7 @@ import type { Route } from "./+types/_app.dashboard";
 import { Notification } from "~/components/Notification";
 import { DemoResumeCard } from "~/components/onboarding/DemoResumeCard";
 import { OnboardingChecklist } from "~/components/onboarding/OnboardingChecklist";
+import { MoneyOverview } from "~/components/payments/MoneyOverview";
 import { TemplateStartCards } from "~/components/onboarding/TemplateStartCards";
 import { useUser } from "~/hooks/useUser";
 import { requireUser } from "~/lib/auth/session.server";
@@ -12,6 +13,8 @@ import { accountVerificationPhase } from "~/lib/auth/verification-phase";
 import { emailVerificationRequired } from "~/lib/auth/verification-policy.server";
 import { getEntitlements } from "~/lib/billing/entitlement.server";
 import { getOnboardingStatus } from "~/lib/onboarding/onboarding.server";
+import { getMoneyOverview } from "~/lib/payments/payments.server";
+import { formatRub } from "~/lib/utils/money";
 import { isSubmittingTo } from "~/lib/utils/forms";
 
 export function meta() {
@@ -28,14 +31,30 @@ export function meta() {
  */
 export async function loader({ context }: Route.LoaderArgs) {
   const user = requireUser(context);
-  const [entitlements, onboarding] = await Promise.all([
+  const [entitlements, onboarding, money] = await Promise.all([
     getEntitlements(user.id),
     getOnboardingStatus(user.id),
+    getMoneyOverview(user.id),
   ]);
 
   return {
     pro: entitlements.features.proWorkspace,
     onboarding,
+    money: {
+      receivedLabel: formatRub(money.totals.receivedMinor),
+      expectedLabel: formatRub(money.totals.expectedMinor),
+      overdueLabel: formatRub(money.totals.overdueMinor),
+      debtLabel: formatRub(money.totals.remainingDebtMinor),
+      groups: money.groups.map((group) => ({
+        id: group.objectId ?? "none",
+        name: group.objectName,
+        estimateCount: group.estimateCount,
+        receivedLabel: formatRub(group.receivedMinor),
+        expectedLabel: formatRub(group.expectedMinor),
+        overdueLabel: formatRub(group.overdueMinor),
+        debtLabel: formatRub(group.remainingDebtMinor),
+      })),
+    },
     verification: accountVerificationPhase(user, {
       verificationRequired: emailVerificationRequired,
     }),
@@ -126,6 +145,8 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
             </Stack>
           </Stack>
         </Paper>
+
+        <MoneyOverview money={loaderData.money} />
 
         <OnboardingChecklist status={loaderData.onboarding} />
 
