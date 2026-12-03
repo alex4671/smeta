@@ -363,6 +363,23 @@ export async function ownsEstimate(
   return Boolean(row);
 }
 
+/**
+ * Whether the AI draft flow created this estimate. It is a display marker for
+ * the editor; ownership is still checked, so a foreign row reads as false.
+ */
+export async function isAiGeneratedEstimate(
+  userId: string,
+  estimateId: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ aiGenerated: estimate.aiGenerated })
+    .from(estimate)
+    .where(and(eq(estimate.id, estimateId), eq(estimate.userId, userId)))
+    .limit(1);
+
+  return row?.aiGenerated ?? false;
+}
+
 /** The row's revision, used by the offline draft's conflict guard. */
 export async function getEstimateUpdatedAt(
   userId: string,

@@ -199,7 +199,16 @@ export async function recordAiCall(values: {
  */
 export async function runAiDraft(
   userId: string,
-  input: { description: string; answers: string },
+  input: {
+    description: string;
+    answers: string;
+    /**
+     * A one-shot channel such as Telegram cannot come back for answers, so its
+     * draft is final even when the provider still lists questions. A normal
+     * web pass leaves this false: the user answers first.
+     */
+    final?: boolean;
+  },
   deps: AiDraftDeps = {},
 ): Promise<AiDraftRun> {
   const description = input.description.trim();
@@ -243,7 +252,9 @@ export async function runAiDraft(
     const draft = mapDraftResponse(response, priceItems);
     const charged =
       draft.lines.length > 0 &&
-      (answers.length > 0 || draft.questions.length === 0);
+      (input.final === true ||
+        answers.length > 0 ||
+        draft.questions.length === 0);
     const config = aiConfig();
     const costMicros = aiCostMicros(response.usage, config);
 
@@ -352,7 +363,9 @@ export async function saveAiDraft(
         entitlements.limits.estimates,
       );
 
-      tx.insert(estimate).values({ id: estimateId, userId, title }).run();
+      tx.insert(estimate)
+        .values({ id: estimateId, userId, title, aiGenerated: true })
+        .run();
 
       const sections = new Map<string, { id: string; position: number }>();
       const positions = new Map<string, number>();

@@ -704,6 +704,24 @@ the linked user, and every estimate is read scoped to that user. A Telegram
 delivery with no linked chat is skipped as `not_linked` and is not retried.
 Owned by `app/lib/telegram/`.
 
+## Telegram draft
+
+A draft estimate created from one message in a linked Telegram chat. The bot
+sends the text through the same `runAiDraft` / `saveAiDraft` pipeline as the
+web form, with the owner's catalogue supplying every known price; an unknown
+line is created with price 0 and named as such in the reply. The pass is final
+even when the provider also lists questions, so it consumes one
+`aiDraftsPerMonth` unit. The estimate is an ordinary `draft` with
+`ai_generated` set, is never sent to the customer, and the bot replies with
+the editor link and a «проверьте» warning. A one-hour draft budget sits beside
+the per-minute chat limit. A `telegram_draft_request` row claims the Telegram
+update id before the model call and remembers a successful text hash for two
+minutes, so a replayed update or a pasted repeat returns the existing draft
+instead of creating a second one. Voice messages are refused with an honest
+"not supported yet" reply because no provider implements speech-to-text.
+Owned by `app/lib/telegram/draft.server.ts`, `webhook.server.ts` and the
+`telegram_draft_request` table.
+
 ## Transition
 
 A named move from one phase to another in response to an event that already

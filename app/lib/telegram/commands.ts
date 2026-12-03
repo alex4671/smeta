@@ -170,6 +170,7 @@ export function telegramWelcomeMessage(): string {
 
 export function telegramHelpMessage(): string {
   return (
+    "Пришлите описание объекта текстом — соберу черновик сметы по вашему прайсу.\n\n" +
     "Команды:\n" +
     "/pdf — прислать PDF сметы\n" +
     "/remind — подготовить напоминание заказчику\n" +
@@ -234,10 +235,97 @@ export function telegramNoShareLinkMessage(): string {
 }
 
 export function telegramUnknownMessage(): string {
+  return "Неизвестная команда.\n\n" + telegramHelpMessage();
+}
+
+export function telegramVoiceUnsupportedMessage(): string {
   return (
-    "Пока понимаю только команды.\n\n" +
-    telegramHelpMessage() +
-    "\n\nЧерновики из текста и голоса появятся позже."
+    "Голосовые сообщения пока не поддерживаются: в проекте нет распознавания речи. " +
+    "Пришлите описание объекта текстом — соберу черновик сметы по вашему прайсу."
+  );
+}
+
+export function telegramDraftCreatedMessage(input: {
+  title: string;
+  totalLabel: string;
+  url: string;
+  questions: readonly string[];
+  proposedCount: number;
+}): string {
+  const questions =
+    input.questions.length > 0
+      ? "\n\nУточните, если нужно:\n" +
+        input.questions
+          .map((question) => "— " + clamp(question, 300))
+          .join("\n")
+      : "";
+  const proposed =
+    input.proposedCount > 0
+      ? "\n\nНовых позиций без цены: " +
+        input.proposedCount +
+        ". Они добавлены с ценой 0 — укажите цену в приложении."
+      : "";
+
+  return (
+    "🤖 ИИ-черновик сметы готов: «" +
+    clamp(input.title, 120) +
+    "» на " +
+    input.totalLabel +
+    ".\n\n" +
+    "Это черновик: проверьте строки и цены. Заказчику ничего не отправлено.\n" +
+    input.url +
+    proposed +
+    questions
+  );
+}
+
+export function telegramDraftEmptyMessage(
+  questions: readonly string[],
+): string {
+  const list =
+    questions.length > 0
+      ? "\n\n" +
+        questions.map((question) => "— " + clamp(question, 300)).join("\n")
+      : "";
+
+  return (
+    "Не удалось выделить позиции из описания. Пришлите больше деталей: комнаты, площади, работы и материалы." +
+    list
+  );
+}
+
+export function telegramDraftQuotaMessage(input: { limit: number }): string {
+  return (
+    "Лимит ИИ-черновиков на этот месяц исчерпан: 0 из " +
+    input.limit +
+    ". Смету можно собрать вручную в редакторе или повысить тариф."
+  );
+}
+
+export function telegramDraftEstimateLimitMessage(limit: number): string {
+  return (
+    "На бесплатном тарифе можно создать до " +
+    limit +
+    " смет. Черновик не сохранён — удалите лишнюю смету или повысьте тариф."
+  );
+}
+
+export function telegramDraftRateLimitedMessage(): string {
+  return "Слишком много черновиков подряд. Подождите немного и пришлите описание ещё раз.";
+}
+
+export function telegramDraftDuplicateMessage(
+  estimateUrl: string | null,
+): string {
+  return estimateUrl
+    ? "Это описание уже обработано. Черновик здесь: " + estimateUrl
+    : "Это сообщение уже обрабатывается. Дождитесь ответа и не отправляйте его повторно.";
+}
+
+export function telegramDraftFailedMessage(): string {
+  return (
+    "Не удалось собрать черновик: сервис ИИ не ответил. Текст не сохранён — " +
+    "пришлите описание ещё раз через минуту."
   );
 }
 

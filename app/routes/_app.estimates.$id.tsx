@@ -78,6 +78,7 @@ import {
   duplicateItem,
   getEstimateForUser,
   getEstimateUpdatedAt,
+  isAiGeneratedEstimate,
   insertPriceItemLine,
   moveItem,
   readEstimateItemValues,
@@ -468,6 +469,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     actBasis,
     refundRows,
     materialActualRows,
+    aiGenerated,
   ] = await Promise.all([
     getShareLinkDetails(user.id, params.id),
     getShareViewSummary(user.id, params.id),
@@ -485,6 +487,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     getActBasis(user.id, params.id),
     listEstimateRefunds(user.id, params.id),
     listMaterialActuals(user.id, params.id),
+    isAiGeneratedEstimate(user.id, params.id),
   ]);
 
   if (!money) notFound();
@@ -505,6 +508,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   );
 
   return {
+    aiGenerated,
     clients,
     objects,
     variants: BUDGET_VARIANTS.map((variant) => ({
@@ -1725,6 +1729,7 @@ export default function EstimateEditor(props: Route.ComponentProps) {
 
 function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
   const {
+    aiGenerated,
     statusLabel,
     statusColor,
     approvals,
@@ -1984,6 +1989,15 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                 >
                   {statusLabel}
                 </Badge>
+                {aiGenerated ? (
+                  <Badge
+                    color="grape"
+                    variant="light"
+                    data-testid="estimate-ai-badge"
+                  >
+                    ИИ-черновик · проверьте
+                  </Badge>
+                ) : null}
                 <Text c="dimmed" size="sm">
                   {estimate.number ? `№ ${estimate.number} · ` : null}
                   {estimate.documentDate

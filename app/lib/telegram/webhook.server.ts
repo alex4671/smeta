@@ -2,6 +2,8 @@ import { timingSafeEqual } from "node:crypto";
 
 import { z } from "zod";
 
+import { runAiDraft, saveAiDraft } from "../ai/ai.server";
+import type { AiProvider } from "../ai/provider";
 import { clientIp, consumeRateLimit } from "../auth/rate-limit.server";
 import { appLink } from "../auth/urls";
 import {
@@ -18,6 +20,13 @@ import { telegramApi } from "./api.server";
 import {
   parseTelegramCallback,
   parseTelegramCommand,
+  telegramDraftCreatedMessage,
+  telegramDraftDuplicateMessage,
+  telegramDraftEmptyMessage,
+  telegramDraftEstimateLimitMessage,
+  telegramDraftFailedMessage,
+  telegramDraftQuotaMessage,
+  telegramDraftRateLimitedMessage,
   telegramEstimateKeyboard,
   telegramHelpMessage,
   telegramLinkFailureMessage,
@@ -30,9 +39,11 @@ import {
   telegramReminderPickerMessage,
   telegramStoppedMessage,
   telegramUnknownMessage,
+  telegramVoiceUnsupportedMessage,
   telegramWelcomeMessage,
 } from "./commands";
 import { telegramConfig, type TelegramConfig } from "./config.server";
+import { claimTelegramDraft, finishTelegramDraft } from "./draft.server";
 import {
   bindTelegramChat,
   getTelegramLinkForChat,
@@ -66,6 +77,8 @@ export type TelegramWebhookDependencies = {
   api?: TelegramApi;
   now?: () => Date;
   sendPdf?: TelegramPdfSender;
+  /** Fake or real model; the webhook never reaches a network in tests. */
+  provider?: AiProvider;
 };
 
 const MAX_BODY_BYTES = 128 * 1024;
@@ -81,6 +94,10 @@ type LogEvent =
   | "telegram.pdf.sent"
   | "telegram.pdf.failed"
   | "telegram.reminder.ready"
+  | "telegram.draft.created"
+  | "telegram.draft.duplicate"
+  | "telegram.draft.failed"
+  | "telegram.draft.voice_unsupported"
   | "telegram.rate_limited"
   | "telegram.update.failed";
 
@@ -104,12 +121,23 @@ const chatSchema = z
 
 const messageSchema = z
   .object({
+    message_id: z.number().int().optional(),
     from: z
       .object({ username: z.string().optional() })
       .passthrough()
       .optional(),
     chat: chatSchema,
     text: z.string().max(4096).optional(),
+    // Voice is accepted as a shape but not transcribed: no provider in the
+    // project reads audio, so the bot says so instead of inventing a text.
+    voice: z
+      .object({
+        file_id: z.string(),
+        duration: z.number().optional(),
+        mime_type: z.string().optional(),
+      })
+      .passthrough()
+      .optional(),
   })
   .passthrough();
 
@@ -140,6 +168,7 @@ type HandlerContext = {
   api: TelegramApi;
   now: Date;
   sendPdf: TelegramPdfSender;
+  provider?: AiProvider;
   config: TelegramConfig;
 };
 
@@ -197,6 +226,28 @@ function chatRateLimited(
 
   if (!result.allowed) {
     log("telegram.rate_limited", { scope: "chat" });
+  }
+
+  return !result.allowed;
+}
+
+/**
+ * A draft spends a model call and an estimate, so it has a slower budget than
+ * an ordinary command. Exceeding it is a named reply, never a silent drop.
+ */
+function draftRateLimited(
+  chatId: string,
+  config: TelegramConfig,
+  now: Date,
+): boolean {
+  const result = consumeRateLimit(
+    "telegram:draft:" + chatId,
+    { limit: config.draftsPerHour, windowMs: 60 * 60_000 },
+    now.getTime(),
+  );
+
+  if (!result.allowed) {
+    log("telegram.rate_limited", { scope: "draft" });
   }
 
   return !result.allowed;
@@ -291,15 +342,226 @@ async function sendEstimatePicker(
   });
 }
 
+async function handleVoice(
+  context: HandlerContext,
+  chatId: string,
+): Promise<void> {
+  const link = await getTelegramLinkForChat(chatId);
+
+  if (!link) {
+    await context.api.sendMessage({
+      chatId,
+      text: telegramNotLinkedMessage(),
+    });
+    return;
+  }
+
+  // No provider in the project implements speech-to-text. Saying so is the
+  // honest answer; a fake recognition would put invented work into a draft.
+  log("telegram.draft.voice_unsupported", { userId: link.userId });
+  await context.api.sendMessage({
+    chatId,
+    text: telegramVoiceUnsupportedMessage(),
+  });
+}
+
+async function handleDraftText(
+  context: HandlerContext,
+  message: TelegramMessage,
+  updateId: number,
+  text: string,
+): Promise<void> {
+  const chatId = message.chat.id;
+  const link = await getTelegramLinkForChat(chatId);
+
+  if (!link) {
+    await context.api.sendMessage({
+      chatId,
+      text: telegramNotLinkedMessage(),
+    });
+    return;
+  }
+
+  if (draftRateLimited(chatId, context.config, context.now)) {
+    await context.api.sendMessage({
+      chatId,
+      text: telegramDraftRateLimitedMessage(),
+    });
+    return;
+  }
+
+  const claim = await claimTelegramDraft({
+    userId: link.userId,
+    chatId,
+    updateId,
+    messageId: message.message_id ?? updateId,
+    text,
+    now: context.now,
+  });
+
+  if (!claim.ok) {
+    log("telegram.draft.duplicate", {
+      userId: link.userId,
+      reason: claim.reason,
+    });
+    await context.api.sendMessage({
+      chatId,
+      text: telegramDraftDuplicateMessage(
+        claim.estimateId ? appLink("/estimates/" + claim.estimateId) : null,
+      ),
+    });
+    return;
+  }
+
+  try {
+    const result = await runAiDraft(
+      link.userId,
+      { description: text.slice(0, 4_000), answers: "", final: true },
+      context.provider ? { provider: context.provider } : {},
+    );
+
+    if (!result.ok) {
+      await finishTelegramDraft({
+        requestId: claim.requestId,
+        status:
+          result.reason === "quota"
+            ? "quota"
+            : result.reason === "invalid"
+              ? "empty"
+              : "failed",
+        now: context.now,
+      });
+
+      const reply =
+        result.reason === "quota"
+          ? telegramDraftQuotaMessage(result.quota)
+          : result.reason === "invalid"
+            ? result.message
+            : telegramDraftFailedMessage();
+
+      await context.api.sendMessage({ chatId, text: reply });
+      return;
+    }
+
+    if (result.draft.lines.length === 0) {
+      await finishTelegramDraft({
+        requestId: claim.requestId,
+        status: "empty",
+        now: context.now,
+      });
+      await context.api.sendMessage({
+        chatId,
+        text: telegramDraftEmptyMessage(result.draft.questions),
+      });
+      return;
+    }
+
+    const saved = await saveAiDraft(link.userId, {
+      title: result.draft.title,
+      lines: result.draft.lines.map((line) => ({
+        priceItemId: line.priceItemId,
+        kind: line.kind,
+        name: line.name,
+        unit: line.unit,
+        quantityMilli: line.quantityMilli,
+        unitPriceMinor: line.priceMinor ?? 0,
+        section: line.section,
+      })),
+    });
+
+    if (!saved.ok) {
+      await finishTelegramDraft({
+        requestId: claim.requestId,
+        status: saved.reason === "limit" ? "limit" : "empty",
+        now: context.now,
+      });
+
+      await context.api.sendMessage({
+        chatId,
+        text:
+          saved.reason === "limit"
+            ? telegramDraftEstimateLimitMessage(saved.access?.limit ?? 3)
+            : telegramDraftEmptyMessage([]),
+      });
+      return;
+    }
+
+    const estimate = await getEstimateForUser(link.userId, saved.estimateId);
+
+    await finishTelegramDraft({
+      requestId: claim.requestId,
+      status: "created",
+      estimateId: saved.estimateId,
+      now: context.now,
+    });
+
+    const proposedCount = result.draft.lines.filter(
+      (line) => line.source === "proposed",
+    ).length;
+
+    log("telegram.draft.created", {
+      userId: link.userId,
+      estimateId: saved.estimateId,
+      proposedCount,
+    });
+
+    await context.api.sendMessage({
+      chatId,
+      text: telegramDraftCreatedMessage({
+        title: estimate?.title ?? result.draft.title,
+        totalLabel: formatRub(estimate?.totalMinor ?? 0),
+        url: appLink("/estimates/" + saved.estimateId),
+        questions: result.draft.questions,
+        proposedCount,
+      }),
+    });
+  } catch (error) {
+    log("telegram.draft.failed", {
+      userId: link.userId,
+      reason: error instanceof Error ? error.name : "unknown",
+    });
+    await finishTelegramDraft({
+      requestId: claim.requestId,
+      status: "failed",
+      now: context.now,
+    }).catch(() => undefined);
+    await context.api.sendMessage({
+      chatId,
+      text: telegramDraftFailedMessage(),
+    });
+  }
+}
+
 async function handleMessage(
   context: HandlerContext,
   message: TelegramMessage,
+  updateId: number,
 ): Promise<void> {
   const chatId = message.chat.id;
 
   if (chatRateLimited(chatId, context.config, context.now)) return;
 
-  const command = parseTelegramCommand(message.text);
+  const text = (message.text ?? "").trim();
+
+  if (text.length === 0) {
+    if (message.voice) {
+      await handleVoice(context, chatId);
+      return;
+    }
+
+    await context.api.sendMessage({
+      chatId,
+      text: telegramUnknownMessage(),
+    });
+    return;
+  }
+
+  if (!text.startsWith("/")) {
+    await handleDraftText(context, message, updateId, text);
+    return;
+  }
+
+  const command = parseTelegramCommand(text);
 
   switch (command.kind) {
     case "start":
@@ -536,12 +798,13 @@ export async function handleTelegramWebhook(
     api: dependencies.api ?? telegramApi(),
     now,
     sendPdf: dependencies.sendPdf ?? defaultSendPdf,
+    provider: dependencies.provider,
     config,
   };
 
   try {
     if (update.data.message) {
-      await handleMessage(context, update.data.message);
+      await handleMessage(context, update.data.message, update.data.update_id);
     } else if (update.data.callback_query) {
       await handleCallback(context, update.data.callback_query);
     } else {
