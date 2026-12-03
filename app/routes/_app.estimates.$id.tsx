@@ -36,6 +36,7 @@ import { EstimateMetaForm } from "../components/estimate/EstimateMetaForm";
 import { EstimateApprovalPanel } from "../components/estimate/EstimateApprovalPanel";
 import { EstimateActsPanel } from "../components/estimate/EstimateActsPanel";
 import { EstimateInvoicesPanel } from "../components/estimate/EstimateInvoicesPanel";
+import { EstimateMaterialFactsPanel } from "../components/estimate/EstimateMaterialFactsPanel";
 import { EstimatePaymentsPanel } from "../components/estimate/EstimatePaymentsPanel";
 import { EstimatePhotosPanel } from "../components/estimate/EstimatePhotosPanel";
 import { EstimateSectionCard } from "../components/estimate/EstimateSectionCard";
@@ -87,6 +88,15 @@ import {
   updateEstimateMeta,
   updateEstimateTerms,
 } from "../lib/estimates/estimates.server";
+import {
+  computeEstimateMargin,
+  parseMaterialActualInput,
+} from "../lib/estimates/margin";
+import {
+  addMaterialActual,
+  deleteMaterialActual,
+  listMaterialActuals,
+} from "../lib/estimates/material-actuals.server";
 import { collectUnitOptions } from "../lib/estimates/history";
 import { REVISION_LABEL_MAX } from "../lib/estimates/revisions";
 import {
@@ -457,6 +467,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     invoiceRows,
     actBasis,
     refundRows,
+    materialActualRows,
   ] = await Promise.all([
     getShareLinkDetails(user.id, params.id),
     getShareViewSummary(user.id, params.id),
@@ -473,10 +484,25 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     listInvoices(user.id, params.id),
     getActBasis(user.id, params.id),
     listEstimateRefunds(user.id, params.id),
+    listMaterialActuals(user.id, params.id),
   ]);
 
   if (!money) notFound();
   if (!actBasis) notFound();
+
+  const materialLines = estimate.sections.flatMap((section) =>
+    section.items.filter((item) => item.kind === "material"),
+  );
+  const materialLineById = new Map(
+    materialLines.map((item) => [item.id, item] as const),
+  );
+  const materialMargin = computeEstimateMargin(
+    estimate,
+    materialActualRows.map((row) => ({
+      itemId: row.itemId,
+      amountMinor: row.amountMinor,
+    })),
+  );
 
   return {
     clients,
@@ -732,6 +758,73 @@ export async function loader({ params, context }: Route.LoaderArgs) {
             : ("under" as const),
       },
     },
+    materialFacts: {
+      todayInput: formatDateInput(new Date()),
+      hasFacts: materialActualRows.length > 0,
+      /** Cost minus plan; the optimistic total adds it to the plan cost. */
+      varianceMinor: materialMargin.varianceMinor,
+      summary: {
+        clientTotalLabel: formatRub(materialMargin.clientTotalMinor),
+        planCostLabel: formatRub(materialMargin.planCostMinor),
+        materialPlanLabel: formatRub(materialMargin.materialPlanMinor),
+        factCostLabel: formatRub(materialMargin.factCostMinor),
+        costLabel: formatRub(materialMargin.costMinor),
+        marginLabel: formatRub(materialMargin.marginMinor),
+        marginAbsLabel: formatRub(Math.abs(materialMargin.marginMinor)),
+        negative: materialMargin.marginMinor < 0,
+        factOverPlan:
+          materialMargin.factCostMinor > materialMargin.materialPlanMinor,
+        factVsPlanLabel: formatRub(
+          Math.abs(
+            materialMargin.factCostMinor - materialMargin.materialPlanMinor,
+          ),
+        ),
+      },
+      formLines: materialLines.map((item) => ({
+        id: item.id,
+        name: item.name,
+        unit: item.unit,
+        variantGroupLabel: variantGroupLabel(item.variantGroup),
+        includedInVariant: item.includedInVariant,
+      })),
+      lines: materialMargin.lines.map((line) => {
+        const item = materialLineById.get(line.itemId);
+
+        return {
+          id: line.itemId,
+          name: item?.name ?? "Материал",
+          unit: item?.unit ?? "",
+          variantGroupLabel: variantGroupLabel(item?.variantGroup ?? null),
+          includedInVariant: line.includedInVariant,
+          plannedLabel: formatRub(line.plannedCostMinor),
+          actualLabel: line.actualMinor > 0 ? formatRub(line.actualMinor) : "—",
+          actualMinor: line.actualMinor,
+          varianceLabel:
+            line.actualMinor > 0
+              ? formatRub(Math.abs(line.varianceMinor))
+              : null,
+          factOverPlan: line.actualMinor > line.plannedCostMinor,
+          factUnderPlan: line.actualMinor < line.plannedCostMinor,
+        };
+      }),
+      rows: materialActualRows.map((row) => ({
+        id: row.id,
+        amountInput: formatRublesInput(row.amountMinor),
+        amountLabel: formatRub(row.amountMinor),
+        spentAtInput: formatDateInput(row.spentAt),
+        spentAtLabel: formatRuDate(row.spentAt),
+        supplier: row.supplier,
+        comment: row.comment,
+        itemLabel:
+          row.itemId === null
+            ? "По смете"
+            : (materialLineById.get(row.itemId)?.name ?? "Материал"),
+        includedInVariant:
+          row.itemId === null
+            ? true
+            : (materialLineById.get(row.itemId)?.includedInVariant ?? false),
+      })),
+    },
     invoices: invoiceRows.map((row) => {
       const snapshot = parseInvoiceSnapshot(row.snapshot);
 
@@ -831,6 +924,8 @@ const intentSchema = z.enum([
   "delete-milestone",
   "add-payment",
   "refund-payment",
+  "add-material-fact",
+  "delete-material-fact",
   "delete-payment",
   "issue-invoice",
   "cancel-invoice",
@@ -1529,6 +1624,37 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       return ok("Платёж удалён.");
     }
 
+    case "add-material-fact": {
+      const parsed = parseMaterialActualInput(formData);
+
+      if (!parsed.ok) return badRequest(parsed.error);
+
+      const added = await addMaterialActual(user.id, params.id, parsed.value);
+
+      if (!added.ok) {
+        if (added.reason === "not_material") {
+          return badRequest(
+            "Факт можно записать только на материал или на смету целиком.",
+          );
+        }
+
+        notFound();
+      }
+
+      return ok("Факт расхода записан.");
+    }
+
+    case "delete-material-fact": {
+      const actualId = requiredId(formData, "actualId");
+
+      if (!actualId) return badRequest("Не выбран факт расхода.");
+      if (!(await deleteMaterialActual(user.id, params.id, actualId))) {
+        notFound();
+      }
+
+      return ok("Факт расхода удалён.");
+    }
+
     case "issue-invoice": {
       const parsed = parseInvoiceIssueInput(formData);
 
@@ -1616,6 +1742,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
     clients,
     objects,
     money,
+    materialFacts,
     invoices,
     invoiceDefaults,
     actBasis,
@@ -1658,7 +1785,9 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
         intent === "refund-payment" ||
         intent === "delete-payment" ||
         intent === "issue-invoice" ||
-        intent === "issue-act")
+        intent === "issue-act" ||
+        intent === "add-material-fact" ||
+        intent === "delete-material-fact")
     );
   });
   const [drafts, setDrafts] = useState<Record<string, ItemNumberDraft>>({});
@@ -1773,6 +1902,13 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
   }
 
   const totalLabel = formatRub(totals.totalMinor);
+
+  // The plan follows the drafts as before; the recorded facts only move it by
+  // the variance the server already knows. When the save lands, the loader
+  // sends the exact plan again, so the two views converge.
+  const factCostMinor = totals.costMinor + materialFacts.varianceMinor;
+  const marginMinor = totals.totalMinor - factCostMinor;
+  const marginNegative = marginMinor < 0;
 
   // The offline copy compares form strings, so it is built from the same
   // values the inputs render, not from the integer columns.
@@ -1967,12 +2103,33 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                 </Text>
               </Group>
               <Group justify="space-between" gap="md" wrap="wrap">
-                <Text c="dimmed">Себестоимость</Text>
-                <Text fw={600}>{formatRub(totals.costMinor)}</Text>
+                <Text c="dimmed">Себестоимость по плану</Text>
+                <Text fw={600} data-testid="estimate-plan-cost">
+                  {formatRub(totals.costMinor)}
+                </Text>
               </Group>
+              {materialFacts.hasFacts ? (
+                <Group justify="space-between" gap="md" wrap="wrap">
+                  <Text c="dimmed">Себестоимость с фактом</Text>
+                  <Text fw={600}>{formatRub(factCostMinor)}</Text>
+                </Group>
+              ) : null}
               <Group justify="space-between" gap="md" wrap="wrap">
-                <Text c="dimmed">Маржа</Text>
-                <Text fw={600}>{formatRub(totals.marginMinor)}</Text>
+                <Group gap="xs" wrap="wrap">
+                  <Text c={marginNegative ? "red" : "dimmed"}>Маржа</Text>
+                  {marginNegative ? (
+                    <Badge color="red" variant="light">
+                      Отрицательная
+                    </Badge>
+                  ) : null}
+                </Group>
+                <Text
+                  fw={600}
+                  c={marginNegative ? "red" : undefined}
+                  data-testid="estimate-margin"
+                >
+                  {formatRub(marginMinor)}
+                </Text>
               </Group>
               <Text size="xs" c="dimmed">
                 Себестоимость и маржа видны только вам. Скрытые от клиента
@@ -2095,6 +2252,16 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
             refunds={money.refunds}
             summary={money.summary}
             todayInput={money.todayInput}
+          />
+
+          <EstimateMaterialFactsPanel
+            action={actionPath}
+            todayInput={materialFacts.todayInput}
+            hasFacts={materialFacts.hasFacts}
+            summary={materialFacts.summary}
+            formLines={materialFacts.formLines}
+            lines={materialFacts.lines}
+            rows={materialFacts.rows}
           />
 
           <EstimateInvoicesPanel

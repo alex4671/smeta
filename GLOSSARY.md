@@ -200,9 +200,12 @@ Three views of one estimate, all derived and never stored: the client total
 applies the one document adjustment to the visible lines, the internal cost
 sums every line's purchase price including lines hidden from the client, and
 the margin is the client total minus that cost. Only the owner sees cost and
-margin. Owned by `computeEstimateMoney` in `app/lib/estimates/totals.ts`;
-`computeEstimateDocument` remains the client-only arithmetic shared with the
-PDF and the public page.
+margin. Once a material fact is recorded, the cost used for the margin is the
+plan adjusted by that fact (see Material actual); the planned cost stays
+readable for the comparison. Owned by `computeEstimateMoney` in
+`app/lib/estimates/totals.ts` and `computeEstimateMargin` in
+`app/lib/estimates/margin.ts`; `computeEstimateDocument` remains the
+client-only arithmetic shared with the PDF and the public page.
 
 ## Estimate payment
 
@@ -323,6 +326,25 @@ the client total but stays in the cost, which is how a material included in a
 work price looks. Owned by the `work_material` table in
 `app/lib/db/price-list-schema.ts` and by `insertPriceItemLine` and
 `attachMaterialToItem` in `app/lib/estimates/estimates.server.ts`.
+
+## Material actual
+
+One recorded purchase of material for an estimate: an integer-kopeck amount,
+the day it was spent, an optional supplier and comment, and either one material
+line of the estimate or the estimate as a whole. A fact is an append-only row
+in `estimate_material_actual`; it never rewrites the line's
+`cost_price_minor`, so the plan the document was built on survives the
+purchase. The plan is the summary of the lines' purchase cost. The margin uses
+an effective cost: each material line of the active budget variant with at
+least one fact counts at the sum of its facts, a line without one keeps its
+planned cost, and estimate-level facts add on top. A fact outside the active
+variant stays listed but does not move that offer's margin. Facts above the
+plan lower the margin and remain visible as a positive variance; a negative
+margin is shown in red and never blocks editing or sending. Only the owner
+reads facts — they are absent from the client page, the PDF, versions and
+acts. Owned by `app/lib/estimates/margin.ts` (parsing, plan-versus-fact and
+margin), `material-actuals.server.ts` (ownership and storage) and the
+`estimate_material_actual` table.
 
 ## Work package
 
