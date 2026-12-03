@@ -449,6 +449,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       approvalForView?.approvedAt
         ? { approvedAt: approvalForView.approvedAt }
         : null,
+      null,
+      locale,
     ),
     photoGroups,
     acts:
