@@ -34,6 +34,7 @@ import {
 } from "../components/estimate/EstimateItemRow";
 import { EstimateMetaForm } from "../components/estimate/EstimateMetaForm";
 import { EstimateApprovalPanel } from "../components/estimate/EstimateApprovalPanel";
+import { EstimateInvoicesPanel } from "../components/estimate/EstimateInvoicesPanel";
 import { EstimatePaymentsPanel } from "../components/estimate/EstimatePaymentsPanel";
 import { EstimatePhotosPanel } from "../components/estimate/EstimatePhotosPanel";
 import { EstimateSectionCard } from "../components/estimate/EstimateSectionCard";
@@ -81,6 +82,17 @@ import {
 } from "../lib/estimates/estimates.server";
 import { collectUnitOptions } from "../lib/estimates/history";
 import { REVISION_LABEL_MAX } from "../lib/estimates/revisions";
+import {
+  buildDefaultInvoicePurpose,
+  invoiceStatusLabel,
+  parseInvoiceIssueInput,
+  parseInvoiceSnapshot,
+} from "../lib/invoices/invoice";
+import {
+  cancelInvoice,
+  issueInvoice,
+  listInvoices,
+} from "../lib/invoices/invoices.server";
 import {
   compareEstimateRevisions,
   createEstimateRevision,
@@ -391,6 +403,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     clients,
     objects,
     money,
+    invoiceRows,
   ] = await Promise.all([
     getShareLinkStatus(user.id, params.id),
     getActiveShareLink(params.id),
@@ -404,6 +417,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     listClientOptions(user.id),
     listObjectOptions(user.id),
     getEstimateMoney(user.id, params.id),
+    listInvoices(user.id, params.id),
   ]);
 
   if (!money) notFound();
@@ -624,6 +638,26 @@ export async function loader({ params, context }: Route.LoaderArgs) {
             : ("under" as const),
       },
     },
+    invoices: invoiceRows.map((row) => {
+      const snapshot = parseInvoiceSnapshot(row.snapshot);
+
+      return {
+        id: row.id,
+        number: row.number,
+        documentDateLabel: formatRuDate(row.documentDate),
+        amountLabel: formatRub(row.amountMinor),
+        purpose: row.purpose,
+        status: row.status,
+        statusLabel: invoiceStatusLabel(row.status),
+        revisionNumber: snapshot?.basis.revisionNumber ?? null,
+        pdfHref: "/estimates/" + params.id + "/invoices/" + row.id + "/pdf",
+        canCancel: row.status === "issued",
+      };
+    }),
+    invoiceDefaults: {
+      todayInput: formatDateInput(new Date()),
+      defaultPurpose: buildDefaultInvoicePurpose(estimate),
+    },
   };
 }
 
@@ -663,6 +697,8 @@ const intentSchema = z.enum([
   "delete-milestone",
   "add-payment",
   "delete-payment",
+  "issue-invoice",
+  "cancel-invoice",
 ]);
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -1286,6 +1322,35 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
       return ok("Платёж удалён.");
     }
+
+    case "issue-invoice": {
+      const parsed = parseInvoiceIssueInput(formData);
+
+      if (!parsed.ok) return badRequest(parsed.error);
+
+      const issued = await issueInvoice(user.id, params.id, parsed.value);
+
+      // A foreign or missing revision is the same 404 as a foreign estimate.
+      if (!issued.ok) notFound();
+
+      return ok("Счёт " + issued.invoice.number + " выставлен.");
+    }
+
+    case "cancel-invoice": {
+      const invoiceId = requiredId(formData, "invoiceId");
+
+      if (!invoiceId) return badRequest("Не выбран счёт.");
+
+      const canceled = await cancelInvoice(user.id, params.id, invoiceId);
+
+      if (!canceled.ok) {
+        if (canceled.reason === "not_found") notFound();
+
+        return badRequest("Счёт уже отменён или оплачен.");
+      }
+
+      return ok("Счёт отменён.");
+    }
   }
 }
 
@@ -1314,6 +1379,8 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
     clients,
     objects,
     money,
+    invoices,
+    invoiceDefaults,
   } = loaderData;
   const paywall = estimatePaywallFrom(actionData);
   const navigation = useNavigation();
@@ -1350,7 +1417,8 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
         intent === "save-milestone" ||
         intent === "delete-milestone" ||
         intent === "add-payment" ||
-        intent === "delete-payment")
+        intent === "delete-payment" ||
+        intent === "issue-invoice")
     );
   });
   const [drafts, setDrafts] = useState<Record<string, ItemNumberDraft>>({});
@@ -1778,6 +1846,18 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
             payments={money.payments}
             summary={money.summary}
             todayInput={money.todayInput}
+          />
+
+          <EstimateInvoicesPanel
+            action={actionPath}
+            invoices={invoices}
+            revisions={revisions.map((revision) => ({
+              id: revision.id,
+              number: revision.number,
+              note: revision.note,
+            }))}
+            todayInput={invoiceDefaults.todayInput}
+            defaultPurpose={invoiceDefaults.defaultPurpose}
           />
 
           <EstimateApprovalPanel approvals={approvals} />

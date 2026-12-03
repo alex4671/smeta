@@ -8,6 +8,7 @@ import * as authSchema from "./schema";
 import * as billingSchema from "./billing-schema";
 import * as clientsSchema from "./clients-schema";
 import * as estimatesSchema from "./estimates-schema";
+import * as invoicesSchema from "./invoices-schema";
 import * as notificationsSchema from "./notifications-schema";
 import * as onboardingSchema from "./onboarding-schema";
 import * as paymentsSchema from "./payments-schema";
@@ -49,6 +50,7 @@ export const schema = {
   ...notificationsSchema,
   ...onboardingSchema,
   ...paymentsSchema,
+  ...invoicesSchema,
 };
 
 export const db = drizzle({ client, schema });
