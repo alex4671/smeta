@@ -24,25 +24,28 @@ const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
 type ShareLinkPanelProps = {
   action: string;
   active: boolean;
+  /** The signed link, reproducible by the loader after a reload. */
+  url: string | null;
   /** The route action result, so a no-JS POST still shows the new URL. */
   actionData?: EditorActionData;
 };
 
 /**
- * The editor's share-link block. The server stores only the token hash, so the
- * full URL exists in the action result and nowhere else: it is shown until the
- * next submission and gone after a reload, while the loader keeps reporting
- * whether a link is active.
+ * The editor's share-link block. A signed v2 link carries its row id and HMAC,
+ * so the loader can rebuild the same URL on every request; a legacy hash-only
+ * link has no URL to show until it is reissued. The action result still takes
+ * precedence immediately after a POST.
  */
 export function ShareLinkPanel({
   action,
   active,
+  url,
   actionData,
 }: ShareLinkPanelProps) {
   const fetcher = useFetcher<EditorActionData>();
   const inputRef = useRef<HTMLInputElement>(null);
   const result = fetcher.data ?? actionData;
-  const shareUrl = result?.shareUrl;
+  const shareUrl = result?.shareUrl ?? url;
   const error = result?.error;
   const submittingIntent = fetcher.formData?.get("intent");
   const busy = fetcher.state !== "idle";
@@ -104,8 +107,8 @@ export function ShareLinkPanel({
               </Button>
             </Group>
             <Text size="xs" c="dimmed">
-              Скопируйте адрес сейчас: после перезагрузки страницы он больше не
-              показывается.
+              Ссылку можно открыть снова после перезагрузки — QR в PDF ведёт на
+              тот же адрес. Отзыв ссылки закрывает и страницу, и QR.
             </Text>
           </Stack>
         ) : null}

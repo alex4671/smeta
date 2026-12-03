@@ -211,6 +211,61 @@ describe("estimate PDF view model", () => {
     expect(view.documentDateLabel).toBe("02.12.2026");
     expect(view.validUntilLabel).toBe("15.01.2027");
   });
+
+  it("resolves profile terms and lets the estimate override one", () => {
+    const view = buildEstimatePdfView(
+      estimate({ termsPayment: "Аванс 30%, остаток после приёмки." }),
+      profile({
+        inn: "7701234567",
+        termsIncluded: "Работы и материалы.",
+        termsPayment: "Аванс 50%.",
+        signatureDataUrl: "data:image/png;base64,SIG",
+        stampDataUrl: "data:image/png;base64,STAMP",
+      }),
+    );
+
+    expect(view.hasTerms).toBe(true);
+    expect(view.terms).toEqual([
+      {
+        field: "termsIncluded",
+        label: "Что входит в стоимость",
+        text: "Работы и материалы.",
+      },
+      {
+        field: "termsPayment",
+        label: "Порядок оплаты",
+        text: "Аванс 30%, остаток после приёмки.",
+      },
+    ]);
+    expect(view.requisites).toEqual([
+      {
+        field: "legalName",
+        label: "Исполнитель",
+        value: "Бригада Ивана",
+      },
+      { field: "inn", label: "ИНН", value: "7701234567" },
+    ]);
+    expect(view.signature).toBe("data:image/png;base64,SIG");
+    expect(view.stamp).toBe("data:image/png;base64,STAMP");
+    expect(view.hasSignature).toBe(true);
+    expect(view.hasStamp).toBe(true);
+  });
+
+  it("carries the public link and QR into the view", () => {
+    const share = {
+      url: "https://smeta.example/s/v2.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBBB",
+      qrDataUrl: "data:image/png;base64,QR",
+    };
+    const view = buildEstimatePdfView(
+      estimate(),
+      null,
+      { pro: true },
+      null,
+      share,
+    );
+
+    expect(view.share).toEqual(share);
+  });
 });
 
 describe("estimate PDF file name", () => {

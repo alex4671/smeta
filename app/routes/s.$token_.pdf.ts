@@ -1,5 +1,6 @@
 import type { Route } from "./+types/s.$token_.pdf";
 import { consumeShareRateLimit } from "../lib/auth/rate-limit.server";
+import { appLink } from "../lib/auth/urls";
 import { getEntitlements } from "../lib/billing/entitlement.server";
 import {
   getApprovedApprovalForRevision,
@@ -19,6 +20,7 @@ import {
   type PdfEstimateSource,
 } from "../lib/estimates/pdf-view";
 import { renderEstimatePdf } from "../lib/estimates/pdf.server";
+import { qrPngDataUrl } from "../lib/estimates/share-qr.server";
 import { resolveShareLink } from "../lib/estimates/share-token.server";
 import { getProfileForUser } from "../lib/profile/profile.server";
 
@@ -111,6 +113,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const profile = await getProfileForUser(share.userId);
   const entitlements = await getEntitlements(share.userId);
+  // The customer already holds this token, so the QR is the same address even
+  // for a legacy hash-only link: a re-downloaded copy keeps one living page.
+  const shareUrl = appLink("/s/" + params.token);
   const view = buildEstimatePdfView(
     document,
     profile,
@@ -118,6 +123,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     approvalForView?.approvedAt
       ? { approvedAt: approvalForView.approvedAt }
       : null,
+    { url: shareUrl, qrDataUrl: qrPngDataUrl(shareUrl) },
   );
   const buffer = await renderEstimatePdf(view);
   const filename = estimatePdfFilename(document);

@@ -47,6 +47,7 @@ import {
   type EstimateStatus,
 } from "./status";
 import { findEstimateTemplate } from "./templates";
+import type { DocumentTermsInput } from "./terms";
 import { estimateTotalSql as listTotal } from "./total-sql";
 import {
   computeEstimateDocument,
@@ -97,6 +98,20 @@ export type EstimateDetail = Omit<EstimateSummary, "totalMinor"> & {
   clientPhone: string | null;
   address: string | null;
   note: string | null;
+  /** Per-estimate overrides; null inherits the profile value. */
+  legalName: string | null;
+  inn: string | null;
+  ogrn: string | null;
+  bankName: string | null;
+  bankAccount: string | null;
+  bankBik: string | null;
+  bankCorrAccount: string | null;
+  termsIncluded: string | null;
+  termsExcluded: string | null;
+  termsDates: string | null;
+  termsPayment: string | null;
+  termsWarranty: string | null;
+  termsForceMajeure: string | null;
   sentAt: Date | null;
   viewedAt: Date | null;
   approvedAt: Date | null;
@@ -654,6 +669,19 @@ export async function getEstimateForUser(
     clientPhone: row.clientPhone,
     address: row.address,
     note: row.note,
+    legalName: row.legalName,
+    inn: row.inn,
+    ogrn: row.ogrn,
+    bankName: row.bankName,
+    bankAccount: row.bankAccount,
+    bankBik: row.bankBik,
+    bankCorrAccount: row.bankCorrAccount,
+    termsIncluded: row.termsIncluded,
+    termsExcluded: row.termsExcluded,
+    termsDates: row.termsDates,
+    termsPayment: row.termsPayment,
+    termsWarranty: row.termsWarranty,
+    termsForceMajeure: row.termsForceMajeure,
     sentAt: row.sentAt,
     viewedAt: row.viewedAt,
     approvedAt: row.approvedAt,
@@ -849,6 +877,45 @@ export async function updateEstimateMeta(
       address,
       note: input.note,
     })
+    .where(eq(estimate.id, estimateId))
+    .run();
+
+  return true;
+}
+
+/**
+ * Save the estimate's terms/requisites overrides. Null means "inherit from the
+ * profile"; the parser already trimmed every blank field to null.
+ */
+export async function updateEstimateTerms(
+  userId: string,
+  estimateId: string,
+  input: DocumentTermsInput,
+): Promise<boolean> {
+  if (!(await ownsEstimate(userId, estimateId))) return false;
+
+  const fields = [
+    "legalName",
+    "inn",
+    "ogrn",
+    "bankName",
+    "bankAccount",
+    "bankBik",
+    "bankCorrAccount",
+    "termsIncluded",
+    "termsExcluded",
+    "termsDates",
+    "termsPayment",
+    "termsWarranty",
+    "termsForceMajeure",
+  ] as const;
+  const values: Record<string, string | null> = {};
+
+  for (const field of fields) values[field] = input[field] ?? null;
+
+  await db
+    .update(estimate)
+    .set(values)
     .where(eq(estimate.id, estimateId))
     .run();
 

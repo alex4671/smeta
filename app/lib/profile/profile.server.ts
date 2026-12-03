@@ -8,6 +8,8 @@ import type { ContractorProfileInput } from "./inputs";
 
 export type ContractorProfileRow = typeof contractorProfile.$inferSelect;
 
+export type ProfileImageKind = "signature" | "stamp";
+
 /**
  * The profile belongs to exactly one user, so every read is scoped by the
  * signed-in user id. There is no cross-user lookup and no 403: a missing row
@@ -25,27 +27,46 @@ export async function getProfileForUser(
   return row ?? null;
 }
 
-/** Create or update the one profile row. The logo is left untouched. */
+/**
+ * Create or update the one profile row. A legacy caller that omits the terms
+ * fields writes empty values, exactly as the old form did; the images are left
+ * untouched because they have their own intents.
+ */
 export async function saveProfile(
   userId: string,
   input: ContractorProfileInput,
 ): Promise<void> {
+  const values = {
+    displayName: input.displayName,
+    phone: input.phone,
+    email: input.email,
+    address: input.address,
+    legalName: input.legalName ?? null,
+    inn: input.inn ?? null,
+    ogrn: input.ogrn ?? null,
+    bankName: input.bankName ?? null,
+    bankAccount: input.bankAccount ?? null,
+    bankBik: input.bankBik ?? null,
+    bankCorrAccount: input.bankCorrAccount ?? null,
+    termsIncluded: input.termsIncluded ?? null,
+    termsExcluded: input.termsExcluded ?? null,
+    termsDates: input.termsDates ?? null,
+    termsPayment: input.termsPayment ?? null,
+    termsWarranty: input.termsWarranty ?? null,
+    termsForceMajeure: input.termsForceMajeure ?? null,
+  };
+
   await db
     .insert(contractorProfile)
-    .values({ id: randomUUID(), userId, ...input })
+    .values({ id: randomUUID(), userId, ...values })
     .onConflictDoUpdate({
       target: contractorProfile.userId,
-      set: {
-        displayName: input.displayName,
-        phone: input.phone,
-        email: input.email,
-        address: input.address,
-      },
+      set: values,
     })
     .run();
 }
 
-/** Store a validated data URL, creating the row when the logo comes first. */
+/** Store a validated data URL, creating the row when the image comes first. */
 export async function saveProfileLogo(
   userId: string,
   logoDataUrl: string,
@@ -65,5 +86,49 @@ export async function deleteProfileLogo(userId: string): Promise<void> {
     .update(contractorProfile)
     .set({ logoDataUrl: null })
     .where(eq(contractorProfile.userId, userId))
+    .run();
+}
+
+/** Store or clear the signature (подпись) image. */
+export async function saveProfileSignature(
+  userId: string,
+  dataUrl: string,
+): Promise<void> {
+  await saveProfileImage(userId, "signature", dataUrl);
+}
+
+export async function deleteProfileSignature(userId: string): Promise<void> {
+  await saveProfileImage(userId, "signature", null);
+}
+
+/** Store or clear the seal (печать) image. */
+export async function saveProfileStamp(
+  userId: string,
+  dataUrl: string,
+): Promise<void> {
+  await saveProfileImage(userId, "stamp", dataUrl);
+}
+
+export async function deleteProfileStamp(userId: string): Promise<void> {
+  await saveProfileImage(userId, "stamp", null);
+}
+
+async function saveProfileImage(
+  userId: string,
+  kind: ProfileImageKind,
+  dataUrl: string | null,
+): Promise<void> {
+  const field =
+    kind === "signature"
+      ? { signatureDataUrl: dataUrl }
+      : { stampDataUrl: dataUrl };
+
+  await db
+    .insert(contractorProfile)
+    .values({ id: randomUUID(), userId, ...field })
+    .onConflictDoUpdate({
+      target: contractorProfile.userId,
+      set: field,
+    })
     .run();
 }

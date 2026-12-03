@@ -1,7 +1,8 @@
 /**
- * Contractor logo validation. A logo is accepted only when the bytes start
- * with a PNG or JPEG signature and the decoded file is at most 200 KB. The
- * image is then stored as a data URL in the profile row, never on disk.
+ * Contractor image validation. A logo, signature or seal is accepted only when
+ * the bytes start with a PNG or JPEG signature and the decoded file is at most
+ * 200 KB. The image is then stored as a data URL in the profile row, never on
+ * disk. All three reuse the same byte checks; only the message differs.
  */
 
 export const LOGO_MAX_BYTES = 200 * 1024;
@@ -18,9 +19,17 @@ const JPEG_SIGNATURE = [0xff, 0xd8, 0xff];
 
 export type LogoMimeType = "image/png" | "image/jpeg";
 
-export type LogoValidation =
+export type ImageValidation =
   | { ok: true; mimeType: LogoMimeType; dataUrl: string }
   | { ok: false; error: string };
+
+export type LogoValidation = ImageValidation;
+
+type ImageMessages = {
+  empty: string;
+  tooLarge: string;
+  wrongType: string;
+};
 
 function startsWith(bytes: Uint8Array, signature: readonly number[]): boolean {
   if (bytes.length < signature.length) return false;
@@ -67,14 +76,16 @@ export function exceedsProfileRequestLimit(
   return Number.isFinite(length) && length > limit;
 }
 
-/** Validate the uploaded bytes and turn them into the stored data URL. */
-export function validateLogo(bytes: Uint8Array): LogoValidation {
+function validateImage(
+  bytes: Uint8Array,
+  messages: ImageMessages,
+): ImageValidation {
   if (bytes.length === 0) {
-    return { ok: false, error: "Выберите файл логотипа." };
+    return { ok: false, error: messages.empty };
   }
 
   if (bytes.length > LOGO_MAX_BYTES) {
-    return { ok: false, error: "Логотип не больше 200 КБ." };
+    return { ok: false, error: messages.tooLarge };
   }
 
   if (startsWith(bytes, PNG_SIGNATURE)) {
@@ -93,5 +104,32 @@ export function validateLogo(bytes: Uint8Array): LogoValidation {
     };
   }
 
-  return { ok: false, error: "Логотип должен быть PNG или JPEG." };
+  return { ok: false, error: messages.wrongType };
+}
+
+/** Validate the uploaded bytes and turn them into the stored logo data URL. */
+export function validateLogo(bytes: Uint8Array): LogoValidation {
+  return validateImage(bytes, {
+    empty: "Выберите файл логотипа.",
+    tooLarge: "Логотип не больше 200 КБ.",
+    wrongType: "Логотип должен быть PNG или JPEG.",
+  });
+}
+
+/** Validate the signature image with the same rules as the logo. */
+export function validateSignature(bytes: Uint8Array): ImageValidation {
+  return validateImage(bytes, {
+    empty: "Выберите файл подписи.",
+    tooLarge: "Подпись не больше 200 КБ.",
+    wrongType: "Подпись должна быть PNG или JPEG.",
+  });
+}
+
+/** Validate the seal image with the same rules as the logo. */
+export function validateStamp(bytes: Uint8Array): ImageValidation {
+  return validateImage(bytes, {
+    empty: "Выберите файл печати.",
+    tooLarge: "Печать не больше 200 КБ.",
+    wrongType: "Печать должна быть PNG или JPEG.",
+  });
 }

@@ -148,6 +148,74 @@ const styles = StyleSheet.create({
   },
   noteTitle: { fontWeight: 700, marginBottom: 3 },
   noteText: { color: "#4a5058" },
+  qrBlock: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 16,
+    marginTop: 16,
+    paddingTop: 10,
+    borderTopWidth: 0.5,
+    borderTopColor: "#dde1e6",
+  },
+  qrInfo: { flexGrow: 1, paddingRight: 10 },
+  qrTitle: { fontSize: 10, fontWeight: 700, marginBottom: 3 },
+  qrUrl: { fontSize: 7, color: "#4a5058", marginTop: 2 },
+  qrHint: { fontSize: 8, color: "#4a5058", marginTop: 4 },
+  qrMissing: { fontSize: 8, color: "#6b7280" },
+  qrImage: { width: 94, height: 94 },
+  termsPageHeader: { marginBottom: 14 },
+  termsPageTitle: { fontSize: 16, fontWeight: 700, marginBottom: 3 },
+  termsGroup: { marginBottom: 9 },
+  termsLabel: { fontSize: 9, fontWeight: 700, marginBottom: 2 },
+  termsText: { color: "#1f2328" },
+  emptyTerms: {
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    color: "#6b7280",
+    borderWidth: 0.5,
+    borderColor: "#dde1e6",
+    marginBottom: 14,
+  },
+  blockTitle: {
+    fontSize: 12,
+    fontWeight: 700,
+    marginTop: 14,
+    marginBottom: 6,
+    paddingBottom: 3,
+    borderBottomWidth: 0.5,
+    borderBottomColor: "#c9ced6",
+  },
+  requisitesRow: {
+    flexDirection: "row",
+    paddingVertical: 3,
+    borderBottomWidth: 0.5,
+    borderBottomColor: "#eef0f2",
+  },
+  requisitesLabel: { width: 140, color: "#4a5058" },
+  requisitesValue: { flexGrow: 1, fontWeight: 500 },
+  signOff: {
+    flexDirection: "row",
+    gap: 28,
+    marginTop: 16,
+    alignItems: "flex-end",
+  },
+  signOffItem: { flexGrow: 1 },
+  signOffImage: {
+    height: 62,
+    width: 150,
+    objectFit: "contain",
+    marginBottom: 3,
+  },
+  signOffLine: {
+    borderTopWidth: 0.5,
+    borderTopColor: "#6b7280",
+    paddingTop: 3,
+    fontSize: 8,
+    color: "#4a5058",
+  },
+  contactsBlock: { marginTop: 16 },
+  contactLine: { fontSize: 9, color: "#1f2328", marginBottom: 2 },
   pageNumber: {
     position: "absolute",
     bottom: 24,
@@ -218,11 +286,62 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   );
 }
 
+function DocumentFooter({ view }: { view: EstimatePdfView }) {
+  return (
+    <>
+      {view.watermark ? (
+        <Text style={styles.attribution} fixed>
+          {SERVICE_ATTRIBUTION}
+        </Text>
+      ) : null}
+      <Text
+        style={styles.pageNumber}
+        fixed
+        render={({ pageNumber, totalPages }) =>
+          `Страница ${pageNumber} из ${totalPages}`
+        }
+      />
+    </>
+  );
+}
+
+function ContactsBlock({ view }: { view: EstimatePdfView }) {
+  const { contractor } = view;
+  const lines = [
+    contractor.name,
+    contractor.phone,
+    contractor.email,
+    contractor.address,
+  ].filter((line): line is string => line !== null);
+
+  return (
+    <View style={styles.contactsBlock} wrap={false}>
+      <Text style={styles.blockTitle}>Контакты</Text>
+      {lines.length === 0 ? (
+        <Text style={styles.emptyTerms}>Контакты не заполнены.</Text>
+      ) : (
+        lines.map((line, index) => (
+          <Text style={styles.contactLine} key={index}>
+            {line}
+          </Text>
+        ))
+      )}
+    </View>
+  );
+}
+
 function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
   const subtitle = [
     view.number ? `№ ${view.number}` : null,
     view.documentDateLabel ? `от ${view.documentDateLabel}` : null,
     view.validUntilLabel ? `действует до ${view.validUntilLabel}` : null,
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
+  const pageTwoSubtitle = [
+    view.title,
+    view.number ? `№ ${view.number}` : null,
+    view.documentDateLabel ? `от ${view.documentDateLabel}` : null,
   ]
     .filter((part) => part !== null)
     .join(" · ");
@@ -337,6 +456,34 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
           </View>
         </View>
 
+        <View style={styles.qrBlock} wrap={false}>
+          <View style={styles.qrInfo}>
+            <Text style={styles.qrTitle}>Согласование онлайн</Text>
+            {view.share ? (
+              <>
+                <Text style={styles.qrHint}>
+                  Откройте смету по QR или ссылке: там можно согласовать
+                  документ с телефона.
+                </Text>
+                <Text style={styles.qrUrl}>{view.share.url}</Text>
+              </>
+            ) : (
+              <Text style={styles.qrMissing}>
+                Ссылка для согласования не создана — QR появится после её
+                выпуска в редакторе.
+              </Text>
+            )}
+            {view.validUntilLabel ? (
+              <Text style={styles.qrHint}>
+                Предложение действует до {view.validUntilLabel}.
+              </Text>
+            ) : null}
+          </View>
+          {view.share ? (
+            <Image src={view.share.qrDataUrl} style={styles.qrImage} />
+          ) : null}
+        </View>
+
         {view.note ? (
           <View style={styles.noteBlock} wrap={false}>
             <Text style={styles.noteTitle}>Примечание</Text>
@@ -344,19 +491,64 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
           </View>
         ) : null}
 
-        {view.watermark ? (
-          <Text style={styles.attribution} fixed>
-            {SERVICE_ATTRIBUTION}
+        <DocumentFooter view={view} />
+      </Page>
+
+      <Page size="A4" style={styles.page} wrap>
+        <View style={styles.termsPageHeader} wrap={false}>
+          <Text style={styles.termsPageTitle}>Условия и реквизиты</Text>
+          <Text style={styles.subtitle}>{pageTwoSubtitle}</Text>
+          {view.approvalLabel ? (
+            <Text style={styles.approval}>{view.approvalLabel}</Text>
+          ) : null}
+        </View>
+
+        <Text style={styles.blockTitle}>Условия</Text>
+        {view.hasTerms ? (
+          view.terms.map((term) => (
+            <View style={styles.termsGroup} key={term.field}>
+              <Text style={styles.termsLabel}>{term.label}</Text>
+              <Text style={styles.termsText}>{term.text}</Text>
+            </View>
+          ))
+        ) : (
+          <Text style={styles.emptyTerms}>
+            Условия не заполнены. Добавьте их в профиле исполнителя или в смете
+            — они появятся на этой странице.
           </Text>
+        )}
+
+        {view.hasRequisites ? (
+          <>
+            <Text style={styles.blockTitle}>Реквизиты исполнителя</Text>
+            <View>
+              {view.requisites.map((item) => (
+                <View style={styles.requisitesRow} key={item.field}>
+                  <Text style={styles.requisitesLabel}>{item.label}</Text>
+                  <Text style={styles.requisitesValue}>{item.value}</Text>
+                </View>
+              ))}
+            </View>
+          </>
         ) : null}
 
-        <Text
-          style={styles.pageNumber}
-          fixed
-          render={({ pageNumber, totalPages }) =>
-            `Страница ${pageNumber} из ${totalPages}`
-          }
-        />
+        <View style={styles.signOff} wrap={false}>
+          <View style={styles.signOffItem}>
+            {view.signature ? (
+              <Image src={view.signature} style={styles.signOffImage} />
+            ) : null}
+            <Text style={styles.signOffLine}>Подпись исполнителя</Text>
+          </View>
+          <View style={styles.signOffItem}>
+            {view.stamp ? (
+              <Image src={view.stamp} style={styles.signOffImage} />
+            ) : null}
+            <Text style={styles.signOffLine}>Печать</Text>
+          </View>
+        </View>
+
+        <ContactsBlock view={view} />
+        <DocumentFooter view={view} />
       </Page>
     </Document>
   );

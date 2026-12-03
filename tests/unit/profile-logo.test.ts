@@ -5,6 +5,8 @@ import {
   LOGO_MAX_BYTES,
   PROFILE_REQUEST_MAX_BYTES,
   validateLogo,
+  validateSignature,
+  validateStamp,
 } from "../../app/lib/profile/logo";
 
 const PNG = Uint8Array.from([
@@ -67,6 +69,23 @@ describe("logo validation", () => {
     expect(validateLogo(new Uint8Array())).toEqual({
       ok: false,
       error: "Выберите файл логотипа.",
+    });
+  });
+
+  it("applies the same byte rules to the signature and the seal", () => {
+    expect(validateSignature(PNG)).toMatchObject({ ok: true });
+    expect(validateStamp(JPEG)).toMatchObject({ ok: true });
+    expect(validateSignature(new Uint8Array())).toEqual({
+      ok: false,
+      error: "Выберите файл подписи.",
+    });
+    expect(validateStamp(bytesWithSignature(PNG, LOGO_MAX_BYTES + 1))).toEqual({
+      ok: false,
+      error: "Печать не больше 200 КБ.",
+    });
+    expect(validateSignature(Uint8Array.from([0x47, 0x49, 0x46]))).toEqual({
+      ok: false,
+      error: "Подпись должна быть PNG или JPEG.",
     });
   });
 });

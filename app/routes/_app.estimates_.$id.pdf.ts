@@ -1,4 +1,5 @@
 import type { Route } from "./+types/_app.estimates_.$id.pdf";
+import { appLink } from "../lib/auth/urls";
 import { requireUser } from "../lib/auth/session.server";
 import { getEntitlements } from "../lib/billing/entitlement.server";
 import {
@@ -19,6 +20,8 @@ import {
   type PdfEstimateSource,
 } from "../lib/estimates/pdf-view";
 import { renderEstimatePdf } from "../lib/estimates/pdf.server";
+import { getActiveShareLink } from "../lib/estimates/share-token.server";
+import { qrPngDataUrl } from "../lib/estimates/share-qr.server";
 import { markPdfDownloaded } from "../lib/onboarding/onboarding.server";
 import { getProfileForUser } from "../lib/profile/profile.server";
 
@@ -88,6 +91,16 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 
   const profile = await getProfileForUser(user.id);
   const entitlements = await getEntitlements(user.id);
+
+  // The link row gives the same token back after a restart, so the QR in a
+  // re-downloaded PDF points at the same living page. A legacy hash-only row
+  // has no token to rebuild: the document says so instead of inventing one.
+  const activeLink = await getActiveShareLink(params.id);
+  const shareUrl = activeLink?.token ? appLink("/s/" + activeLink.token) : null;
+  const share = shareUrl
+    ? { url: shareUrl, qrDataUrl: qrPngDataUrl(shareUrl) }
+    : null;
+
   const view = buildEstimatePdfView(
     document,
     profile,
@@ -95,6 +108,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     approvalForView?.approvedAt
       ? { approvedAt: approvalForView.approvedAt }
       : null,
+    share,
   );
   const buffer = await renderEstimatePdf(view);
   const filename = estimatePdfFilename(document);
