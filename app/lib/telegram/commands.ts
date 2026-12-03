@@ -168,6 +168,19 @@ export function telegramEventMessage(
           (payment.estimateUrl ? "\n" + payment.estimateUrl : ""),
       );
     }
+    case "schedule.due": {
+      const reminder = payload as NotificationPayloads["schedule.due"];
+
+      return clamp(
+        "⏰ Срок этапа " +
+          reminder.dueDateLabel +
+          ".\n" +
+          titleWithUrl(
+            reminder.taskTitle + " · " + reminder.estimateTitle,
+            reminder.estimateUrl,
+          ),
+      );
+    }
   }
 }
 

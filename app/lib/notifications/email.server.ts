@@ -159,6 +159,25 @@ export async function sendNotificationEventEmail(input: {
       });
       return;
     }
+
+    case "schedule.due": {
+      const payload = input.payload as NotificationPayloads["schedule.due"];
+
+      await sendTemplateEmail({
+        template: "schedule-due",
+        to,
+        idempotencyKey: key,
+        props: {
+          name,
+          estimateTitle: payload.estimateTitle,
+          estimateUrl: payload.estimateUrl,
+          taskTitle: payload.taskTitle,
+          dueDate: payload.dueDateLabel,
+          daysBefore: payload.daysBefore,
+        },
+      });
+      return;
+    }
   }
 }
 
@@ -283,6 +302,22 @@ export function digestItemForEvent(
           (payment.estimateTitle
             ? " по смете «" + payment.estimateTitle + "»"
             : "") +
+          ".",
+      };
+    }
+
+    case "schedule.due": {
+      const reminder = payload as NotificationPayloads["schedule.due"];
+
+      return {
+        heading: "Срок этапа: " + reminder.taskTitle,
+        body:
+          "Этап «" +
+          reminder.taskTitle +
+          "» по смете «" +
+          reminder.estimateTitle +
+          "» должен быть готов " +
+          reminder.dueDateLabel +
           ".",
       };
     }

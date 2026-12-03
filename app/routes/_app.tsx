@@ -16,6 +16,7 @@ import { SiteFooter } from "../components/SiteFooter";
 import { requiredAuth, requireUser } from "../lib/auth/session.server";
 import { ensureAuditScheduler } from "../lib/ai/audit-scheduler.server";
 import { ensureEstimateImportScheduler } from "../lib/ai/estimate-import-scheduler.server";
+import { ensureScheduleReminderScheduler } from "../lib/schedule/reminders.server";
 import { ensureFloorPlanScheduler } from "../lib/floor-plan/floor-plan-scheduler.server";
 import { ensureBillingScheduler } from "../lib/billing/scheduler.server";
 import { ensureNotificationScheduler } from "../lib/notifications/scheduler.server";
@@ -47,6 +48,8 @@ export function loader({ context }: Route.LoaderArgs) {
   ensureFloorPlanScheduler();
   // Old-estimate imports keep only parsed rows, and those also expire.
   ensureEstimateImportScheduler();
+  // Work-schedule reminders live in the product outbox; this clocks them.
+  ensureScheduleReminderScheduler();
 
   return requireUser(context);
 }
