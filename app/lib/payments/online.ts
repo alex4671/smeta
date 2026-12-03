@@ -23,7 +23,8 @@ export const PUBLIC_PAYMENT_METHODS = ["card", "sbp"] as const;
 export type PublicPaymentMethod = (typeof PUBLIC_PAYMENT_METHODS)[number];
 
 export const PAYER_EMAIL_MAX = 254;
-export const PAYMENT_PURPOSE_MAX = 500;
+/** The provider prints this line in its description, which is 128 chars max. */
+export const PAYMENT_PURPOSE_MAX = 128;
 export const ONLINE_PAYMENT_AMOUNT_MAX_MINOR = 1_000_000_000_000;
 
 export function readPublicPaymentMethod(

@@ -356,11 +356,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     paymentMilestones,
     payment: {
       enabled: paymentsEnabled,
-      configError:
-        configError ??
-        (revisionId
-          ? "Это ссылка на сохранённую версию сметы. Оплата доступна по текущей смете."
-          : null),
+      // The customer gets a plain sentence; the technical configuration error
+      // belongs on the owner's billing/settings page, not here.
+      configError: revisionId
+        ? "Это ссылка на сохранённую версию сметы. Оплата доступна по текущей смете."
+        : configError
+          ? "Исполнитель ещё не подключил онлайн-оплату. Свяжитесь с ним по телефону."
+          : null,
       payerEmailRequired,
       methodLabels: { card: "Оплатить картой", sbp: "Оплатить через СБП" },
       totalLabel: formatRub(money?.totalMinor ?? estimate.totalMinor),
