@@ -41,6 +41,7 @@ export async function saveProfile(
     phone: input.phone,
     email: input.email,
     address: input.address,
+    region: input.region ?? null,
     legalName: input.legalName ?? null,
     inn: input.inn ?? null,
     ogrn: input.ogrn ?? null,

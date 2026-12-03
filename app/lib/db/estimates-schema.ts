@@ -51,6 +51,11 @@ export const contractorProfile = sqliteTable(
     phone: text("phone"),
     email: text("email"),
     address: text("address"),
+    /**
+     * The federal-subject code used by the public price index. Null means the
+     * contractor has not opted in, so their catalogue never contributes.
+     */
+    region: text("region"),
     /** A validated PNG or JPEG data URL, at most 200 KB of decoded bytes. */
     logoDataUrl: text("logo_data_url"),
     /** The formal executor name printed in the requisites block. */

@@ -6,9 +6,11 @@
  * profile only owns the contact fields on top of that common shape.
  */
 import {
+  DOCUMENT_TERMS_FIELDS,
   parseDocumentTerms,
   type DocumentTermsInput,
 } from "../estimates/terms";
+import { findRegion } from "../price-index/regions";
 
 export type ProfileParseResult<T> =
   | { ok: true; value: T }
@@ -19,6 +21,12 @@ export type ContractorProfileInput = {
   phone: string | null;
   email: string | null;
   address: string | null;
+  /**
+   * A federal-subject code, or null when the contractor opts out. Optional so
+   * the pre-index callers (and their tests) keep compiling; a missing value
+   * reads as "no region".
+   */
+  region?: string | null;
 } & Partial<DocumentTermsInput>;
 
 export const PROFILE_NAME_MAX = 200;
@@ -86,8 +94,28 @@ export function parseProfileInput(
 
   if (!terms.ok) return { ok: false, error: terms.error };
 
+  // The profile form always submits the shared document-terms fields, so the
+  // saved row gets the full set. A contact-only caller keeps the slimmer
+  // shape; saveProfile writes nulls for the fields it did not receive, which
+  // is the same legacy behaviour.
+  const hasTerms = DOCUMENT_TERMS_FIELDS.some((field) => formData.has(field));
+
+  const rawRegion = text(formData, "region");
+  const region = rawRegion.length === 0 ? null : findRegion(rawRegion)?.code;
+
+  if (rawRegion.length > 0 && !region) {
+    return { ok: false, error: "Выберите регион из списка." };
+  }
+
   return {
     ok: true,
-    value: { displayName, phone, email, address, ...terms.value },
+    value: {
+      displayName,
+      phone,
+      email,
+      address,
+      region: region ?? null,
+      ...(hasTerms ? terms.value : {}),
+    },
   };
 }

@@ -17,6 +17,7 @@ import { requiredAuth, requireUser } from "../lib/auth/session.server";
 import { ensureBillingScheduler } from "../lib/billing/scheduler.server";
 import { ensureNotificationScheduler } from "../lib/notifications/scheduler.server";
 import { ensurePriceImportScheduler } from "../lib/price-list/import-scheduler.server";
+import { ensurePriceIndexScheduler } from "../lib/price-index/scheduler.server";
 import { getErrorDetails } from "../lib/utils/errors";
 
 /**
@@ -35,6 +36,8 @@ export function loader({ context }: Route.LoaderArgs) {
   // The same lazy start for the import clock: a large price list is parsed and
   // written by the tick, never by the request that uploaded it.
   ensurePriceImportScheduler();
+  // The public price index has its own clock; the lazy start keeps dev honest.
+  ensurePriceIndexScheduler();
 
   return requireUser(context);
 }
