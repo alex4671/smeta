@@ -43,6 +43,8 @@ export type EditorActionData = {
   shareUrl?: string;
   /** The result of a compare request; the versions panel renders it in place. */
   comparison?: import("./revisions").EstimateRevisionComparison;
+  /** A second act for the same period; the owner has to confirm it. */
+  actDuplicate?: { number: string; periodLabel: string };
 };
 
 /**

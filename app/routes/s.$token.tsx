@@ -7,6 +7,7 @@ import {
   Group,
   Image,
   Paper,
+  Progress,
   SimpleGrid,
   Stack,
   Text,
@@ -18,6 +19,8 @@ import { data } from "react-router";
 
 import type { Route } from "./+types/s.$token";
 import { PublicApprovalPanel } from "../components/estimate/PublicApprovalPanel";
+import { actPeriodLabel, type ActDocumentSource } from "../lib/acts/act";
+import { getPublicActProgress } from "../lib/acts/acts.server";
 import { PublicVariantSwitcher } from "../components/estimate/PublicVariantSwitcher";
 import { clientIp, consumeShareRateLimit } from "../lib/auth/rate-limit.server";
 import { appLink } from "../lib/auth/urls";
@@ -62,6 +65,7 @@ import { getProfileForUser } from "../lib/profile/profile.server";
 import { isSameOriginRequest } from "../lib/security/same-origin.server";
 import { formatRuDate } from "../lib/utils/dates";
 import { formatRub } from "../lib/utils/money";
+import { formatPercentBp } from "../lib/utils/percent";
 
 /**
  * The customer's read-only page behind a share link. It never reads a session:
@@ -174,6 +178,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     share.estimateId,
   );
   let document: PdfEstimateSource = estimate;
+  let progressSource: ActDocumentSource = estimate;
   let approvalForView = null;
 
   if (revisionId) {
@@ -186,6 +191,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     if (!revision) notFound();
 
     document = revisionSnapshotToPdfSource(revision.snapshot);
+    progressSource = {
+      adjustment: {
+        kind: revision.snapshot.estimate.adjustmentKind,
+        basisPoints:
+          revision.snapshot.estimate.adjustmentKind === "none"
+            ? 0
+            : revision.snapshot.estimate.adjustmentBasisPoints,
+      },
+      activeVariant: revision.snapshot.estimate.activeVariant,
+      sections: revision.snapshot.sections,
+    };
     approvalForView = await getApprovedApprovalForRevision(
       share.userId,
       share.estimateId,
@@ -202,10 +218,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // hides the document, so analytics cannot take the public page down.
   await recordShareView({ estimateId: share.estimateId, request });
 
-  const [profile, entitlements, photoRows] = await Promise.all([
+  const [profile, entitlements, photoRows, actProgress] = await Promise.all([
     getProfileForUser(share.userId),
     getEntitlements(share.userId),
     listClientVisiblePhotos(share.estimateId),
+    getPublicActProgress(share.estimateId, progressSource),
   ]);
   const canDecide =
     (estimate.status === "sent" || estimate.status === "viewed") &&
@@ -270,6 +287,25 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         : null,
     ),
     photoGroups,
+    acts:
+      actProgress.acts.length === 0
+        ? null
+        : {
+            percentBasisPoints: actProgress.progress.percentBasisPoints,
+            percentLabel:
+              formatPercentBp(actProgress.progress.percentBasisPoints) + "%",
+            closedLabel: formatRub(actProgress.progress.closedTotalMinor),
+            totalLabel: formatRub(actProgress.progress.documentTotalMinor),
+            complete: actProgress.progress.complete,
+            items: actProgress.acts.map((row) => ({
+              id: row.id,
+              number: row.number,
+              periodLabel: actPeriodLabel(row.periodStart, row.periodEnd),
+              amountLabel: formatRub(row.amountMinor),
+              percentLabel: formatPercentBp(row.percentBasisPoints) + "%",
+              pdfHref: "/s/" + params.token + "/acts/" + row.id + "/pdf",
+            })),
+          },
     clientName: estimate.clientName,
     clientPhone: estimate.clientPhone,
   };
@@ -438,6 +474,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
     approval,
     estimate,
     photoGroups,
+    acts,
     clientName,
     clientPhone,
   } = loaderData;
@@ -626,6 +663,69 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
             </Stack>
           </Paper>
         ) : null}
+        {acts ? (
+          <Paper withBorder p="md" radius="md" data-testid="public-progress">
+            <Stack gap="sm">
+              <Group justify="space-between" gap="md" wrap="wrap">
+                <Title order={2} size="h5">
+                  Выполнено по актам
+                </Title>
+                <Text fw={700} data-testid="public-progress-percent">
+                  {acts.percentLabel}
+                </Text>
+              </Group>
+              <Progress
+                value={acts.percentBasisPoints / 100}
+                color={acts.complete ? "green" : "blue"}
+                aria-hidden
+              />
+              <Text size="sm" c="dimmed">
+                Закрыто {acts.closedLabel} из {acts.totalLabel}
+                {acts.complete ? " · все работы закрыты" : ""}.
+              </Text>
+              <Divider />
+              {acts.items.map((act) => (
+                <Group
+                  key={act.id}
+                  justify="space-between"
+                  align="flex-start"
+                  wrap="wrap"
+                  gap="sm"
+                >
+                  <Stack gap={2} style={{ minWidth: 0 }}>
+                    <Text
+                      size="sm"
+                      fw={600}
+                      style={{ overflowWrap: "anywhere" }}
+                    >
+                      {act.number} · {act.percentLabel}
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                      {act.periodLabel}
+                    </Text>
+                  </Stack>
+                  <Group gap="sm" wrap="wrap">
+                    <Text size="sm" fw={600} style={{ whiteSpace: "nowrap" }}>
+                      {act.amountLabel}
+                    </Text>
+                    <Anchor
+                      href={act.pdfHref}
+                      size="sm"
+                      style={{
+                        minHeight: 44,
+                        display: "inline-flex",
+                        alignItems: "center",
+                      }}
+                    >
+                      Скачать акт
+                    </Anchor>
+                  </Group>
+                </Group>
+              ))}
+            </Stack>
+          </Paper>
+        ) : null}
+
         <Paper withBorder p="md" radius="md">
           <Stack gap="xs">
             {estimate.adjustment ? (

@@ -34,6 +34,7 @@ import {
 } from "../components/estimate/EstimateItemRow";
 import { EstimateMetaForm } from "../components/estimate/EstimateMetaForm";
 import { EstimateApprovalPanel } from "../components/estimate/EstimateApprovalPanel";
+import { EstimateActsPanel } from "../components/estimate/EstimateActsPanel";
 import { EstimateInvoicesPanel } from "../components/estimate/EstimateInvoicesPanel";
 import { EstimatePaymentsPanel } from "../components/estimate/EstimatePaymentsPanel";
 import { EstimatePhotosPanel } from "../components/estimate/EstimatePhotosPanel";
@@ -46,6 +47,12 @@ import { EstimatePaywall } from "../components/EstimatePaywall";
 import { PricePackagePicker } from "../components/estimate/PricePackagePicker";
 import { SaveAsPackagePanel } from "../components/estimate/SaveAsPackagePanel";
 import { Notification } from "../components/Notification";
+import {
+  actPeriodLabel,
+  parseActIssueInput,
+  parseActSnapshot,
+} from "../lib/acts/act";
+import { getActBasis, issueAct } from "../lib/acts/acts.server";
 import { requireUser } from "../lib/auth/session.server";
 import { parseClientInput, parseObjectInput } from "../lib/clients/clients";
 import {
@@ -443,6 +450,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     objects,
     money,
     invoiceRows,
+    actBasis,
   ] = await Promise.all([
     getShareLinkDetails(user.id, params.id),
     getShareViewSummary(user.id, params.id),
@@ -457,9 +465,11 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     listObjectOptions(user.id),
     getEstimateMoney(user.id, params.id),
     listInvoices(user.id, params.id),
+    getActBasis(user.id, params.id),
   ]);
 
   if (!money) notFound();
+  if (!actBasis) notFound();
 
   return {
     clients,
@@ -707,6 +717,46 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       todayInput: formatDateInput(new Date()),
       defaultPurpose: buildDefaultInvoicePurpose(estimate),
     },
+    actBasis: {
+      revisionNumber: actBasis.revisionNumber,
+      periodStartInput: formatDateInput(
+        new Date(
+          Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1),
+        ),
+      ),
+      periodEndInput: formatDateInput(new Date()),
+      progress: {
+        percentBasisPoints: actBasis.progress.percentBasisPoints,
+        percentLabel:
+          formatPercentBp(actBasis.progress.percentBasisPoints) + "%",
+        closedLabel: formatRub(actBasis.progress.closedTotalMinor),
+        totalLabel: formatRub(actBasis.progress.documentTotalMinor),
+        complete: actBasis.progress.complete,
+        actCount: actBasis.progress.actCount,
+      },
+      lines: actBasis.lines.map((line) => ({
+        lineId: line.lineId,
+        name: line.name,
+        unit: line.unit,
+        plannedQuantityMilli: line.plannedQuantityMilli,
+        closedQuantityMilli: line.closedQuantityMilli,
+        remainingQuantityMilli: line.remainingQuantityMilli,
+        percentBasisPoints: line.percentBasisPoints,
+      })),
+      acts: actBasis.acts.map((row) => {
+        const snapshot = parseActSnapshot(row.snapshot);
+
+        return {
+          id: row.id,
+          number: row.number,
+          periodLabel: actPeriodLabel(row.periodStart, row.periodEnd),
+          amountLabel: formatRub(row.amountMinor),
+          percentLabel: formatPercentBp(row.percentBasisPoints) + "%",
+          pdfHref: "/estimates/" + params.id + "/acts/" + row.id + "/pdf",
+          revisionNumber: snapshot?.basis.revisionNumber ?? row.revisionNumber,
+        };
+      }),
+    },
   };
 }
 
@@ -748,6 +798,7 @@ const intentSchema = z.enum([
   "delete-payment",
   "issue-invoice",
   "cancel-invoice",
+  "issue-act",
 ]);
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -1408,6 +1459,37 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
       return ok("Счёт отменён.");
     }
+
+    case "issue-act": {
+      const parsed = parseActIssueInput(formData);
+
+      if (!parsed.ok) return badRequest(parsed.error);
+
+      const issued = await issueAct(user.id, params.id, parsed.value);
+
+      if (!issued.ok) {
+        if (issued.reason === "not_found") notFound();
+
+        if (issued.reason === "duplicate") {
+          return data(
+            {
+              actDuplicate: {
+                number: issued.duplicate.number,
+                periodLabel: actPeriodLabel(
+                  issued.duplicate.periodStart,
+                  issued.duplicate.periodEnd,
+                ),
+              },
+            },
+            { status: 409 },
+          );
+        }
+
+        return badRequest(issued.message);
+      }
+
+      return ok("Акт " + issued.act.number + " сформирован.");
+    }
   }
 }
 
@@ -1438,6 +1520,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
     money,
     invoices,
     invoiceDefaults,
+    actBasis,
   } = loaderData;
   const paywall = estimatePaywallFrom(actionData);
   const navigation = useNavigation();
@@ -1475,7 +1558,8 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
         intent === "delete-milestone" ||
         intent === "add-payment" ||
         intent === "delete-payment" ||
-        intent === "issue-invoice")
+        intent === "issue-invoice" ||
+        intent === "issue-act")
     );
   });
   const [drafts, setDrafts] = useState<Record<string, ItemNumberDraft>>({});
@@ -1923,6 +2007,16 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
             }))}
             todayInput={invoiceDefaults.todayInput}
             defaultPurpose={invoiceDefaults.defaultPurpose}
+          />
+
+          <EstimateActsPanel
+            action={actionPath}
+            periodStartInput={actBasis.periodStartInput}
+            periodEndInput={actBasis.periodEndInput}
+            revisionNumber={actBasis.revisionNumber}
+            progress={actBasis.progress}
+            lines={actBasis.lines}
+            acts={actBasis.acts}
           />
 
           <EstimateApprovalPanel approvals={approvals} />
