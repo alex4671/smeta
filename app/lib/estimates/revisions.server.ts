@@ -94,6 +94,7 @@ export async function createEstimateRevision(
       number,
       label: cleanLabel(options.label),
       kind: options.kind ?? "manual",
+      variant: snapshot.estimate.activeVariant,
       snapshot: JSON.stringify(snapshot),
       createdAt: capturedAt,
     };
@@ -321,6 +322,7 @@ export async function restoreEstimateRevision(
           snapshot.estimate.adjustmentKind === "none"
             ? 0
             : snapshot.estimate.adjustmentBasisPoints,
+        activeVariant: snapshot.estimate.activeVariant,
       })
       .where(eq(estimate.id, estimateId))
       .run();
@@ -362,6 +364,7 @@ export async function restoreEstimateRevision(
             wasteBasisPoints: item.wasteBasisPoints,
             costPriceMinor: item.costPriceMinor,
             clientVisible: item.clientVisible,
+            variantGroup: item.variantGroup,
             position: item.position,
           })
           .run();
@@ -398,6 +401,7 @@ export async function restoreEstimateRevision(
       number,
       label,
       kind: "restore",
+      variant: restored.estimate.activeVariant,
       snapshot: JSON.stringify(restored),
       createdAt: capturedAt,
     };

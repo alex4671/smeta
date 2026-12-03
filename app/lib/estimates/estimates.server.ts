@@ -50,11 +50,20 @@ import { findEstimateTemplate } from "./templates";
 import { estimateTotalSql as listTotal } from "./total-sql";
 import {
   computeEstimateDocument,
-  computeEstimateMoney,
+  lineTotalMinor,
   materialQuantityMilli,
   type AdjustmentKind,
   type EstimateAdjustment,
 } from "./totals";
+import {
+  computeVariantMoney,
+  lineAppliesToVariant,
+  readBudgetVariant,
+  readVariantGroup,
+  variantTotalsFromMoney,
+  type BudgetVariant,
+  type VariantTotalsMap,
+} from "./variants";
 
 export type EstimateRow = typeof estimate.$inferSelect;
 export type EstimateSectionRow = typeof estimateSection.$inferSelect;
@@ -63,10 +72,12 @@ export type EstimateItemRow = typeof estimateItem.$inferSelect;
 export type EstimateItem = EstimateItemRow & {
   /** The line's own price × quantity, even when hidden from the client. */
   totalMinor: number;
-  /** What the line adds to the client's document: zero when hidden. */
+  /** What the line adds to the client's document: zero when hidden or grouped elsewhere. */
   clientTotalMinor: number;
   /** The contractor's purchase cost for this line. */
   costMinor: number;
+  /** False when the line belongs to another budget variant. */
+  includedInVariant: boolean;
 };
 
 export type EstimateSection = EstimateSectionRow & {
@@ -105,6 +116,10 @@ export type EstimateDetail = Omit<EstimateSummary, "totalMinor"> & {
   rejectionReason: string | null;
   archivedAt: Date | null;
   adjustment: EstimateAdjustment;
+  /** The offer the document currently shows. */
+  activeVariant: BudgetVariant;
+  /** Side-by-side totals of all three offers over the same works. */
+  variantTotals: VariantTotalsMap;
   subtotalMinor: number;
   adjustmentMinor: number;
   totalMinor: number;
@@ -254,8 +269,11 @@ function safeMaterialQuantity(
 function withTotals(
   sections: readonly SectionWithItems[],
   adjustment: EstimateAdjustment = { kind: "none", basisPoints: 0 },
+  activeVariant: BudgetVariant = "standard",
 ): {
   sections: EstimateSection[];
+  activeVariant: BudgetVariant;
+  variantTotals: VariantTotalsMap;
   subtotalMinor: number;
   adjustmentMinor: number;
   totalMinor: number;
@@ -270,41 +288,45 @@ function withTotals(
     }
   }
 
-  const money = computeEstimateMoney(
-    sections.map((section) => ({
-      items: section.items.map((item) => ({
-        quantityMilli: quantities.get(item.id) ?? item.quantityMilli,
-        unitPriceMinor: item.unitPriceMinor,
-        costPriceMinor: item.costPriceMinor,
-        clientVisible: item.clientVisible,
-      })),
+  const moneyLines = sections.map((section) => ({
+    items: section.items.map((item) => ({
+      kind: item.kind,
+      variantGroup: item.variantGroup,
+      quantityMilli: quantities.get(item.id) ?? item.quantityMilli,
+      unitPriceMinor: item.unitPriceMinor,
+      costPriceMinor: item.costPriceMinor,
+      clientVisible: item.clientVisible,
     })),
-    adjustment,
-  );
+  }));
+  const variantMoney = computeVariantMoney(moneyLines, adjustment);
 
   return {
-    subtotalMinor: money.subtotalMinor,
-    adjustmentMinor: money.adjustmentMinor,
-    totalMinor: money.totalMinor,
-    costMinor: money.costMinor,
-    marginMinor: money.marginMinor,
+    activeVariant,
+    variantTotals: variantTotalsFromMoney(variantMoney),
+    subtotalMinor: variantMoney[activeVariant].subtotalMinor,
+    adjustmentMinor: variantMoney[activeVariant].adjustmentMinor,
+    totalMinor: variantMoney[activeVariant].totalMinor,
+    costMinor: variantMoney[activeVariant].costMinor,
+    marginMinor: variantMoney[activeVariant].marginMinor,
     sections: sections.map((section, sectionIndex) => {
-      const sectionMoney = money.sections[sectionIndex];
-      const lineMoney = sectionMoney?.lines ?? [];
+      const sectionMoney = variantMoney[activeVariant].sections[sectionIndex];
 
       return {
         ...section,
         totalMinor: sectionMoney?.clientTotalMinor ?? 0,
         costMinor: sectionMoney?.costMinor ?? 0,
-        items: section.items.map((item, itemIndex) => {
-          const line = lineMoney[itemIndex];
+        items: section.items.map((item) => {
+          const quantityMilli = quantities.get(item.id) ?? item.quantityMilli;
+          const included = lineAppliesToVariant(item, activeVariant);
+          const ownTotal = lineTotalMinor(quantityMilli, item.unitPriceMinor);
 
           return {
             ...item,
-            quantityMilli: quantities.get(item.id) ?? item.quantityMilli,
-            totalMinor: line?.totalMinor ?? 0,
-            clientTotalMinor: line?.clientTotalMinor ?? 0,
-            costMinor: line?.costMinor ?? 0,
+            quantityMilli,
+            includedInVariant: included,
+            totalMinor: ownTotal,
+            clientTotalMinor: included && item.clientVisible ? ownTotal : 0,
+            costMinor: lineTotalMinor(quantityMilli, item.costPriceMinor),
           };
         }),
       };
@@ -638,7 +660,8 @@ export async function getEstimateForUser(
   const sectionsByEstimate = await loadSectionsByEstimate([row.id]);
   const sections = sectionsByEstimate.get(row.id) ?? [];
   const adjustment = adjustmentFromRow(row);
-  const totals = withTotals(sections, adjustment);
+  const activeVariant = readBudgetVariant(row.activeVariant);
+  const totals = withTotals(sections, adjustment, activeVariant);
 
   return {
     id: row.id,
@@ -665,6 +688,8 @@ export async function getEstimateForUser(
     updatedAt: row.updatedAt,
     sectionCount: sections.length,
     adjustment,
+    activeVariant,
+    variantTotals: totals.variantTotals,
     subtotalMinor: totals.subtotalMinor,
     adjustmentMinor: totals.adjustmentMinor,
     totalMinor: totals.totalMinor,
@@ -1032,6 +1057,7 @@ export async function addItem(
       // a work position is a work; keep the two distinguishable for the
       // variants and packages that come later.
       kind: "free",
+      variantGroup: readVariantGroup(input.variantGroup),
       position: await nextItemPosition(sectionId),
     })
     .run();
@@ -1286,6 +1312,15 @@ export async function saveItem(
   const wasteBasisPoints = isMaterial
     ? (input.wasteBasisPoints ?? existing.wasteBasisPoints)
     : 0;
+  // Only a material or a free line can belong to a variant group; a work is
+  // common to every offer. A caller that omits the field keeps the stored
+  // group, so an old form cannot silently reset it.
+  const isWork = existing.kind === "work";
+  const variantGroup = isWork
+    ? null
+    : input.variantGroup === undefined
+      ? existing.variantGroup
+      : readVariantGroup(input.variantGroup);
 
   let quantityMilli = input.quantityMilli;
 
@@ -1317,6 +1352,7 @@ export async function saveItem(
       wasteBasisPoints,
       costPriceMinor: input.costPriceMinor ?? existing.costPriceMinor,
       clientVisible: input.clientVisible ?? existing.clientVisible,
+      variantGroup,
     })
     .where(eq(estimateItem.id, itemId))
     .run();

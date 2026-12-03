@@ -62,6 +62,13 @@ export function EstimateApprovalPanel({
                   <Badge color="gray" variant="light">
                     Версия {approval.revisionNumber}
                   </Badge>
+                  <Badge
+                    color="blue"
+                    variant="light"
+                    data-testid="approval-variant"
+                  >
+                    Вариант: {approval.variantLabel}
+                  </Badge>
                   <Text size="xs" c="dimmed">
                     {approval.createdAtLabel}
                   </Text>

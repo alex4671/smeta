@@ -18,6 +18,7 @@ import { data } from "react-router";
 
 import type { Route } from "./+types/s.$token";
 import { PublicApprovalPanel } from "../components/estimate/PublicApprovalPanel";
+import { PublicVariantSwitcher } from "../components/estimate/PublicVariantSwitcher";
 import { clientIp, consumeShareRateLimit } from "../lib/auth/rate-limit.server";
 import { appLink } from "../lib/auth/urls";
 import {
@@ -43,6 +44,12 @@ import {
 import { resolveShareLink } from "../lib/estimates/share-token.server";
 import { applyPublicEstimateStatus } from "../lib/estimates/status.server";
 import {
+  BUDGET_VARIANTS,
+  budgetVariantLabel,
+  isBudgetVariant,
+} from "../lib/estimates/variants";
+import { setPublicEstimateVariant } from "../lib/estimates/variants.server";
+import {
   PHOTO_KIND_ORDER,
   normalizePhotoKind,
   type PhotoKind,
@@ -53,6 +60,7 @@ import { emitNotification } from "../lib/notifications/outbox.server";
 import { getProfileForUser } from "../lib/profile/profile.server";
 import { isSameOriginRequest } from "../lib/security/same-origin.server";
 import { formatRuDate } from "../lib/utils/dates";
+import { formatRub } from "../lib/utils/money";
 
 /**
  * The customer's read-only page behind a share link. It never reads a session:
@@ -197,6 +205,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const canDecide =
     (estimate.status === "sent" || estimate.status === "viewed") &&
     (!revisionId || revisionId === latestRevision?.id);
+  const variantLocked =
+    estimate.status === "approved" ||
+    estimate.status === "in_progress" ||
+    estimate.status === "completed";
 
   const photos = photoRows.map((photo) => {
     const kind = normalizePhotoKind(photo.kind);
@@ -217,6 +229,18 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   return {
     token: params.token,
     status: estimate.status,
+    activeVariantLabel: budgetVariantLabel(document.activeVariant),
+    variantLocked,
+    // One link with a switcher is the chosen model: three separate links would
+    // let a customer hold an old total after the owner changed an offer.
+    variants: revisionId
+      ? []
+      : BUDGET_VARIANTS.map((variant) => ({
+          key: variant,
+          label: budgetVariantLabel(variant),
+          active: estimate.activeVariant === variant,
+          totalLabel: formatRub(estimate.variantTotals[variant].totalMinor),
+        })),
     rejectionReason: estimate.rejectionReason,
     canDecide,
     pdfHref:
@@ -275,6 +299,33 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (!share) notFound();
 
   const formData = await request.formData();
+
+  if (formData.get("intent") === "select-variant") {
+    const variant = formData.get("variant");
+
+    if (!isBudgetVariant(variant)) {
+      return data({ error: "Выберите вариант бюджета." }, { status: 400 });
+    }
+
+    const changed = await setPublicEstimateVariant(share.estimateId, variant);
+
+    if (!changed.ok) {
+      if (changed.reason === "not_found") notFound();
+
+      return data(
+        {
+          error:
+            "Вариант зафиксирован согласованием. Попросите исполнителя отправить новую версию.",
+        },
+        { status: 409 },
+      );
+    }
+
+    return data({
+      ok: "Вариант «" + budgetVariantLabel(variant) + "» выбран.",
+    });
+  }
+
   const submission = parseApprovalSubmission(formData.get("intent"), formData);
 
   if (!submission.ok) {
@@ -373,6 +424,9 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
   const {
     token,
     status,
+    activeVariantLabel,
+    variantLocked,
+    variants,
     rejectionReason,
     canDecide,
     pdfHref,
@@ -450,6 +504,14 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
           </Stack>
         </Paper>
 
+        {variants.length > 0 ? (
+          <PublicVariantSwitcher
+            action={"/s/" + token}
+            variants={variants}
+            locked={variantLocked}
+          />
+        ) : null}
+
         <Paper withBorder p="md" radius="md">
           <Stack gap="sm">
             <Title order={2} size="h5">
@@ -464,6 +526,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
             {estimate.validUntilLabel ? (
               <Field label="Действует до" value={estimate.validUntilLabel} />
             ) : null}
+            <Field label="Вариант бюджета" value={activeVariantLabel} />
             {estimate.clientName ? (
               <Field label="Заказчик" value={estimate.clientName} />
             ) : null}
@@ -575,7 +638,12 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
             ) : null}
             <Group justify="space-between" gap="md" wrap="wrap">
               <Text fw={600}>Итого</Text>
-              <Text fw={700} size="xl" style={{ overflowWrap: "anywhere" }}>
+              <Text
+                fw={700}
+                size="xl"
+                style={{ overflowWrap: "anywhere" }}
+                data-testid="public-total"
+              >
                 {estimate.totalLabel}
               </Text>
             </Group>

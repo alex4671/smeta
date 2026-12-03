@@ -141,6 +141,23 @@ rows with `computeEstimateDocument`. Sections and items carry an integer
 `app/lib/estimates/estimates.server.ts`; a missing estimate and another user's
 estimate are the same 404.
 
+## Budget variant
+
+One of the three offers a contractor sells over one set of works: `standard`,
+`comfort` or `premium`. The estimate stores the active variant; a material or
+free line stores an optional group, and a line without a group is common to
+every offer. Works always belong to every offer. Switching the active variant
+selects a different set of material and free lines and recomputes the total with
+the ordinary totals module; no line is copied or rewritten, and the line's own
+price snapshot never changes. The public share page offers one link with the
+three totals and saves the customer's choice as the active variant, which the
+owner sees in the editor. Approval records the revision and the variant, and
+after approval the variant is frozen until a new version is sent. A work package
+line carries the same group, so insertion preserves the offer. Owned by
+`app/lib/estimates/variants.ts` (pure selection and side-by-side money),
+`variants.server.ts` (the conditional switch and the post-approval lock) and
+the `active_variant`/`variant_group` columns.
+
 ## Estimate list
 
 The server-side view of the owner's estimates: search over title, number,

@@ -20,6 +20,9 @@ export type EditorApproval = {
   createdAtLabel: string;
   approvedAtLabel: string | null;
   revisionNumber: number;
+  /** The budget variant frozen in the evidence. */
+  variant: string;
+  variantLabel: string;
   name: string;
   phone: string;
   email: string | null;

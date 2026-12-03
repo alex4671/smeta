@@ -25,6 +25,11 @@ import type {
 } from "../../lib/estimates/editor-types";
 import type { HistorySuggestion } from "../../lib/estimates/history";
 import type { EstimateItemKind } from "../../lib/estimates/item-kind";
+import {
+  BUDGET_VARIANTS,
+  BUDGET_VARIANT_LABELS,
+  type BudgetVariant,
+} from "../../lib/estimates/variants";
 import { lineTotalMinor } from "../../lib/estimates/totals";
 import { formatRublesInput, parseRubMinor } from "../../lib/utils/money";
 import { parsePercentBp } from "../../lib/utils/percent";
@@ -84,6 +89,9 @@ export type EstimateItemView = {
   wasteBasisPoints: number;
   wasteInput: string;
   clientVisible: boolean;
+  /** standard | comfort | premium, or null for a line common to every offer. */
+  variantGroup: BudgetVariant | null;
+  variantGroupLabel: string;
 };
 
 type ItemRowProps = {
@@ -297,6 +305,15 @@ export function EstimateItemRow({
             <Badge variant="light" color={isMaterial ? "teal" : "gray"}>
               {item.kindLabel}
             </Badge>
+            {canHide ? (
+              <Badge
+                variant="light"
+                color={item.variantGroup ? "blue" : "gray"}
+                data-testid="item-variant"
+              >
+                {item.variantGroupLabel}
+              </Badge>
+            ) : null}
             {item.clientVisible ? null : (
               <Badge variant="light" color="orange">
                 Скрыто от клиента
@@ -479,6 +496,25 @@ export function EstimateItemRow({
                   />
                 </Grid.Col>
               </>
+            ) : null}
+            {canHide ? (
+              <Grid.Col span={{ base: 12, sm: 3 }}>
+                <NativeSelect
+                  label="Вариант бюджета"
+                  name="variantGroup"
+                  data={[
+                    { value: "", label: "Общий для всех" },
+                    ...BUDGET_VARIANTS.map((variant) => ({
+                      value: variant,
+                      label: BUDGET_VARIANT_LABELS[variant],
+                    })),
+                  ]}
+                  defaultValue={item.variantGroup ?? ""}
+                  onChange={change}
+                  onBlur={blur}
+                  styles={TOUCH_INPUT}
+                />
+              </Grid.Col>
             ) : null}
             {canHide ? (
               <Grid.Col span={{ base: 12, sm: 3 }}>

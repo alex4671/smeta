@@ -9,6 +9,7 @@
 import { parseRubMinor } from "../utils/money";
 import { parsePercentBp } from "../utils/percent";
 import { parseQuantityMilli } from "../utils/quantity";
+import { isBudgetVariant, type BudgetVariant } from "./variants";
 import {
   lineTotalMinor,
   MAX_DISCOUNT_BASIS_POINTS,
@@ -52,6 +53,11 @@ export type EstimateItemInput = {
   costPriceMinor?: number;
   /** Whether the line appears on the customer's page and PDF. */
   clientVisible?: boolean;
+  /**
+   * Material or free line only: standard | comfort | premium, or null for a
+   * line common to every offer. Omitted keeps the stored group.
+   */
+  variantGroup?: BudgetVariant | null;
 };
 
 export type MaterialAttachmentInput = {
@@ -352,6 +358,20 @@ export function parseItemInput(
     };
   }
 
+  // An empty value is the common group; a non-empty value must be one of the
+  // three known offers. The field is optional so a legacy or offline form
+  // keeps the stored group untouched.
+  const rawVariantGroup = text(formData, "variantGroup");
+  let variantGroup: BudgetVariant | null | undefined;
+
+  if (formData.has("variantGroup")) {
+    if (rawVariantGroup.length > 0 && !isBudgetVariant(rawVariantGroup)) {
+      return { ok: false, error: "Неизвестный вариант бюджета." };
+    }
+
+    variantGroup = isBudgetVariant(rawVariantGroup) ? rawVariantGroup : null;
+  }
+
   return {
     ok: true,
     value: {
@@ -366,6 +386,7 @@ export function parseItemInput(
       ...(formData.has("clientVisible")
         ? { clientVisible: parseVisibility(formData) }
         : {}),
+      ...(variantGroup !== undefined ? { variantGroup } : {}),
     },
   };
 }

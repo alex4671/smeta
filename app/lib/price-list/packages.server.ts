@@ -57,6 +57,8 @@ export type PricePackageLineInput = {
   normQuantityMilli: number;
   wasteBasisPoints: number;
   clientVisible: boolean;
+  /** standard | comfort | premium; null means common to every offer. */
+  variantGroup?: string | null;
 };
 
 export type PricePackageInput = {
@@ -103,6 +105,7 @@ function toPackageLine(item: EstimateItem): PricePackageLineInput {
     normQuantityMilli: item.normQuantityMilli,
     wasteBasisPoints: item.wasteBasisPoints,
     clientVisible: item.clientVisible,
+    variantGroup: item.kind === "work" ? null : item.variantGroup,
   };
 }
 
@@ -157,6 +160,7 @@ async function insertPackage(
           normQuantityMilli: line.normQuantityMilli,
           wasteBasisPoints: line.wasteBasisPoints,
           clientVisible: line.clientVisible,
+          variantGroup: kindOf(line.kind) === "work" ? null : line.variantGroup,
           position,
         })
         .run();
@@ -446,6 +450,7 @@ export async function addPricePackageLine(
       normQuantityMilli: 0,
       wasteBasisPoints: 0,
       clientVisible: true,
+      variantGroup: null,
       position: await nextPackageLinePosition(packageId),
     })
     .run();
@@ -453,18 +458,29 @@ export async function addPricePackageLine(
   return true;
 }
 
-/** Edit a package line's quantity. Changing the package never rewrites an estimate. */
+/**
+ * Edit a package line's quantity and, for a material or free line, its budget
+ * variant group. Changing the package never rewrites an estimate that already
+ * used it.
+ */
 export async function updatePricePackageLineQuantity(
   userId: string,
   packageId: string,
   lineId: string,
   quantityMilli: number,
+  variantGroup?: string | null,
 ): Promise<boolean> {
   if (!(await getPricePackageForUser(userId, packageId))) return false;
 
+  const patch: { quantityMilli: number; variantGroup?: string | null } = {
+    quantityMilli,
+  };
+
+  if (variantGroup !== undefined) patch.variantGroup = variantGroup;
+
   const result = await db
     .update(pricePackageItem)
-    .set({ quantityMilli })
+    .set(patch)
     .where(
       and(
         eq(pricePackageItem.id, lineId),
@@ -637,6 +653,7 @@ export async function insertPricePackage(
           wasteBasisPoints: line.wasteBasisPoints,
           costPriceMinor: line.costPriceMinor,
           clientVisible: line.clientVisible,
+          variantGroup: kindOf(line.kind) === "work" ? null : line.variantGroup,
           position: startPosition + index,
         })
         .run();
