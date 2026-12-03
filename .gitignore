@@ -21,3 +21,12 @@
 /test-results/
 /playwright-report/
 /blob-report/
+
+# Android wrapper (TWA)
+/mobile/android/.gradle/
+/mobile/android/local.properties
+/mobile/android/**/build/
+/mobile/android/keys/
+/mobile/android/keystore.properties
+/mobile/android/*.jks
+/mobile/android/*.keystore
