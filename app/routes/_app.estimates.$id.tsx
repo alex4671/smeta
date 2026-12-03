@@ -100,6 +100,7 @@ import {
   restoreEstimateRevision,
 } from "../lib/estimates/revisions.server";
 import { listHistorySuggestions } from "../lib/estimates/history.server";
+import { emitNotification } from "../lib/notifications/outbox.server";
 import {
   addMilestone,
   addPayment,
@@ -147,11 +148,15 @@ import {
   readEstimateItemKind,
 } from "../lib/estimates/item-kind";
 import {
-  getActiveShareLink,
-  getShareLinkStatus,
+  getShareLinkDetails,
   issueShareLink,
   revokeShareLink,
 } from "../lib/estimates/share-token.server";
+import {
+  parseShareLinkExpiry,
+  resolveShareLinkExpiry,
+} from "../lib/estimates/share-view";
+import { getShareViewSummary } from "../lib/estimates/share-view.server";
 import { parseDocumentTerms, termsProfileHint } from "../lib/estimates/terms";
 import { getProfileForUser } from "../lib/profile/profile.server";
 import {
@@ -251,6 +256,40 @@ function badRequest(error: string) {
 
 function ok(message: string) {
   return data({ ok: message });
+}
+
+/**
+ * A manual payment is a product event. It is emitted after the row is durable,
+ * with the payment id as the object, so a repeated submit or a double click
+ * cannot write a second notification. A notification failure never undoes the
+ * payment.
+ */
+async function notifyPaymentReceived(
+  userId: string,
+  estimateId: string,
+  paymentId: string,
+  payment: { amountMinor: number; method: string },
+): Promise<void> {
+  try {
+    const estimate = await getEstimateForUser(userId, estimateId);
+
+    if (!estimate) return;
+
+    await emitNotification({
+      userId,
+      eventType: "payment.received",
+      objectId: "payment:" + paymentId,
+      payload: {
+        amountLabel: formatRub(payment.amountMinor),
+        estimateTitle: estimate.title,
+        estimateUrl: appLink("/estimates/" + estimateId),
+        methodLabel: paymentMethodLabel(payment.method),
+        occurredAt: new Date().toISOString(),
+      },
+    });
+  } catch {
+    // The payment is already recorded; a notification is a courtesy.
+  }
 }
 
 function draftConflict() {
@@ -392,7 +431,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 
   const [
     share,
-    activeLink,
+    shareViews,
     profile,
     history,
     priceList,
@@ -405,8 +444,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     money,
     invoiceRows,
   ] = await Promise.all([
-    getShareLinkStatus(user.id, params.id),
-    getActiveShareLink(params.id),
+    getShareLinkDetails(user.id, params.id),
+    getShareViewSummary(user.id, params.id),
     getProfileForUser(user.id),
     listHistorySuggestions(user.id),
     listPriceItems(user.id),
@@ -533,9 +572,19 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     share: {
       active: share?.active ?? false,
       createdAt: share?.createdAt ?? null,
+      expiresAtLabel: share?.expiresAt ? formatRuDate(share.expiresAt) : null,
       // A signed link is reproducible, so the editor can show it again after
       // a reload; a legacy hash-only row still has no URL to show.
-      url: activeLink?.token ? appLink("/s/" + activeLink.token) : null,
+      url: share?.token ? appLink("/s/" + share.token) : null,
+      views: {
+        count: shareViews?.count ?? 0,
+        firstViewedAtLabel: shareViews?.firstViewedAt
+          ? dateTimeLabel(shareViews.firstViewedAt)
+          : null,
+        lastViewedAtLabel: shareViews?.lastViewedAt
+          ? dateTimeLabel(shareViews.lastViewedAt)
+          : null,
+      },
     },
     termsProfile: termsProfileHint(profile),
     estimate: {
@@ -1122,7 +1171,13 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     }
 
     case "create-share-link": {
-      const issued = await issueShareLink(user.id, params.id);
+      const expiry = parseShareLinkExpiry(formData.get("expiry"));
+
+      if (!expiry.ok) return badRequest(expiry.error);
+
+      const issued = await issueShareLink(user.id, params.id, {
+        expiresAt: resolveShareLinkExpiry(expiry.days),
+      });
 
       if (!issued) notFound();
 
@@ -1310,6 +1365,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
             "). Поставьте отметку «Переплата разрешена», если это намеренно.",
         );
       }
+
+      await notifyPaymentReceived(user.id, params.id, added.id, parsed.value);
 
       return ok("Платёж записан.");
     }
@@ -1880,6 +1937,10 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
             action={actionPath}
             active={share.active}
             url={share.url}
+            expiresAtLabel={share.expiresAtLabel}
+            views={share.views}
+            title={estimate.title}
+            totalLabel={estimate.totalLabel}
             actionData={actionData}
           />
 

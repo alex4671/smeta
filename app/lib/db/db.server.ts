@@ -17,6 +17,7 @@ import * as onboardingSchema from "./onboarding-schema";
 import * as paymentsSchema from "./payments-schema";
 import * as priceIndexSchema from "./price-index-schema";
 import * as priceListSchema from "./price-list-schema";
+import * as telegramSchema from "./telegram-schema";
 
 const databaseUrl = process.env.DATABASE_URL ?? "./data/app.db";
 
@@ -59,6 +60,7 @@ export const schema = {
   ...paymentsSchema,
   ...growthSchema,
   ...invoicesSchema,
+  ...telegramSchema,
 };
 
 export const db = drizzle({ client, schema });

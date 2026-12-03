@@ -48,6 +48,18 @@ export type ShareLinkStatus = {
   createdAt: Date | null;
 };
 
+/**
+ * Everything the editor panel needs from one query: the active row, its
+ * expiry and the reproducible token. Kept beside the older read helpers so the
+ * PDF and the invoice routes keep their narrow shapes.
+ */
+export type ShareLinkDetails = {
+  active: boolean;
+  createdAt: Date | null;
+  expiresAt: Date | null;
+  token: string | null;
+};
+
 export type IssueShareLinkOptions = {
   /** Null or omitted means the link does not expire on its own. */
   expiresAt?: Date | null;
@@ -165,6 +177,41 @@ export async function getShareLinkStatus(
     .limit(1);
 
   return { active: Boolean(row), createdAt: row?.createdAt ?? null };
+}
+
+/**
+ * The editor's one read: the active row, its expiry and its reproducible
+ * token. Null means the estimate is unknown or belongs to somebody else. An
+ * expired row is not active, so the panel offers a fresh link instead of
+ * showing a dead address.
+ */
+export async function getShareLinkDetails(
+  userId: string,
+  estimateId: string,
+): Promise<ShareLinkDetails | null> {
+  if (!(await ownsEstimate(userId, estimateId))) return null;
+
+  const [row] = await db
+    .select({
+      id: shareLink.id,
+      createdAt: shareLink.createdAt,
+      expiresAt: shareLink.expiresAt,
+      tokenFormat: shareLink.tokenFormat,
+    })
+    .from(shareLink)
+    .where(and(eq(shareLink.estimateId, estimateId), activeCondition()))
+    .limit(1);
+
+  if (!row) {
+    return { active: false, createdAt: null, expiresAt: null, token: null };
+  }
+
+  return {
+    active: true,
+    createdAt: row.createdAt,
+    expiresAt: row.expiresAt,
+    token: row.tokenFormat === "signed" ? signShareToken(row.id) : null,
+  };
 }
 
 /**

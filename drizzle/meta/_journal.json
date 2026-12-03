@@ -204,6 +204,20 @@
       "when": 1796294066414,
       "tag": "0028_ticket-15-invoices",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1796312848332,
+      "tag": "0029_ticket-14-share-views",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1796314072641,
+      "tag": "0030_ticket-25-telegram",
+      "breakpoints": true
     }
   ]
 }

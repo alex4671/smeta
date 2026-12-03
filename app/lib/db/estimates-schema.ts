@@ -416,10 +416,42 @@ export const estimateApproval = sqliteTable(
 );
 
 /**
+ * One opening of a public share link. It is an event, not a counter: the
+ * owner's total is derived, so a repeat view is one more row rather than a
+ * mutable column. Only the minimum needed to explain a view is kept — the
+ * moment, the referring page, the user agent and a salted hash of the
+ * address. The raw address is never stored, and the hash is not reversible
+ * without the server secret.
+ */
+export const shareView = sqliteTable(
+  "share_view",
+  {
+    id: text("id").primaryKey(),
+    estimateId: text("estimate_id")
+      .notNull()
+      .references(() => estimate.id, { onDelete: "cascade" }),
+    viewedAt: timestamp("viewed_at").notNull(),
+    /** Bounded to a header-sized value; null when the browser sent none. */
+    referrer: text("referrer"),
+    userAgent: text("user_agent"),
+    /** SHA-256 of the address under the share secret; null when unknown. */
+    ipHash: text("ip_hash"),
+  },
+  (table) => [
+    index("share_view_estimate_viewed_idx").on(
+      table.estimateId,
+      table.viewedAt,
+    ),
+  ],
+);
+
+/**
  * One public link to an estimate. Only the SHA-256 hash of the token is
  * stored, so the full URL is shown once when the link is issued. Revoking sets
  * `revokedAt`; the partial unique index allows one active link per estimate
- * while keeping the revoked rows as history.
+ * while keeping the revoked rows as history. A link may also carry an expiry:
+ * an expired row still occupies the active slot until it is reissued or
+ * revoked, but it resolves as a 404.
  */
 export const shareLink = sqliteTable(
   "share_link",

@@ -28,6 +28,8 @@ export type AuthAuditEvent =
   | "account.password-changed"
   | "account.password-set"
   | "account.notifications-updated"
+  | "account.telegram-link-code"
+  | "account.telegram-unlinked"
   | "account.session-revoked"
   | "account.other-sessions-revoked"
   | "account.deleted"

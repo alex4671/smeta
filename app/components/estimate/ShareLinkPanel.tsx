@@ -2,12 +2,15 @@ import {
   Badge,
   Button,
   Group,
+  NativeSelect,
   Paper,
   Stack,
   Text,
   TextInput,
   Title,
 } from "@mantine/core";
+import IconBrandTelegram from "@tabler/icons-react/icons/IconBrandTelegram";
+import IconBrandWhatsapp from "@tabler/icons-react/icons/IconBrandWhatsapp";
 import IconCopy from "@tabler/icons-react/icons/IconCopy";
 import IconLink from "@tabler/icons-react/icons/IconLink";
 import IconRefresh from "@tabler/icons-react/icons/IconRefresh";
@@ -16,6 +19,16 @@ import { useRef } from "react";
 import { useFetcher } from "react-router";
 
 import type { EditorActionData } from "../../lib/estimates/editor-types";
+import {
+  buildShareMessage,
+  telegramShareHref,
+  whatsappShareHref,
+} from "../../lib/estimates/share-message";
+import {
+  DEFAULT_SHARE_LINK_EXPIRY,
+  formatShareViewCount,
+  SHARE_LINK_EXPIRY_CHOICES,
+} from "../../lib/estimates/share-view";
 import { notify } from "../../lib/utils/notifications";
 import { Notification } from "../Notification";
 
@@ -26,6 +39,17 @@ type ShareLinkPanelProps = {
   active: boolean;
   /** The signed link, reproducible by the loader after a reload. */
   url: string | null;
+  /** "Действует до 03.01.2027" or "Бессрочная"; null when inactive. */
+  expiresAtLabel: string | null;
+  /** Derived from the view events, never a stored counter. */
+  views: {
+    count: number;
+    firstViewedAtLabel: string | null;
+    lastViewedAtLabel: string | null;
+  };
+  /** The document's own title and formatted total for the message text. */
+  title: string;
+  totalLabel: string;
   /** The route action result, so a no-JS POST still shows the new URL. */
   actionData?: EditorActionData;
 };
@@ -35,11 +59,19 @@ type ShareLinkPanelProps = {
  * so the loader can rebuild the same URL on every request; a legacy hash-only
  * link has no URL to show until it is reissued. The action result still takes
  * precedence immediately after a POST.
+ *
+ * Sharing is three plain links — copy, WhatsApp, Telegram — and the expiry is
+ * a native select inside an ordinary form. Everything works without
+ * JavaScript and on a phone; the messenger app handles the deep link.
  */
 export function ShareLinkPanel({
   action,
   active,
   url,
+  expiresAtLabel,
+  views,
+  title,
+  totalLabel,
   actionData,
 }: ShareLinkPanelProps) {
   const fetcher = useFetcher<EditorActionData>();
@@ -49,6 +81,7 @@ export function ShareLinkPanel({
   const error = result?.error;
   const submittingIntent = fetcher.formData?.get("intent");
   const busy = fetcher.state !== "idle";
+  const message = buildShareMessage(title, totalLabel);
 
   const copy = async () => {
     if (!shareUrl) return;
@@ -74,15 +107,21 @@ export function ShareLinkPanel({
             Ссылка для заказчика
           </Title>
           <Text size="sm" c="dimmed">
-            Заказчик откроет смету без регистрации и сможет скачать PDF или
-            позвонить. Отозванная ссылка перестаёт открываться сразу.
+            Заказчик откроет смету без регистрации и сможет скачать PDF,
+            согласовать её или позвонить. Отозванная и истёкшая ссылка перестают
+            открываться сразу.
           </Text>
         </Stack>
 
-        <Group gap="xs">
+        <Group gap="xs" wrap="wrap">
           <Badge color={active ? "green" : "gray"} variant="light">
             {active ? "Ссылка активна" : "Ссылка не создана"}
           </Badge>
+          {active ? (
+            <Badge color="gray" variant="light">
+              {expiresAtLabel ? "Действует до " + expiresAtLabel : "Бессрочная"}
+            </Badge>
+          ) : null}
         </Group>
 
         {shareUrl ? (
@@ -105,6 +144,28 @@ export function ShareLinkPanel({
               >
                 Скопировать
               </Button>
+              <Button
+                component="a"
+                href={whatsappShareHref(message, shareUrl)}
+                target="_blank"
+                rel="noopener noreferrer"
+                variant="default"
+                leftSection={<IconBrandWhatsapp size={18} stroke={2} />}
+                style={{ minHeight: 44 }}
+              >
+                Отправить в WhatsApp
+              </Button>
+              <Button
+                component="a"
+                href={telegramShareHref(message, shareUrl)}
+                target="_blank"
+                rel="noopener noreferrer"
+                variant="default"
+                leftSection={<IconBrandTelegram size={18} stroke={2} />}
+                style={{ minHeight: 44 }}
+              >
+                Отправить в Telegram
+              </Button>
             </Group>
             <Text size="xs" c="dimmed">
               Ссылку можно открыть снова после перезагрузки — QR в PDF ведёт на
@@ -113,55 +174,80 @@ export function ShareLinkPanel({
           </Stack>
         ) : null}
 
-        <Group gap="sm" wrap="wrap">
-          <form
-            method="post"
-            action={action}
-            onSubmit={(event) => {
-              event.preventDefault();
-              fetcher.submit(event.currentTarget, { method: "post" });
-            }}
-          >
-            <input type="hidden" name="intent" value="create-share-link" />
-            <Button
-              type="submit"
-              loading={busy && submittingIntent === "create-share-link"}
-              leftSection={
-                active ? (
-                  <IconRefresh size={18} stroke={2} />
-                ) : (
-                  <IconLink size={18} stroke={2} />
-                )
-              }
-              style={{ minHeight: 44 }}
-            >
-              {active ? "Перевыпустить" : "Создать ссылку"}
-            </Button>
-          </form>
+        <Paper withBorder p="sm" radius="sm">
+          <Stack gap={4}>
+            <Group justify="space-between" gap="md" wrap="wrap">
+              <Text size="sm" fw={500}>
+                Открывали
+              </Text>
+              <Text size="sm" data-testid="share-view-count">
+                {formatShareViewCount(views.count)}
+              </Text>
+            </Group>
+            {views.lastViewedAtLabel ? (
+              <Text size="xs" c="dimmed">
+                Последний раз: {views.lastViewedAtLabel}
+              </Text>
+            ) : (
+              <Text size="xs" c="dimmed">
+                Пока не открывали.
+              </Text>
+            )}
+            {views.firstViewedAtLabel ? (
+              <Text size="xs" c="dimmed">
+                Первый раз: {views.firstViewedAtLabel}
+              </Text>
+            ) : null}
+          </Stack>
+        </Paper>
 
-          {active ? (
-            <form
-              method="post"
-              action={action}
-              onSubmit={(event) => {
-                event.preventDefault();
-                fetcher.submit(event.currentTarget, { method: "post" });
-              }}
-            >
-              <input type="hidden" name="intent" value="revoke-share-link" />
+        <fetcher.Form method="post" action={action}>
+          <Stack gap="sm">
+            <NativeSelect
+              name="expiry"
+              label={active ? "Срок новой ссылки" : "Срок ссылки"}
+              data={SHARE_LINK_EXPIRY_CHOICES.map(({ value, label }) => ({
+                value,
+                label,
+              }))}
+              defaultValue={DEFAULT_SHARE_LINK_EXPIRY}
+              styles={TOUCH_INPUT}
+            />
+            <input type="hidden" name="intent" value="create-share-link" />
+            <Group gap="sm" wrap="wrap">
               <Button
                 type="submit"
-                variant="default"
-                color="red"
-                loading={busy && submittingIntent === "revoke-share-link"}
-                leftSection={<IconTrash size={18} stroke={2} />}
+                loading={busy && submittingIntent === "create-share-link"}
+                leftSection={
+                  active ? (
+                    <IconRefresh size={18} stroke={2} />
+                  ) : (
+                    <IconLink size={18} stroke={2} />
+                  )
+                }
                 style={{ minHeight: 44 }}
               >
-                Отозвать
+                {active ? "Перевыпустить" : "Создать ссылку"}
               </Button>
-            </form>
-          ) : null}
-        </Group>
+            </Group>
+          </Stack>
+        </fetcher.Form>
+
+        {active ? (
+          <fetcher.Form method="post" action={action}>
+            <input type="hidden" name="intent" value="revoke-share-link" />
+            <Button
+              type="submit"
+              variant="default"
+              color="red"
+              loading={busy && submittingIntent === "revoke-share-link"}
+              leftSection={<IconTrash size={18} stroke={2} />}
+              style={{ minHeight: 44 }}
+            >
+              Отозвать
+            </Button>
+          </fetcher.Form>
+        ) : null}
 
         {error ? (
           <Notification

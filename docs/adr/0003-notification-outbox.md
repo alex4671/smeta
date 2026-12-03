@@ -63,11 +63,15 @@ preference, missing recipient, rate limit — is terminal and never retried.
 
 ### Channels are capabilities, not promises
 
-Email is real and reuses `sendTemplateEmail`. Telegram and push are represented
-in the schema and the tick, but their senders are stubs: an unconfigured channel
-skips with `unconfigured`, and a configured channel still skips with
-`not_implemented` until ticket 25 builds the transport. This keeps the outbox
-shape stable without pretending a bot exists.
+Email is real and reuses `sendTemplateEmail`. Push is represented in the schema
+and the tick, but its sender is a stub: an unconfigured channel skips with
+`unconfigured`, and a configured channel still skips with `not_implemented`.
+
+Ticket 25 filled the Telegram seam. A configured bot delivers real messages
+through `app/lib/telegram/`; a user without a linked chat skips with
+`not_linked` and spends no retries, and a failed Bot API call uses the same
+backoff ladder as email. The chat id is stored as an HMAC plus an AES-GCM
+ciphertext, and the bot token stays in the server environment.
 
 ### Dedupe plus a burst guard
 
