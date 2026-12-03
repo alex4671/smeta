@@ -312,6 +312,9 @@ describe("due renewal", () => {
     expect(input.paymentMethodId).toBe("method-1");
     expect(input.idempotencyKey).toBe(renewalIdempotencyKey(subscriptionId, 1));
     expect(input.description).toContain(proMonthly.name);
+    // The description uses the product's UTC date formatter; the test must not
+    // compare it with a local-time string that differs between 00:00 and 03:00
+    // Moscow time.
     expect(input.description).toContain(formatRuDate(oldEnd));
     expect(input.metadata?.paymentId).toBeTruthy();
 

@@ -10,7 +10,11 @@
  * The exit code is the gate: any failing check fails the run. Checks are run
  * through their `npm run` scripts so there is still one definition of each.
  */
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { fingerprint } from "./verify-fingerprint.mjs";
 
 const CHECKS = [
   { name: "typecheck", script: "typecheck" },
@@ -77,6 +81,27 @@ if (failed.length > 0) {
   );
   process.exit(1);
 }
+
+// Record the tree so the pre-commit hook does not repeat the same four checks
+// when the agent already ran them a moment ago. This is not the full gate: it
+// only skips duplicate fast work, never the build or the E2E suite.
+const root = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+  encoding: "utf8",
+}).trim();
+const stampDir = join(root, ".verify");
+mkdirSync(stampDir, { recursive: true });
+writeFileSync(
+  join(stampDir, "fast.json"),
+  JSON.stringify(
+    {
+      verifiedAt: new Date().toISOString(),
+      fingerprint: fingerprint(root),
+      checks: results.map((result) => result.name),
+    },
+    null,
+    2,
+  ) + "\n",
+);
 
 console.log(
   `[verify:fast] all checks passed in ${((Date.now() - started) / 1000).toFixed(1)}s`,

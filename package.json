@@ -20,6 +20,7 @@
     "verify:status": "node scripts/verification.mjs status",
     "billing:renewal:test": "node scripts/billing-renewal-test.mjs",
     "hooks:install": "node scripts/install-hooks.mjs",
+    "worktree:add": "node scripts/worktree.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",

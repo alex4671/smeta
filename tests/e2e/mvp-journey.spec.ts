@@ -37,6 +37,11 @@ test("a free account carries an estimate from a template to a revoked link, then
   page,
   browser,
 }) => {
+  // Signup, profile, template, edits, PDF, share, revoke and a Pro upgrade.
+  // A full journey does not fit the default 30s budget under load; the
+  // responsive pass already uses the same tripled budget.
+  test.slow();
+
   const email = await signUp(page);
 
   // 1. The contractor's contacts travel with every document.

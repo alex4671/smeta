@@ -9,7 +9,8 @@ the change they judge.
 1. Make the change on the smallest surface that proves it works.
 2. Run `npm run verify:fast` while iterating: typegen, `tsc`, oxlint, the
    oxfmt check, Vitest and fast-check. It takes under a minute and catches most
-   mistakes.
+   mistakes. A passing run writes `.verify/fast.json`, so the pre-commit hook
+   does not repeat the same four checks.
 3. Run `npm run verify` **once, at the end of the task**, before committing:
    the same checks plus Playwright against the production build on a real
    server. Don't re-run it after every edit — use `verify:fast` for that.
@@ -43,13 +44,13 @@ from the diff.
 
 ## Where checks run
 
-| Trigger                       | What runs                                                    | Cost    |
-| ----------------------------- | ------------------------------------------------------------ | ------- |
-| `git commit` (local)          | `.githooks/pre-commit` → stamp skip or `npm run verify:fast` | 0–40s   |
-| `git commit` (local)          | `.githooks/commit-msg` → stamp / gate                        | instant |
-| `npm run verify`              | fast checks + build + E2E                                    | ~2 min  |
-| push to `main` / pull request | `.github/workflows/verify.yml` → `npm run verify`            | CI      |
-| save a file                   | nothing                                                      | —       |
+| Trigger                       | What runs                                                              | Cost    |
+| ----------------------------- | ---------------------------------------------------------------------- | ------- |
+| `git commit` (local)          | `.githooks/pre-commit` → full/fast stamp skip or `npm run verify:fast` | 0–40s   |
+| `git commit` (local)          | `.githooks/commit-msg` → stamp / gate                                  | instant |
+| `npm run verify`              | fast checks + build + E2E                                              | ~2 min  |
+| push to `main` / pull request | `.github/workflows/verify.yml` → `npm run verify`                      | CI      |
+| save a file                   | nothing                                                                | —       |
 
 The pre-commit hook is the automatic fast gate. It does not run E2E and does
 not write the stamp. Emergency bypass: `SKIP_VERIFY_FAST=1 git commit ...`
@@ -59,6 +60,24 @@ The hook first asks `node scripts/verification.mjs stamp-valid`. A valid stamp
 means a full `npm run verify` already covered this exact tree, so the fast
 checks would repeat work; the hook skips them. Any edit invalidates the
 fingerprint and the fast gate runs again.
+
+If the full stamp is stale, the hook asks `fast-valid`: a passing
+`npm run verify:fast` on this exact tree already ran every fast check, so
+repeating it buys nothing. This skips duplicate work, not the full gate: the
+commit trailer stays `Verified: none` until `npm run verify` covers the tree.
+
+## E2E isolation
+
+Each worktree has its own `data/e2e.db`; `scripts/reset-e2e-db.mjs` deletes
+it before the server migrates, so a dev server on `data/app.db` cannot block
+the run. Set `E2E_PORT` when two worktrees run Playwright at the same time:
+
+```bash
+E2E_PORT=3117 npm run test:e2e -- tests/e2e/<file>.spec.ts
+```
+
+`preserveOutput: "always"` keeps the trace of a failed run when the next run
+starts, and the web server's stdout is ignored so a full run stays readable.
 
 CI uploads `playwright-report/` and `test-results/` when the job fails, so
 the screenshot and trace are available from the run.

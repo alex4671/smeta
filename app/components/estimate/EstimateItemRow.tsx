@@ -49,6 +49,16 @@ const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
 export const ITEM_NAME_LIST_ID = "estimate-item-names";
 export const ITEM_UNIT_LIST_ID = "estimate-item-units";
 
+/**
+ * Write a value into an input the way a person would. Mantine keeps its own
+ * state for an input, so a bare DOM assignment is undone by the next render;
+ * the input event runs the normal onChange path and marks the form dirty.
+ */
+function applyInputValue(field: HTMLInputElement, value: string): void {
+  field.value = value;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 /** What a row needs from a history row: the count stays on the server side. */
 export type ItemSuggestion = Pick<
   HistorySuggestion,
@@ -179,39 +189,41 @@ export function EstimateItemRow({
    */
   const fillFromHistory = () => {
     const form = autosave.formRef.current;
-    if (!form) return;
+    if (!form) return false;
 
-    const nameInput = form.elements.namedItem("name");
-    const unitInput = form.elements.namedItem("unit");
-    const priceInput = form.elements.namedItem("unitPrice");
+    const nameField = form.elements.namedItem("name");
+    const unitField = form.elements.namedItem("unit");
+    const priceField = form.elements.namedItem("unitPrice");
 
     if (
-      !(nameInput instanceof HTMLInputElement) ||
-      !(unitInput instanceof HTMLInputElement) ||
-      !(priceInput instanceof HTMLInputElement)
+      !(nameField instanceof HTMLInputElement) ||
+      !(unitField instanceof HTMLInputElement) ||
+      !(priceField instanceof HTMLInputElement)
     ) {
-      return;
+      return false;
     }
 
-    const typed = nameInput.value.trim().toLowerCase();
+    const typed = nameField.value.trim().toLowerCase();
     const suggestion = suggestions.find(
       (entry) => entry.name.trim().toLowerCase() === typed,
     );
 
-    if (!suggestion) return;
+    if (!suggestion) return false;
 
-    const priceTyped = priceInput.value.trim();
+    const priceTyped = priceField.value.trim();
     const priceIsPlaceholder =
       priceTyped.length === 0 || parseRubMinor(priceTyped) === 0;
-    const unitIsEmpty = unitInput.value.trim().length === 0;
+    const unitIsEmpty = unitField.value.trim().length === 0;
 
     if (unitIsEmpty || priceIsPlaceholder) {
-      unitInput.value = suggestion.unit;
+      applyInputValue(unitField, suggestion.unit);
     }
 
     if (priceIsPlaceholder) {
-      priceInput.value = formatRublesInput(suggestion.unitPriceMinor);
+      applyInputValue(priceField, formatRublesInput(suggestion.unitPriceMinor));
     }
+
+    return true;
   };
 
   const changeName = () => {

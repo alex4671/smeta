@@ -18,7 +18,7 @@ describe("autosave flush on unload", () => {
     ).toBe(true);
   });
 
-  it("does not repeat a save already in flight for the same values", () => {
+  it("flushes an in-flight save that navigation may abort", () => {
     expect(
       shouldFlushOnUnload({
         ...CLEAN,
@@ -27,7 +27,7 @@ describe("autosave flush on unload", () => {
         version: 1,
         submittedVersion: 1,
       }),
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it("flushes a newer edit queued behind an in-flight save", () => {

@@ -7,6 +7,10 @@ import {
   E2E_SERVER_PID_FILE,
 } from "./tests/e2e/env";
 
+// The suites seed rows with better-sqlite3 directly; they must open the same
+// file the test server migrated.
+process.env.DATABASE_URL = E2E_DATABASE_URL;
+
 export default defineConfig({
   testDir: "./tests/e2e",
   globalTeardown: "./tests/e2e/global-teardown.ts",
@@ -15,22 +19,25 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  // Keep the trace of a failed run when the next run starts; the old behaviour
+  // deleted the only evidence of an intermittent failure.
+  preserveOutput: "always",
   use: {
     baseURL: E2E_BASE_URL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
   webServer: {
-    // Migrate first (a fresh CI checkout has no e2e database), then build so the
-    // test runs against production SSR. e2e-serve records its pid for teardown
-    // and then imports the same server.js the Dockerfile starts.
+    // Reset this run's own database, migrate, build for production SSR, then
+    // start through e2e-serve so teardown can stop exactly this run's process.
     command:
-      "node scripts/migrate.mjs && npm run build && node scripts/e2e-serve.mjs",
+      "node scripts/reset-e2e-db.mjs && node scripts/migrate.mjs && npm run build && node scripts/e2e-serve.mjs",
     env: {
       PORT: String(E2E_PORT),
       // The app and the migration both read DATABASE_URL; E2E_DATABASE_URL is
       // the suite-level name so concurrent worktrees can pick different files.
       DATABASE_URL: E2E_DATABASE_URL,
+      E2E_DATABASE_URL,
       // Lets global teardown stop this run's server instead of any listener.
       E2E_SERVER_PID_FILE,
       // E2E seeds past-due subscriptions; never let the scheduler charge them.
@@ -39,8 +46,11 @@ export default defineConfig({
     url: E2E_BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    stdout: "pipe",
-    stderr: "pipe",
+    // The app's structured state-machine log made one full run ~3 000 lines of
+    // noise in the agent's context; it goes to stderr. Keep both quiet unless
+    // the run is being debugged: E2E_SERVER_LOGS=1 restores the pipes.
+    stdout: "ignore",
+    stderr: process.env.E2E_SERVER_LOGS ? "pipe" : "ignore",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });

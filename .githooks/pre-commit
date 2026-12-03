@@ -16,5 +16,12 @@ if node scripts/verification.mjs stamp-valid >/dev/null 2>&1; then
   exit 0
 fi
 
+# The agent already ran verify:fast on this exact tree; repeating it buys
+# nothing. The full stamp above still takes precedence.
+if node scripts/verification.mjs fast-valid >/dev/null 2>&1; then
+  echo "[pre-commit] valid fast stamp — skipping fast checks"
+  exit 0
+fi
+
 echo "[pre-commit] npm run verify:fast"
 npm run verify:fast

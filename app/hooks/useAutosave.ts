@@ -28,21 +28,23 @@ export type AutosaveUnloadState = {
 };
 
 /**
- * Whether leaving the page must send one last copy of the form. A request
- * already carrying the current version is treated as sent; a newer edit than
- * the one in flight still needs the flush. A version the browser already
- * handed to the beacon is never sent twice.
+ * Whether leaving the page must send one last copy of the form. A version the
+ * browser already handed to the beacon is never sent twice, but an in-flight
+ * fetch is not a guarantee: a navigation aborts it, so the beacon must carry
+ * the same values as a safety net. The writes are idempotent updates.
  */
 export function shouldFlushOnUnload({
   dirty,
   pending,
   inFlight,
   version,
-  submittedVersion,
   flushedVersion,
 }: AutosaveUnloadState): boolean {
   if (flushedVersion >= version) return false;
-  if (inFlight) return version > submittedVersion;
+  // A navigation can abort the in-flight fetch before the server applies it.
+  // Send the same values once more through the beacon; save actions are
+  // idempotent updates, so the duplicate costs one small request.
+  if (inFlight) return true;
 
   return dirty || pending;
 }

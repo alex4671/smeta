@@ -5,6 +5,7 @@
  * Usage:
  *   node scripts/verification.mjs stamp          # after a passing verify run
  *   node scripts/verification.mjs stamp-valid    # from .githooks/pre-commit
+ *   node scripts/verification.mjs fast-valid     # from .githooks/pre-commit
  *   node scripts/verification.mjs gate <msgfile> # from .githooks/commit-msg
  *   node scripts/verification.mjs status         # what would happen right now
  *
@@ -12,9 +13,10 @@
  * A stamp only counts if the working tree still matches what was verified.
  */
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { fingerprint } from "./verify-fingerprint.mjs";
 
 const root = execFileSync("git", ["rev-parse", "--show-toplevel"], {
   encoding: "utf8",
@@ -23,6 +25,7 @@ const root = execFileSync("git", ["rev-parse", "--show-toplevel"], {
 const CONFIG_PATH = join(root, ".verify-gate.json");
 const STAMP_DIR = join(root, ".verify");
 const STAMP_PATH = join(STAMP_DIR, "last-run.json");
+const FAST_STAMP_PATH = join(STAMP_DIR, "fast.json");
 const BLOCK_PATH = join(STAMP_DIR, "blocks.json");
 const CHECKS = ["typecheck", "lint", "format", "unit", "build", "e2e"];
 
@@ -32,33 +35,6 @@ function git(args, options = {}) {
     maxBuffer: 50 * 1024 * 1024,
     ...options,
   });
-}
-
-function fingerprint() {
-  const hash = createHash("sha256");
-  hash.update(git(["rev-parse", "HEAD"], { encoding: "utf8" }));
-
-  // Hash changed files from the working tree, not from `git diff`, so that
-  // `git add` does not invalidate a stamp: staging moves a file from the
-  // untracked list into the diff without changing its contents.
-  const changed = new Set([
-    ...git(["diff", "--name-only", "-z", "HEAD"], { encoding: "utf8" })
-      .split("\0")
-      .filter(Boolean),
-    ...git(["ls-files", "--others", "--exclude-standard", "-z"], {
-      encoding: "utf8",
-    })
-      .split("\0")
-      .filter(Boolean),
-  ]);
-
-  for (const file of [...changed].toSorted()) {
-    hash.update(file);
-    const full = join(root, file);
-    hash.update(existsSync(full) ? readFileSync(full) : "\0deleted");
-  }
-
-  return hash.digest("hex");
 }
 
 function readJson(path, fallback) {
@@ -79,7 +55,7 @@ function stampState() {
   const stamp = readJson(STAMP_PATH, null);
   if (!stamp)
     return { valid: false, reason: "no verification stamp in this worktree" };
-  if (stamp.fingerprint !== fingerprint()) {
+  if (stamp.fingerprint !== fingerprint(root)) {
     return {
       valid: false,
       reason: "the working tree changed since it was verified",
@@ -96,7 +72,7 @@ function writeStamp() {
       {
         verifiedAt: new Date().toISOString(),
         head: git(["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
-        fingerprint: fingerprint(),
+        fingerprint: fingerprint(root),
         checks: CHECKS,
       },
       null,
@@ -201,10 +177,35 @@ function stampValid() {
   process.exit(state.valid ? 0 : 1);
 }
 
+/**
+ * Exit 0 when `npm run verify:fast` already passed on this exact tree. This is
+ * not the full gate: it only lets the pre-commit hook skip repeating the fast
+ * checks the agent just ran. The commit trailer still says `Verified: none`
+ * until a full `npm run verify` covers the tree.
+ */
+function fastStampValid() {
+  const stamp = readJson(FAST_STAMP_PATH, null);
+  if (!stamp) {
+    console.log(
+      "fast stamp unusable — no fast verification stamp in this worktree",
+    );
+    process.exit(1);
+  }
+  if (stamp.fingerprint !== fingerprint(root)) {
+    console.log(
+      "fast stamp unusable — the working tree changed since verify:fast",
+    );
+    process.exit(1);
+  }
+  console.log(`fast stamp valid — verified ${stamp.verifiedAt}`);
+  process.exit(0);
+}
+
 const [command, argument] = process.argv.slice(2);
 
 if (command === "stamp") writeStamp();
 else if (command === "stamp-valid") stampValid();
+else if (command === "fast-valid") fastStampValid();
 else if (command === "gate" && argument) gate(argument);
 else if (command === "gate") {
   console.error("usage: node scripts/verification.mjs gate <commit-msg-file>");
