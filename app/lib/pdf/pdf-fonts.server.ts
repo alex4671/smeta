@@ -29,6 +29,10 @@ Font.register({
 // long word would overflow a cell. Split only words that cannot fit the widest
 // column; normal words stay whole.
 Font.registerHyphenationCallback((word) => {
+  // A hyphen inserted into a link makes it unusable when the customer copies
+  // it. Links are left whole and shrink instead of wrapping mid-token.
+  if (word.startsWith("http") || word.includes("/s/")) return [word];
+
   if (word.length <= 24) return [word];
 
   const chunks: string[] = [];
