@@ -1,6 +1,5 @@
 import {
   Anchor,
-  Badge,
   Button,
   Container,
   Group,
@@ -17,6 +16,7 @@ import { z } from "zod";
 
 import type { Route } from "./+types/_app.estimates._index";
 import { EstimateArchiveButton } from "../components/EstimateArchiveButton";
+import { EstimateStatusBadge } from "../components/estimate/EstimateStatusBadge";
 import { EstimateDeleteButton } from "../components/EstimateDeleteButton";
 import { EstimatePaywall } from "../components/EstimatePaywall";
 import { Notification } from "../components/Notification";
@@ -39,10 +39,7 @@ import {
   hasEstimateListFilters,
   parseEstimateListQuery,
 } from "../lib/estimates/list-query";
-import {
-  estimateStatusLabel,
-  type EstimateStatus,
-} from "../lib/estimates/status";
+import { estimateStatusLabel } from "../lib/estimates/status";
 import { moveEstimateStatus } from "../lib/estimates/status.server";
 import { formatRuDate } from "../lib/utils/dates";
 import { submissionPhase } from "../lib/utils/forms";
@@ -63,28 +60,6 @@ function notFound(): never {
     status: 404,
     statusText: "Not Found",
   });
-}
-
-/** Badge colour per phase, so the list reads at a glance. */
-function statusColor(status: EstimateStatus): string {
-  switch (status) {
-    case "draft":
-      return "gray";
-    case "sent":
-      return "blue";
-    case "viewed":
-      return "cyan";
-    case "approved":
-      return "green";
-    case "in_progress":
-      return "indigo";
-    case "completed":
-      return "teal";
-    case "rejected":
-      return "red";
-    case "archived":
-      return "gray";
-  }
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -353,13 +328,7 @@ export default function Estimates({
                         >
                           {estimate.title}
                         </Anchor>
-                        <Badge
-                          color={statusColor(estimate.status)}
-                          variant="light"
-                          size="sm"
-                        >
-                          {estimate.statusLabel}
-                        </Badge>
+                        <EstimateStatusBadge status={estimate.status} />
                       </Group>
                       <Text
                         size="xs"
@@ -368,12 +337,32 @@ export default function Estimates({
                       >
                         {estimate.number ? `№ ${estimate.number} · ` : null}
                         Создана {formatRuDate(estimate.createdAt)}
-                        {estimate.clientName
-                          ? " · " + estimate.clientName
-                          : null}
-                        {estimate.objectName
-                          ? " · " + estimate.objectName
-                          : null}
+                        {estimate.clientId ? (
+                          <>
+                            {" · "}
+                            <Anchor
+                              component={Link}
+                              to={"/clients/" + estimate.clientId}
+                            >
+                              {estimate.clientName ?? "Клиент"}
+                            </Anchor>
+                          </>
+                        ) : estimate.clientName ? (
+                          " · " + estimate.clientName
+                        ) : null}
+                        {estimate.objectId ? (
+                          <>
+                            {" · "}
+                            <Anchor
+                              component={Link}
+                              to={"/objects/" + estimate.objectId}
+                            >
+                              {estimate.objectName ?? "Объект"}
+                            </Anchor>
+                          </>
+                        ) : estimate.objectName ? (
+                          " · " + estimate.objectName
+                        ) : null}
                       </Text>
                     </Stack>
 

@@ -15,6 +15,8 @@ export type EditorRevision = {
 export type EditorActionData = {
   ok?: string;
   error?: string;
+  /** A non-blocking notice, e.g. a duplicate client name that was not merged. */
+  warning?: string;
   /** The server row moved on; the offline draft was deliberately not applied. */
   conflict?: boolean;
   /**

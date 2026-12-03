@@ -26,6 +26,12 @@ export type EstimateMetaInput = {
   number: string | null;
   documentDate: Date | null;
   validUntil: Date | null;
+  /**
+   * Optional so a legacy caller keeps the stored link. Null unlinks; a value
+   * links and copies the card's snapshot.
+   */
+  clientId?: string | null;
+  objectId?: string | null;
   clientName: string | null;
   clientPhone: string | null;
   objectName: string | null;
@@ -133,6 +139,8 @@ export function parseEstimateMeta(
   }
 
   const number = nullableText(formData, "number");
+  const clientId = nullableText(formData, "clientId");
+  const objectId = nullableText(formData, "objectId");
   const clientName = nullableText(formData, "clientName");
   const clientPhone = nullableText(formData, "clientPhone");
   const objectName = nullableText(formData, "objectName");
@@ -190,6 +198,8 @@ export function parseEstimateMeta(
       number,
       documentDate: documentDate.value,
       validUntil: validUntil.value,
+      clientId,
+      objectId,
       clientName,
       clientPhone,
       objectName,

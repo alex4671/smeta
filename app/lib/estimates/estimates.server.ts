@@ -17,6 +17,7 @@ import {
 } from "drizzle-orm";
 
 import { getEntitlements } from "../billing/entitlement.server";
+import { findOwnedClient, findOwnedObject } from "../clients/clients.server";
 import { db } from "../db/db.server";
 import {
   estimate,
@@ -42,6 +43,7 @@ import {
   type EstimateStatus,
 } from "./status";
 import { findEstimateTemplate } from "./templates";
+import { estimateTotalSql as listTotal } from "./total-sql";
 import {
   computeEstimateDocument,
   computeEstimateMoney,
@@ -74,6 +76,8 @@ export type EstimateSummary = {
   id: string;
   title: string;
   number: string | null;
+  clientId: string | null;
+  objectId: string | null;
   clientName: string | null;
   objectName: string | null;
   status: EstimateStatus;
@@ -417,16 +421,6 @@ export type EstimateListPage = {
  * subtotal once. Keeping the same formula here means the list never reads
  * every section and line just to show a number.
  */
-const lineTotalSum = sql`sum((${estimateItem.quantityMilli} * ${estimateItem.unitPriceMinor} + 500) / 1000)`;
-const listSubtotal = sql`coalesce(${lineTotalSum}, 0)`;
-const listTotal = sql`case
-  when ${estimate.adjustmentKind} = 'discount'
-    then max(0, ${listSubtotal} - ((${listSubtotal} * ${estimate.adjustmentBasisPoints} + 5000) / 10000))
-  when ${estimate.adjustmentKind} = 'markup'
-    then ${listSubtotal} + ((${listSubtotal} * ${estimate.adjustmentBasisPoints} + 5000) / 10000)
-  else ${listSubtotal}
-end`;
-
 const listStatusRank = sql`case ${estimate.status}
   ${sql.join(
     ESTIMATE_STATUSES.map((status, rank) => sql`when ${status} then ${rank}`),
@@ -536,6 +530,8 @@ async function selectEstimateSummaries(
       id: estimate.id,
       title: estimate.title,
       number: estimate.number,
+      clientId: estimate.clientId,
+      objectId: estimate.objectId,
       clientName: estimate.clientName,
       objectName: estimate.objectName,
       status: estimate.status,
@@ -561,6 +557,8 @@ async function selectEstimateSummaries(
     id: row.id,
     title: row.title,
     number: row.number,
+    clientId: row.clientId,
+    objectId: row.objectId,
     clientName: row.clientName,
     objectName: row.objectName,
     status: normalizeEstimateStatus(row.status),
@@ -642,6 +640,8 @@ export async function getEstimateForUser(
     id: row.id,
     title: row.title,
     number: row.number,
+    clientId: row.clientId,
+    objectId: row.objectId,
     clientName: row.clientName,
     objectName: row.objectName,
     status: normalizeEstimateStatus(row.status),
@@ -770,13 +770,57 @@ export async function deleteEstimate(
   return result.changes > 0;
 }
 
-/** Save the document block. False means unknown or foreign, never forbidden. */
+/**
+ * Save the document block. False means unknown or foreign, never forbidden.
+ *
+ * The two links are optional on the input: a caller that predates the cards
+ * (or an offline copy) omits them and keeps the stored link untouched. When a
+ * link actually changes, the card's current name, phone and address are copied
+ * into the document text; keeping the same link lets the owner edit that text
+ * as a snapshot without renaming the card.
+ */
 export async function updateEstimateMeta(
   userId: string,
   estimateId: string,
   input: EstimateMetaInput,
 ): Promise<boolean> {
-  if (!(await ownsEstimate(userId, estimateId))) return false;
+  const [current] = await db
+    .select({
+      clientId: estimate.clientId,
+      objectId: estimate.objectId,
+    })
+    .from(estimate)
+    .where(and(eq(estimate.id, estimateId), eq(estimate.userId, userId)))
+    .limit(1);
+
+  if (!current) return false;
+
+  const clientId =
+    input.clientId === undefined ? current.clientId : input.clientId;
+  const objectId =
+    input.objectId === undefined ? current.objectId : input.objectId;
+  let clientName = input.clientName;
+  let clientPhone = input.clientPhone;
+  let objectName = input.objectName;
+  let address = input.address;
+
+  if (clientId !== current.clientId && clientId !== null) {
+    const card = await findOwnedClient(userId, clientId);
+
+    if (!card) return false;
+
+    clientName = card.name;
+    clientPhone = card.phone;
+  }
+
+  if (objectId !== current.objectId && objectId !== null) {
+    const card = await findOwnedObject(userId, objectId);
+
+    if (!card) return false;
+
+    objectName = card.name;
+    address = card.address;
+  }
 
   await db
     .update(estimate)
@@ -785,10 +829,12 @@ export async function updateEstimateMeta(
       number: input.number,
       documentDate: input.documentDate,
       validUntil: input.validUntil,
-      clientName: input.clientName,
-      clientPhone: input.clientPhone,
-      objectName: input.objectName,
-      address: input.address,
+      clientId,
+      objectId,
+      clientName,
+      clientPhone,
+      objectName,
+      address,
       note: input.note,
     })
     .where(eq(estimate.id, estimateId))
