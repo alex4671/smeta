@@ -549,10 +549,29 @@ PDF download, which keeps the QR stable; the database still stores only the
 SHA-256 hash. Legacy 43-character hash-only tokens keep resolving, but cannot
 be reconstructed, so their PDF has no QR until the owner reissues. There is one
 active link per estimate: reissuing replaces the token and revoking sets
-`revokedAt`, while an unknown, expired, tampered or revoked token is the same 404. The page is `noindex, nofollow` and `no-store`, and its PDF is a separate
-route. Owned by `app/lib/estimates/share-token.server.ts` and
+`revokedAt`, while an unknown, expired, tampered or revoked token is the same 404. A link may be issued for 7, 30 or 90 days, or without an expiry; the
+chosen timestamp is stored in `expires_at` and checked on the server on every
+page and PDF request, never in the browser. The address is deliberately the
+short form `/s/` plus the 43-character token — no external shortener and no
+extra redirect, so the QR points at the living page directly and the same
+string survives a re-download. The page is `noindex, nofollow` and `no-store`,
+and its PDF is a separate route. Owned by
+`app/lib/estimates/share-token.server.ts` and
 `app/lib/estimates/share-link.ts`; the page and the file reuse the PDF view
-model so they cannot disagree.
+model so they cannot disagree. The expiry choices and their conversion to a
+timestamp live in `app/lib/estimates/share-view.ts`.
+
+## Share view
+
+One opening of a public share link, written when the customer's page loader
+resolves a live token. It is an event row in `share_view`, not a counter: the
+owner's total is derived, so a repeat opening is one more row. The row keeps
+only the moment, the referrer, the user agent and a SHA-256 hash of the
+visitor's address salted with the share secret; the raw address is never
+stored, and an unknown address stores no hash. The editor shows the derived
+count plus the first and last opening. A failed write never blocks the public
+page. Owned by `app/lib/estimates/share-view.server.ts`; the public page is the
+only writer.
 
 ## Social sign-in
 

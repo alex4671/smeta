@@ -147,11 +147,15 @@ import {
   readEstimateItemKind,
 } from "../lib/estimates/item-kind";
 import {
-  getActiveShareLink,
-  getShareLinkStatus,
+  getShareLinkDetails,
   issueShareLink,
   revokeShareLink,
 } from "../lib/estimates/share-token.server";
+import {
+  parseShareLinkExpiry,
+  resolveShareLinkExpiry,
+} from "../lib/estimates/share-view";
+import { getShareViewSummary } from "../lib/estimates/share-view.server";
 import { parseDocumentTerms, termsProfileHint } from "../lib/estimates/terms";
 import { getProfileForUser } from "../lib/profile/profile.server";
 import {
@@ -392,7 +396,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 
   const [
     share,
-    activeLink,
+    shareViews,
     profile,
     history,
     priceList,
@@ -405,8 +409,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     money,
     invoiceRows,
   ] = await Promise.all([
-    getShareLinkStatus(user.id, params.id),
-    getActiveShareLink(params.id),
+    getShareLinkDetails(user.id, params.id),
+    getShareViewSummary(user.id, params.id),
     getProfileForUser(user.id),
     listHistorySuggestions(user.id),
     listPriceItems(user.id),
@@ -533,9 +537,19 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     share: {
       active: share?.active ?? false,
       createdAt: share?.createdAt ?? null,
+      expiresAtLabel: share?.expiresAt ? formatRuDate(share.expiresAt) : null,
       // A signed link is reproducible, so the editor can show it again after
       // a reload; a legacy hash-only row still has no URL to show.
-      url: activeLink?.token ? appLink("/s/" + activeLink.token) : null,
+      url: share?.token ? appLink("/s/" + share.token) : null,
+      views: {
+        count: shareViews?.count ?? 0,
+        firstViewedAtLabel: shareViews?.firstViewedAt
+          ? dateTimeLabel(shareViews.firstViewedAt)
+          : null,
+        lastViewedAtLabel: shareViews?.lastViewedAt
+          ? dateTimeLabel(shareViews.lastViewedAt)
+          : null,
+      },
     },
     termsProfile: termsProfileHint(profile),
     estimate: {
@@ -1122,7 +1136,13 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     }
 
     case "create-share-link": {
-      const issued = await issueShareLink(user.id, params.id);
+      const expiry = parseShareLinkExpiry(formData.get("expiry"));
+
+      if (!expiry.ok) return badRequest(expiry.error);
+
+      const issued = await issueShareLink(user.id, params.id, {
+        expiresAt: resolveShareLinkExpiry(expiry.days),
+      });
 
       if (!issued) notFound();
 
@@ -1880,6 +1900,10 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
             action={actionPath}
             active={share.active}
             url={share.url}
+            expiresAtLabel={share.expiresAtLabel}
+            views={share.views}
+            title={estimate.title}
+            totalLabel={estimate.totalLabel}
             actionData={actionData}
           />
 

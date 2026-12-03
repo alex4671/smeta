@@ -42,6 +42,7 @@ import {
   type PdfEstimateSource,
 } from "../lib/estimates/pdf-view";
 import { resolveShareLink } from "../lib/estimates/share-token.server";
+import { recordShareView } from "../lib/estimates/share-view.server";
 import { applyPublicEstimateStatus } from "../lib/estimates/status.server";
 import {
   BUDGET_VARIANTS,
@@ -196,6 +197,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   ) {
     approvalForView = latestApproved;
   }
+
+  // One row per opening. It carries no raw address and a failed write never
+  // hides the document, so analytics cannot take the public page down.
+  await recordShareView({ estimateId: share.estimateId, request });
 
   const [profile, entitlements, photoRows] = await Promise.all([
     getProfileForUser(share.userId),
