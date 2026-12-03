@@ -2141,6 +2141,16 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
               >
                 Собрать смету с ИИ
               </Button>
+              {canViewMoney ? (
+                <Button
+                  component={Link}
+                  to={actionPath + "/procurement"}
+                  variant="light"
+                  style={{ minHeight: 44 }}
+                >
+                  Закупки
+                </Button>
+              ) : null}
               <Button
                 component="a"
                 href={pdfHref}

@@ -62,6 +62,11 @@ async function enforcePath(workspace: Workspace, pathname: string) {
     notFound();
   }
 
+  // Supplier prices and purchase totals are money the role may not see.
+  if (!workspace.permissions.money && pathname.endsWith("/procurement")) {
+    notFound();
+  }
+
   const segments = segmentsOf(pathname);
   const [collection, id] = segments;
 
