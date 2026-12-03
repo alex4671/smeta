@@ -18,6 +18,7 @@ export type TelegramConfig = {
   linkCodesPerHour: number;
   messagesPerMinute: number;
   webhookRateLimitPerMinute: number;
+  draftsPerHour: number;
 };
 
 function stringEnv(name: string): string | null {
@@ -61,6 +62,9 @@ export function telegramConfig(): TelegramConfig {
       120,
       { min: 1 },
     ),
+    // A model call is far more expensive than a command reply, so drafts get
+    // their own budget beside the per-minute chat limit.
+    draftsPerHour: integerEnv("TELEGRAM_DRAFTS_PER_HOUR", 10, { min: 1 }),
   };
 }
 

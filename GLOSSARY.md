@@ -95,6 +95,36 @@ groups equal names and keeps the text columns untouched. Owned by
 reads) and `app/lib/db/clients-schema.ts`; a foreign or missing card is the
 same 404.
 
+## Client portal
+
+The customer's one public page behind a share link: the estimate, the acts and
+their derived progress, the photos marked `clientVisible`, the payment
+schedule and its derived received/debt figures, and the message thread. It is
+not a second view model: the estimate half reuses `buildEstimatePdfView`, the
+progress reuses `computeActProgress`, and the money reuses
+`getEstimateMoney`, so the page, the PDF and the editor cannot disagree. The
+portal never receives cost price, margin or a hidden line/photo; those are
+removed before the loader builds its response. Access is the share token and its
+existing expiry, revocation, purpose, rate limits and `noindex` headers; there
+is no customer account. Owned by `app/routes/s.$token.tsx`, which adapts the
+shared domain reads rather than re-deriving money.
+
+## Portal message
+
+One append-only message in the client portal's thread, written either by the
+customer from the public page or by the owner from the editor. A customer
+message stores the name it was written under, the body, the moment and a
+request id; an owner reply stores the same body shape with an empty name. The
+request id is rendered into the form and uniquely indexed, so a double tap or a
+retried POST returns the existing row instead of writing a second message and
+sending a second notification. A customer message emits `estimate.message`
+through the notification outbox; a failed notification never rolls the message
+back. The thread is read scoped to the estimate and its owner, and the public
+read is reachable only after the share token resolves. Owned by
+`app/lib/portal/messages.ts` (validation and limits),
+`messages.server.ts` (storage, idempotency and notification) and the
+`portal_message` table.
+
 ## Consent
 
 Evidence that a payer agreed to a repeat charge, or to the processing of
@@ -533,7 +563,7 @@ estimate: `estimate.created`, `estimate.sent`, `estimate.viewed`,
 `estimate.approved`, `estimate.payment_received` or
 `estimate.act_issued`. Only the owner id, the estimate id, the event time and a
 stable dedupe key are stored; a customer name, phone, email, address, IP or user
-agent never enters the table. Database triggers in migration 0036 write the
+agent never enters the table. Database triggers in migration 0039 write the
 events from the domain tables, so every creation path and every status write is
 covered without each route calling an emitter, and the migration backfills rows
 that already existed. `insert or ignore` on the unique dedupe key makes a
@@ -739,6 +769,24 @@ the linked user, and every estimate is read scoped to that user. A Telegram
 delivery with no linked chat is skipped as `not_linked` and is not retried.
 Owned by `app/lib/telegram/`.
 
+## Telegram draft
+
+A draft estimate created from one message in a linked Telegram chat. The bot
+sends the text through the same `runAiDraft` / `saveAiDraft` pipeline as the
+web form, with the owner's catalogue supplying every known price; an unknown
+line is created with price 0 and named as such in the reply. The pass is final
+even when the provider also lists questions, so it consumes one
+`aiDraftsPerMonth` unit. The estimate is an ordinary `draft` with
+`ai_generated` set, is never sent to the customer, and the bot replies with
+the editor link and a «проверьте» warning. A one-hour draft budget sits beside
+the per-minute chat limit. A `telegram_draft_request` row claims the Telegram
+update id before the model call and remembers a successful text hash for two
+minutes, so a replayed update or a pasted repeat returns the existing draft
+instead of creating a second one. Voice messages are refused with an honest
+"not supported yet" reply because no provider implements speech-to-text.
+Owned by `app/lib/telegram/draft.server.ts`, `webhook.server.ts` and the
+`telegram_draft_request` table.
+
 ## Transition
 
 A named move from one phase to another in response to an event that already
@@ -783,6 +831,33 @@ normalized lines and the report, never the uploaded bytes, and is deleted after
 `app/lib/ai/audit-file.ts` (upload boundary),
 `app/lib/ai/audit.server.ts` (storage, quota and the provider call) and the
 `estimate_audit` table.
+
+## ИИ-импорт сметы
+
+One uploaded old estimate turned into a reviewed list of lines: name, unit,
+quantity and unit price. Only CSV and .xlsx are read; an old .xls, a PDF and a
+photo are refused with a sentence instead of a fake recognition. The AI seam
+receives only the header row — never the document rows, prices or a client's
+details — and returns column indexes; the server then reads every number from
+the user's own cells. Header labels are found by name, not position, so a
+title row above the table is tolerated, while a row with no known label is
+treated as data and never sent to the model.
+
+A preview row is `ok`, `duplicate` or `error`. A duplicate is either a
+catalogue position with the same owner, kind, normalized name and unit, or an
+earlier row in the same file; an error keeps its raw text and one plain
+reason. Only ticked rows are written, an error on a ticked row blocks the
+whole confirmation, and catalogue duplicates require an explicit skip or
+update when the price list is a target. The destinations are a new draft
+estimate, an existing draft estimate, the price list, or both; the same
+transaction writes them. The uploaded bytes are not stored: the job keeps the
+parsed rows, which are deleted on cancel, after a confirmed write, and after
+30 days. Each import is logged in `ai_call` with kind `estimate_import`,
+model, tokens, cost and whether it consumed `aiImportsPerMonth`; an
+unsupported format is refused before the provider and never charges the
+limit. Owned by `app/lib/ai/estimate-import.ts` (rules),
+`estimate-import.server.ts` (storage, quota and the write) and the
+`estimate_import_job`/`estimate_import_row` tables.
 
 ## Invoice
 

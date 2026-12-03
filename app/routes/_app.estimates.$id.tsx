@@ -8,6 +8,7 @@ import {
   Text,
   Title,
 } from "@mantine/core";
+import { randomUUID } from "node:crypto";
 import { useCallback, useState } from "react";
 import {
   data,
@@ -34,6 +35,8 @@ import {
 } from "../components/estimate/EstimateItemRow";
 import { EstimateMetaForm } from "../components/estimate/EstimateMetaForm";
 import { EstimateApprovalPanel } from "../components/estimate/EstimateApprovalPanel";
+import { EstimatePortalMessagesPanel } from "../components/portal/EstimatePortalMessagesPanel";
+import type { PortalThreadMessage } from "../components/portal/PublicPortalMessages";
 import { EstimateActsPanel } from "../components/estimate/EstimateActsPanel";
 import { EstimateInvoicesPanel } from "../components/estimate/EstimateInvoicesPanel";
 import { EstimateMaterialFactsPanel } from "../components/estimate/EstimateMaterialFactsPanel";
@@ -78,6 +81,7 @@ import {
   duplicateItem,
   getEstimateForUser,
   getEstimateUpdatedAt,
+  isAiGeneratedEstimate,
   insertPriceItemLine,
   moveItem,
   readEstimateItemValues,
@@ -118,6 +122,11 @@ import {
 } from "../lib/estimates/revisions.server";
 import { listHistorySuggestions } from "../lib/estimates/history.server";
 import { emitNotification } from "../lib/notifications/outbox.server";
+import { parseOwnerPortalReply } from "../lib/portal/messages";
+import {
+  listPortalMessages,
+  replyToPortalMessage,
+} from "../lib/portal/messages.server";
 import {
   getEstimatePaymentForUser,
   listEstimateRefunds,
@@ -467,7 +476,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     invoiceRows,
     actBasis,
     refundRows,
+    portalMessageRows,
     materialActualRows,
+    aiGenerated,
   ] = await Promise.all([
     getShareLinkDetails(user.id, params.id),
     getShareViewSummary(user.id, params.id),
@@ -484,7 +495,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     listInvoices(user.id, params.id),
     getActBasis(user.id, params.id),
     listEstimateRefunds(user.id, params.id),
+    listPortalMessages(user.id, params.id),
     listMaterialActuals(user.id, params.id),
+    isAiGeneratedEstimate(user.id, params.id),
   ]);
 
   if (!money) notFound();
@@ -505,6 +518,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   );
 
   return {
+    aiGenerated,
     clients,
     objects,
     variants: BUDGET_VARIANTS.map((variant) => ({
@@ -540,6 +554,17 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       userAgent: approval.userAgent,
       consentVersion: approval.consentVersion,
     })),
+    portalMessages: (portalMessageRows ?? []).map<PortalThreadMessage>(
+      (message) => ({
+        id: message.id,
+        author: message.author,
+        authorLabel:
+          message.author === "owner" ? "Вы" : message.authorName || "Заказчик",
+        body: message.body,
+        timeLabel: dateTimeLabel(message.createdAt),
+      }),
+    ),
+    portalMessageRequestId: randomUUID(),
     photos: (photoRows ?? []).map((photo) => {
       const kind = normalizePhotoKind(photo.kind);
 
@@ -908,6 +933,7 @@ const intentSchema = z.enum([
   "create-package-from-items",
   "insert-price-package",
   "attach-material",
+  "reply-portal-message",
   "duplicate-estimate",
   "create-client",
   "create-object",
@@ -1381,6 +1407,20 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       return ok("Ссылка отозвана.");
     }
 
+    case "reply-portal-message": {
+      const reply = parseOwnerPortalReply(formData);
+
+      if (!reply.ok) return badRequest(reply.error);
+
+      const saved = await replyToPortalMessage(user.id, params.id, reply.value);
+
+      if (!saved.ok) notFound();
+
+      return ok(
+        saved.created ? "Ответ отправлен." : "Этот ответ уже сохранён.",
+      );
+    }
+
     case "save-revision": {
       const rawLabel = formData.get("label");
       const label = typeof rawLabel === "string" ? rawLabel.trim() : "";
@@ -1725,9 +1765,12 @@ export default function EstimateEditor(props: Route.ComponentProps) {
 
 function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
   const {
+    aiGenerated,
     statusLabel,
     statusColor,
     approvals,
+    portalMessages,
+    portalMessageRequestId,
     estimate,
     itemSuggestions,
     unitOptions,
@@ -1984,6 +2027,15 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                 >
                   {statusLabel}
                 </Badge>
+                {aiGenerated ? (
+                  <Badge
+                    color="grape"
+                    variant="light"
+                    data-testid="estimate-ai-badge"
+                  >
+                    ИИ-черновик · проверьте
+                  </Badge>
+                ) : null}
                 <Text c="dimmed" size="sm">
                   {estimate.number ? `№ ${estimate.number} · ` : null}
                   {estimate.documentDate
@@ -2287,6 +2339,12 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
           />
 
           <EstimateApprovalPanel approvals={approvals} />
+
+          <EstimatePortalMessagesPanel
+            action={actionPath}
+            requestId={portalMessageRequestId}
+            messages={portalMessages}
+          />
 
           <EstimateVersionsPanel
             action={actionPath}

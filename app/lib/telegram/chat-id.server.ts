@@ -24,6 +24,7 @@ const CIPHER_VERSION = "v1";
 const IV_BYTES = 12;
 const CHAT_CONTEXT = "smeta-telegram-chat:";
 const CODE_CONTEXT = "smeta-telegram-code:";
+const DRAFT_CONTEXT = "smeta-telegram-draft:";
 const DEV_SECRET = "smeta-telegram-development-only";
 
 export function telegramSecret(): string {
@@ -103,5 +104,24 @@ export function hashTelegramLinkCode(
 ): string {
   return createHmac("sha256", secret)
     .update(CODE_CONTEXT + code, "utf8")
+    .digest("hex");
+}
+
+/**
+ * A description is hashed so a repeated message can be recognised without
+ * keeping the text. Case and runs of whitespace are folded first; the model
+ * input is unchanged.
+ */
+export function hashTelegramDraftText(
+  text: string,
+  secret = telegramSecret(),
+): string {
+  const normalized = text
+    .toLocaleLowerCase("ru-RU")
+    .replace(/\s+/gu, " ")
+    .trim();
+
+  return createHmac("sha256", secret)
+    .update(DRAFT_CONTEXT + normalized, "utf8")
     .digest("hex");
 }

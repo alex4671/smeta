@@ -7,6 +7,7 @@ import { isbot } from "isbot";
 import type { RenderToPipeableStreamOptions } from "react-dom/server";
 import { renderToPipeableStream } from "react-dom/server";
 
+import { ensureEstimateImportScheduler } from "./lib/ai/estimate-import-scheduler.server";
 import { ensureBillingScheduler } from "./lib/billing/scheduler.server";
 import { ensureNotificationScheduler } from "./lib/notifications/scheduler.server";
 import { ensurePriceImportScheduler } from "./lib/price-list/import-scheduler.server";
@@ -27,6 +28,7 @@ export function boot(): void {
   ensureNotificationScheduler("boot");
   ensurePriceImportScheduler("boot");
   ensurePriceIndexScheduler("boot");
+  ensureEstimateImportScheduler("boot");
 }
 
 export default function handleRequest(

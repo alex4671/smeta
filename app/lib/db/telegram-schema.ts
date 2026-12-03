@@ -7,6 +7,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
+import { estimate } from "./estimates-schema";
 import { user } from "./schema";
 
 /**
@@ -76,5 +77,54 @@ export const telegramLinkCode = sqliteTable(
     uniqueIndex("telegram_link_code_hash_unique").on(table.codeHash),
     index("telegram_link_code_userId_idx").on(table.userId),
     index("telegram_link_code_expiresAt_idx").on(table.expiresAt),
+  ],
+);
+
+/**
+ * One bot message that asked for an AI draft. The row is the webhook's
+ * idempotency guard: Telegram may replay an update, and a user may send the
+ * same long description twice. A unique update id makes a replay a no-op, and
+ * the text hash catches a repeat inside a short window, so neither path can
+ * silently create a second estimate. The description itself is not stored,
+ * only its HMAC.
+ */
+export const telegramDraftRequest = sqliteTable(
+  "telegram_draft_request",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    chatHash: text("chat_hash").notNull(),
+    updateId: integer("update_id").notNull(),
+    messageId: integer("message_id").notNull(),
+    /** HMAC-SHA-256 of the normalised description; the text is not stored. */
+    textHash: text("text_hash").notNull(),
+    /** text | voice; voice is recorded only when it was actually attempted. */
+    kind: text("kind").default("text").notNull(),
+    /** processing | created | empty | quota | limit | failed */
+    status: text("status").default("processing").notNull(),
+    estimateId: text("estimate_id").references(() => estimate.id, {
+      onDelete: "set null",
+    }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex("telegram_draft_request_updateId_unique").on(table.updateId),
+    uniqueIndex("telegram_draft_request_chat_message_unique").on(
+      table.chatHash,
+      table.messageId,
+    ),
+    index("telegram_draft_request_chat_created_idx").on(
+      table.chatHash,
+      table.createdAt,
+    ),
+    index("telegram_draft_request_chat_text_idx").on(
+      table.chatHash,
+      table.textHash,
+      table.createdAt,
+    ),
+    index("telegram_draft_request_userId_idx").on(table.userId),
   ],
 );

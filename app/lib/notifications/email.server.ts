@@ -122,6 +122,25 @@ export async function sendNotificationEventEmail(input: {
       return;
     }
 
+    case "estimate.message": {
+      const payload = input.payload as NotificationPayloads["estimate.message"];
+
+      await sendTemplateEmail({
+        template: "estimate-message",
+        to,
+        idempotencyKey: key,
+        props: {
+          name,
+          estimateTitle: payload.estimateTitle,
+          estimateUrl: payload.estimateUrl,
+          comment: payload.comment,
+          clientName: payload.clientName,
+          sentAt: dateLabel(payload.occurredAt),
+        },
+      });
+      return;
+    }
+
     case "payment.received": {
       const payload = input.payload as NotificationPayloads["payment.received"];
 
@@ -233,6 +252,21 @@ export function digestItemForEvent(
           dateLabel(question.occurredAt) +
           ": " +
           question.comment,
+      };
+    }
+
+    case "estimate.message": {
+      const message = payload as NotificationPayloads["estimate.message"];
+
+      return {
+        heading: "Сообщение по смете",
+        body:
+          "По смете «" +
+          message.estimateTitle +
+          "» написали " +
+          dateLabel(message.occurredAt) +
+          ": " +
+          message.comment,
       };
     }
 

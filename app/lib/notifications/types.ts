@@ -57,6 +57,14 @@ export type NotificationPayloads = {
     clientName?: string;
     occurredAt?: string;
   };
+  "estimate.message": {
+    estimateTitle: string;
+    estimateUrl: string;
+    /** The customer's portal message; already trimmed and bounded. */
+    comment: string;
+    clientName?: string;
+    occurredAt?: string;
+  };
   "payment.received": {
     /** Pre-formatted amount, e.g. "40 000 ₽". */
     amountLabel: string;
@@ -78,6 +86,7 @@ export const NOTIFICATION_EVENT_TYPES = [
   "estimate.approved",
   "estimate.rejected",
   "estimate.question",
+  "estimate.message",
   "payment.received",
 ] as const satisfies readonly NotificationEventType[];
 

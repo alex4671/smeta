@@ -130,6 +130,14 @@ export const estimate = sqliteTable(
     termsForceMajeure: text("terms_force_majeure"),
     /** The lifecycle phase; a legacy or unknown value reads as `draft`. */
     status: text("status").default("draft").notNull(),
+    /**
+     * True when the document was assembled by the AI draft flow, in the web
+     * editor or in Telegram. It is a review marker only: the estimate is still
+     * an ordinary draft and sending stays a separate explicit action.
+     */
+    aiGenerated: integer("ai_generated", { mode: "boolean" })
+      .default(false)
+      .notNull(),
     /** Set when the estimate is first sent to the customer. */
     sentAt: timestamp("sent_at"),
     /** Set on the first recorded open of the public page. */
