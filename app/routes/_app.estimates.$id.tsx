@@ -58,6 +58,7 @@ import {
 } from "../lib/acts/act";
 import { getActBasis, issueAct } from "../lib/acts/acts.server";
 import { requireUser } from "../lib/auth/session.server";
+import { workspaceFor } from "../lib/team/workspace-context.server";
 import { parseClientInput, parseObjectInput } from "../lib/clients/clients";
 import {
   createClientForEstimate,
@@ -455,6 +456,7 @@ function parsePhotoTarget(raw: FormDataEntryValue | null): PhotoTarget {
 
 export async function loader({ params, context }: Route.LoaderArgs) {
   const user = requireUser(context);
+  const canViewMoney = workspaceFor(context, user.id).permissions.money;
   const estimate = await getEstimateForUser(user.id, params.id);
 
   // Another user's row and a missing row are deliberately the same answer.
@@ -517,7 +519,45 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     })),
   );
 
+  // A member without the money capability receives no cost, margin, payment,
+  // invoice or act figures at all — not merely a hidden panel. The panels are
+  // also not rendered, so a stale client cannot reach a form that would post
+  // a money intent; the action refuses one anyway.
+  const visibleMoney = canViewMoney
+    ? money
+    : {
+        ...money,
+        milestones: [],
+        payments: [],
+        allocations: [],
+        summary: {
+          totalMinor: 0,
+          receivedMinor: 0,
+          scheduledMinor: 0,
+          allocatedMinor: 0,
+          expectedMinor: 0,
+          overdueMinor: 0,
+          remainingDebtMinor: 0,
+          overpaymentMinor: 0,
+          discrepancyMinor: 0,
+        },
+      };
+  const visibleMaterialMargin = canViewMoney
+    ? materialMargin
+    : {
+        ...materialMargin,
+        varianceMinor: 0,
+        clientTotalMinor: 0,
+        planCostMinor: 0,
+        materialPlanMinor: 0,
+        factCostMinor: 0,
+        costMinor: 0,
+        marginMinor: 0,
+        lines: [],
+      };
+
   return {
+    canViewMoney,
     aiGenerated,
     clients,
     objects,
@@ -657,6 +697,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     termsProfile: termsProfileHint(profile),
     estimate: {
       ...estimate,
+      costMinor: canViewMoney ? estimate.costMinor : 0,
+      marginMinor: canViewMoney ? estimate.marginMinor : 0,
       /**
        * Changes only when a version is restored. The editor body is keyed by
        * it so the uncontrolled inputs remount with the snapshot values; an
@@ -668,8 +710,10 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       documentDateInput: formatDateInput(estimate.documentDate),
       validUntilInput: formatDateInput(estimate.validUntil),
       subtotalLabel: formatRub(estimate.subtotalMinor),
-      costLabel: formatRub(estimate.costMinor),
-      marginLabel: formatRub(estimate.marginMinor),
+      costLabel: canViewMoney ? formatRub(estimate.costMinor) : formatRub(0),
+      marginLabel: canViewMoney
+        ? formatRub(estimate.marginMinor)
+        : formatRub(0),
       adjustmentLabel:
         estimate.adjustment.kind === "none"
           ? null
@@ -681,12 +725,13 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         totalLabel: formatRub(section.totalMinor),
         items: section.items.map((item) => ({
           ...item,
+          costPriceMinor: canViewMoney ? item.costPriceMinor : 0,
           kindLabel: estimateItemKindLabel(item.kind),
           kind: readEstimateItemKind(item.kind),
           quantityInput: formatQuantityMilli(item.quantityMilli),
           unitPriceInput: formatRublesInput(item.unitPriceMinor),
-          costInput: formatRublesInput(item.costPriceMinor),
-          costLabel: formatRub(item.costMinor),
+          costInput: canViewMoney ? formatRublesInput(item.costPriceMinor) : "",
+          costLabel: canViewMoney ? formatRub(item.costMinor) : formatRub(0),
           normInput: formatQuantityMilli(item.normQuantityMilli),
           wasteInput: formatPercentBp(item.wasteBasisPoints),
           attached: item.kind === "material" && item.parentItemId !== null,
@@ -698,8 +743,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     },
     money: {
       todayInput: formatDateInput(new Date()),
-      milestones: money.milestones.map((milestone) => {
-        const allocation = money.allocations.find(
+      milestones: visibleMoney.milestones.map((milestone) => {
+        const allocation = visibleMoney.allocations.find(
           (entry) => entry.id === milestone.id,
         );
         const derivedStatus = allocation?.status ?? "expected";
@@ -721,7 +766,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
           ),
         };
       }),
-      payments: money.payments.map((payment) => {
+      payments: visibleMoney.payments.map((payment) => {
         const refundedMinor = Math.max(0, payment.refundedMinor);
         const refundableMinor = Math.max(
           0,
@@ -748,7 +793,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
             refundableMinor > 0,
         };
       }),
-      refunds: refundRows.map((row) => ({
+      refunds: (canViewMoney ? refundRows : []).map((row) => ({
         id: row.id,
         amountLabel: formatRub(row.amountMinor),
         statusLabel:
@@ -762,23 +807,23 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         createdAtLabel: formatRuDate(row.createdAt),
       })),
       summary: {
-        receivedLabel: formatRub(money.summary.receivedMinor),
-        expectedLabel: formatRub(money.summary.expectedMinor),
-        overdueLabel: formatRub(money.summary.overdueMinor),
-        debtLabel: formatRub(money.summary.remainingDebtMinor),
-        scheduledLabel: formatRub(money.summary.scheduledMinor),
-        totalLabel: formatRub(money.summary.totalMinor),
-        allocatedLabel: formatRub(money.summary.allocatedMinor),
+        receivedLabel: formatRub(visibleMoney.summary.receivedMinor),
+        expectedLabel: formatRub(visibleMoney.summary.expectedMinor),
+        overdueLabel: formatRub(visibleMoney.summary.overdueMinor),
+        debtLabel: formatRub(visibleMoney.summary.remainingDebtMinor),
+        scheduledLabel: formatRub(visibleMoney.summary.scheduledMinor),
+        totalLabel: formatRub(visibleMoney.summary.totalMinor),
+        allocatedLabel: formatRub(visibleMoney.summary.allocatedMinor),
         overpaymentLabel:
-          money.summary.overpaymentMinor > 0
-            ? formatRub(money.summary.overpaymentMinor)
+          visibleMoney.summary.overpaymentMinor > 0
+            ? formatRub(visibleMoney.summary.overpaymentMinor)
             : null,
         discrepancyLabel:
-          money.summary.discrepancyMinor === 0
+          visibleMoney.summary.discrepancyMinor === 0
             ? null
-            : formatRub(Math.abs(money.summary.discrepancyMinor)),
+            : formatRub(Math.abs(visibleMoney.summary.discrepancyMinor)),
         discrepancyKind:
-          money.summary.discrepancyMinor > 0
+          visibleMoney.summary.discrepancyMinor > 0
             ? ("over" as const)
             : ("under" as const),
       },
@@ -787,32 +832,34 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       todayInput: formatDateInput(new Date()),
       hasFacts: materialActualRows.length > 0,
       /** Cost minus plan; the optimistic total adds it to the plan cost. */
-      varianceMinor: materialMargin.varianceMinor,
+      varianceMinor: visibleMaterialMargin.varianceMinor,
       summary: {
-        clientTotalLabel: formatRub(materialMargin.clientTotalMinor),
-        planCostLabel: formatRub(materialMargin.planCostMinor),
-        materialPlanLabel: formatRub(materialMargin.materialPlanMinor),
-        factCostLabel: formatRub(materialMargin.factCostMinor),
-        costLabel: formatRub(materialMargin.costMinor),
-        marginLabel: formatRub(materialMargin.marginMinor),
-        marginAbsLabel: formatRub(Math.abs(materialMargin.marginMinor)),
-        negative: materialMargin.marginMinor < 0,
+        clientTotalLabel: formatRub(visibleMaterialMargin.clientTotalMinor),
+        planCostLabel: formatRub(visibleMaterialMargin.planCostMinor),
+        materialPlanLabel: formatRub(visibleMaterialMargin.materialPlanMinor),
+        factCostLabel: formatRub(visibleMaterialMargin.factCostMinor),
+        costLabel: formatRub(visibleMaterialMargin.costMinor),
+        marginLabel: formatRub(visibleMaterialMargin.marginMinor),
+        marginAbsLabel: formatRub(Math.abs(visibleMaterialMargin.marginMinor)),
+        negative: visibleMaterialMargin.marginMinor < 0,
         factOverPlan:
-          materialMargin.factCostMinor > materialMargin.materialPlanMinor,
+          visibleMaterialMargin.factCostMinor >
+          visibleMaterialMargin.materialPlanMinor,
         factVsPlanLabel: formatRub(
           Math.abs(
-            materialMargin.factCostMinor - materialMargin.materialPlanMinor,
+            visibleMaterialMargin.factCostMinor -
+              visibleMaterialMargin.materialPlanMinor,
           ),
         ),
       },
-      formLines: materialLines.map((item) => ({
+      formLines: (canViewMoney ? materialLines : []).map((item) => ({
         id: item.id,
         name: item.name,
         unit: item.unit,
         variantGroupLabel: variantGroupLabel(item.variantGroup),
         includedInVariant: item.includedInVariant,
       })),
-      lines: materialMargin.lines.map((line) => {
+      lines: visibleMaterialMargin.lines.map((line) => {
         const item = materialLineById.get(line.itemId);
 
         return {
@@ -832,7 +879,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
           factUnderPlan: line.actualMinor < line.plannedCostMinor,
         };
       }),
-      rows: materialActualRows.map((row) => ({
+      rows: (canViewMoney ? materialActualRows : []).map((row) => ({
         id: row.id,
         amountInput: formatRublesInput(row.amountMinor),
         amountLabel: formatRub(row.amountMinor),
@@ -850,7 +897,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
             : (materialLineById.get(row.itemId)?.includedInVariant ?? false),
       })),
     },
-    invoices: invoiceRows.map((row) => {
+    invoices: (canViewMoney ? invoiceRows : []).map((row) => {
       const snapshot = parseInvoiceSnapshot(row.snapshot);
 
       return {
@@ -882,8 +929,12 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         percentBasisPoints: actBasis.progress.percentBasisPoints,
         percentLabel:
           formatPercentBp(actBasis.progress.percentBasisPoints) + "%",
-        closedLabel: formatRub(actBasis.progress.closedTotalMinor),
-        totalLabel: formatRub(actBasis.progress.documentTotalMinor),
+        closedLabel: formatRub(
+          canViewMoney ? actBasis.progress.closedTotalMinor : 0,
+        ),
+        totalLabel: formatRub(
+          canViewMoney ? actBasis.progress.documentTotalMinor : 0,
+        ),
         complete: actBasis.progress.complete,
         actCount: actBasis.progress.actCount,
       },
@@ -896,7 +947,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         remainingQuantityMilli: line.remainingQuantityMilli,
         percentBasisPoints: line.percentBasisPoints,
       })),
-      acts: actBasis.acts.map((row) => {
+      acts: (canViewMoney ? actBasis.acts : []).map((row) => {
         const snapshot = parseActSnapshot(row.snapshot);
 
         return {
@@ -958,8 +1009,24 @@ const intentSchema = z.enum([
   "issue-act",
 ]);
 
+/** Intents that touch cost, margin, payments, invoices or acts. */
+const MONEY_INTENTS = new Set<string>([
+  "add-milestone",
+  "save-milestone",
+  "delete-milestone",
+  "add-payment",
+  "refund-payment",
+  "delete-payment",
+  "add-material-fact",
+  "delete-material-fact",
+  "issue-invoice",
+  "cancel-invoice",
+  "issue-act",
+]);
+
 export async function action({ request, params, context }: Route.ActionArgs) {
   const user = requireUser(context);
+  const canViewMoney = workspaceFor(context, user.id).permissions.money;
 
   // A multipart photo body is refused from its declared size before it is
   // buffered. A request without Content-Length is still checked per file.
@@ -972,6 +1039,12 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
   if (!intent.success) {
     return badRequest("Неизвестное действие.");
+  }
+
+  // A role without the money capability cannot reach these forms, and a
+  // handmade POST is refused as not found rather than as a forbidden action.
+  if (!canViewMoney && MONEY_INTENTS.has(intent.data)) {
+    notFound();
   }
 
   // Only an offline sync sets this. It carries the revision the draft was
@@ -1126,6 +1199,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     }
 
     case "save-item": {
+      // Keep the stored purchase cost when the role may not see it: the form
+      // has no cost field, and an omitted field means "leave it untouched".
+      if (!canViewMoney) formData.delete("cost");
+
       const parsed = parseItemInput(formData);
       const sectionId = requiredId(formData, "sectionId");
       const itemId = requiredId(formData, "itemId");
@@ -1765,6 +1842,7 @@ export default function EstimateEditor(props: Route.ComponentProps) {
 
 function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
   const {
+    canViewMoney,
     aiGenerated,
     statusLabel,
     statusColor,
@@ -2154,39 +2232,43 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                   {totalLabel}
                 </Text>
               </Group>
-              <Group justify="space-between" gap="md" wrap="wrap">
-                <Text c="dimmed">Себестоимость по плану</Text>
-                <Text fw={600} data-testid="estimate-plan-cost">
-                  {formatRub(totals.costMinor)}
-                </Text>
-              </Group>
-              {materialFacts.hasFacts ? (
-                <Group justify="space-between" gap="md" wrap="wrap">
-                  <Text c="dimmed">Себестоимость с фактом</Text>
-                  <Text fw={600}>{formatRub(factCostMinor)}</Text>
-                </Group>
-              ) : null}
-              <Group justify="space-between" gap="md" wrap="wrap">
-                <Group gap="xs" wrap="wrap">
-                  <Text c={marginNegative ? "red" : "dimmed"}>Маржа</Text>
-                  {marginNegative ? (
-                    <Badge color="red" variant="light">
-                      Отрицательная
-                    </Badge>
+              {canViewMoney ? (
+                <>
+                  <Group justify="space-between" gap="md" wrap="wrap">
+                    <Text c="dimmed">Себестоимость по плану</Text>
+                    <Text fw={600} data-testid="estimate-plan-cost">
+                      {formatRub(totals.costMinor)}
+                    </Text>
+                  </Group>
+                  {materialFacts.hasFacts ? (
+                    <Group justify="space-between" gap="md" wrap="wrap">
+                      <Text c="dimmed">Себестоимость с фактом</Text>
+                      <Text fw={600}>{formatRub(factCostMinor)}</Text>
+                    </Group>
                   ) : null}
-                </Group>
-                <Text
-                  fw={600}
-                  c={marginNegative ? "red" : undefined}
-                  data-testid="estimate-margin"
-                >
-                  {formatRub(marginMinor)}
-                </Text>
-              </Group>
-              <Text size="xs" c="dimmed">
-                Себестоимость и маржа видны только вам. Скрытые от клиента
-                позиции входят в себестоимость, но не в итог.
-              </Text>
+                  <Group justify="space-between" gap="md" wrap="wrap">
+                    <Group gap="xs" wrap="wrap">
+                      <Text c={marginNegative ? "red" : "dimmed"}>Маржа</Text>
+                      {marginNegative ? (
+                        <Badge color="red" variant="light">
+                          Отрицательная
+                        </Badge>
+                      ) : null}
+                    </Group>
+                    <Text
+                      fw={600}
+                      c={marginNegative ? "red" : undefined}
+                      data-testid="estimate-margin"
+                    >
+                      {formatRub(marginMinor)}
+                    </Text>
+                  </Group>
+                  <Text size="xs" c="dimmed">
+                    Себестоимость и маржа видны только вам. Скрытые от клиента
+                    позиции входят в себестоимость, но не в итог.
+                  </Text>
+                </>
+              ) : null}
             </Stack>
           </Paper>
 
@@ -2243,6 +2325,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                     section={section}
                     suggestions={itemSuggestions}
                     priceItems={priceItems}
+                    showCost={canViewMoney}
                     action={actionPath}
                     totalLabel={formatRub(sectionMoney?.clientTotalMinor ?? 0)}
                     itemTotalLabels={(sectionMoney?.lines ?? []).map((line) =>
@@ -2297,46 +2380,50 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
             }))}
           />
 
-          <EstimatePaymentsPanel
-            action={actionPath}
-            milestones={money.milestones}
-            payments={money.payments}
-            refunds={money.refunds}
-            summary={money.summary}
-            todayInput={money.todayInput}
-          />
+          {canViewMoney ? (
+            <>
+              <EstimatePaymentsPanel
+                action={actionPath}
+                milestones={money.milestones}
+                payments={money.payments}
+                refunds={money.refunds}
+                summary={money.summary}
+                todayInput={money.todayInput}
+              />
 
-          <EstimateMaterialFactsPanel
-            action={actionPath}
-            todayInput={materialFacts.todayInput}
-            hasFacts={materialFacts.hasFacts}
-            summary={materialFacts.summary}
-            formLines={materialFacts.formLines}
-            lines={materialFacts.lines}
-            rows={materialFacts.rows}
-          />
+              <EstimateMaterialFactsPanel
+                action={actionPath}
+                todayInput={materialFacts.todayInput}
+                hasFacts={materialFacts.hasFacts}
+                summary={materialFacts.summary}
+                formLines={materialFacts.formLines}
+                lines={materialFacts.lines}
+                rows={materialFacts.rows}
+              />
 
-          <EstimateInvoicesPanel
-            action={actionPath}
-            invoices={invoices}
-            revisions={revisions.map((revision) => ({
-              id: revision.id,
-              number: revision.number,
-              note: revision.note,
-            }))}
-            todayInput={invoiceDefaults.todayInput}
-            defaultPurpose={invoiceDefaults.defaultPurpose}
-          />
+              <EstimateInvoicesPanel
+                action={actionPath}
+                invoices={invoices}
+                revisions={revisions.map((revision) => ({
+                  id: revision.id,
+                  number: revision.number,
+                  note: revision.note,
+                }))}
+                todayInput={invoiceDefaults.todayInput}
+                defaultPurpose={invoiceDefaults.defaultPurpose}
+              />
 
-          <EstimateActsPanel
-            action={actionPath}
-            periodStartInput={actBasis.periodStartInput}
-            periodEndInput={actBasis.periodEndInput}
-            revisionNumber={actBasis.revisionNumber}
-            progress={actBasis.progress}
-            lines={actBasis.lines}
-            acts={actBasis.acts}
-          />
+              <EstimateActsPanel
+                action={actionPath}
+                periodStartInput={actBasis.periodStartInput}
+                periodEndInput={actBasis.periodEndInput}
+                revisionNumber={actBasis.revisionNumber}
+                progress={actBasis.progress}
+                lines={actBasis.lines}
+                acts={actBasis.acts}
+              />
+            </>
+          ) : null}
 
           <EstimateApprovalPanel approvals={approvals} />
 

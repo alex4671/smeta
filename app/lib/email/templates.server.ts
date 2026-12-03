@@ -52,6 +52,9 @@ import SubscriptionStartedEmail, {
 import SubscriptionSuspendedEmail, {
   type SubscriptionSuspendedEmailProps,
 } from "@emails/subscription-suspended";
+import TeamInviteEmail, {
+  type TeamInviteEmailProps,
+} from "@emails/team-invite";
 import UpcomingChargeEmail, {
   type UpcomingChargeEmailProps,
 } from "@emails/upcoming-charge";
@@ -86,6 +89,7 @@ type TemplatePropsMap = {
   "upcoming-charge": UpcomingChargeEmailProps;
   "subscription-cancelled": SubscriptionCancelledEmailProps;
   "subscription-suspended": SubscriptionSuspendedEmailProps;
+  "team-invite": TeamInviteEmailProps;
 };
 
 export type TemplateName = keyof TemplatePropsMap;
@@ -171,6 +175,10 @@ const templates: {
     component: SubscriptionCancelledEmail,
     subject: ({ planName, endsAt }) =>
       `Доступ ${planName} закончится ${endsAt}`,
+  },
+  "team-invite": {
+    component: TeamInviteEmail,
+    subject: ({ ownerName }) => `Приглашение в команду от ${ownerName}`,
   },
   "subscription-suspended": {
     component: SubscriptionSuspendedEmail,

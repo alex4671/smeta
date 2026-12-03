@@ -32,6 +32,7 @@ export const ENTITLEMENT_FEATURES = [
   "telegram",
   "publicPage",
   "proWorkspace",
+  "teamRoles",
   "api",
   "whiteLabel",
 ] as const;
@@ -79,6 +80,7 @@ const FREE_FEATURES: Record<EntitlementFeature, boolean> = {
   telegram: false,
   publicPage: false,
   proWorkspace: false,
+  teamRoles: false,
   api: false,
   whiteLabel: false,
 };
@@ -107,6 +109,7 @@ const TEAM_FEATURES: Record<EntitlementFeature, boolean> = {
   photos: true,
   telegram: true,
   publicPage: true,
+  teamRoles: true,
 };
 
 const BUSINESS_FEATURES: Record<EntitlementFeature, boolean> = {

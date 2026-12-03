@@ -281,6 +281,13 @@
       "when": 1796322355111,
       "tag": "0039_ticket-43-analytics",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1796323276031,
+      "tag": "0040_ticket-34-team-roles",
+      "breakpoints": true
     }
   ]
 }

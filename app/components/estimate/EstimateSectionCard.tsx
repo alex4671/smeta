@@ -42,6 +42,8 @@ type SectionCardProps = {
   section: EstimateSectionView;
   suggestions: readonly ItemSuggestion[];
   priceItems: readonly PriceItemPickerEntry[];
+  /** False for a role that may not see cost or margin. */
+  showCost?: boolean;
   action: string;
   totalLabel: string;
   itemTotalLabels: readonly string[];
@@ -55,6 +57,7 @@ export function EstimateSectionCard({
   section,
   suggestions,
   priceItems,
+  showCost = true,
   action,
   totalLabel,
   itemTotalLabels,
@@ -190,6 +193,7 @@ export function EstimateSectionCard({
                 index={index}
                 suggestions={suggestions}
                 priceItems={priceItems}
+                showCost={showCost}
                 action={action}
                 totalLabel={itemTotalLabels[index] ?? "—"}
                 quantityInput={itemQuantityInputs[index] ?? item.quantityInput}

@@ -14,6 +14,11 @@ import { Link, Outlet } from "react-router";
 import type { Route } from "./+types/_app";
 import { SiteFooter } from "../components/SiteFooter";
 import { requiredAuth, requireUser } from "../lib/auth/session.server";
+import {
+  requireWorkspace,
+  workspaceSummary,
+} from "../lib/team/workspace-context.server";
+import { workspaceAuth } from "../lib/team/workspace.server";
 import { ensureAuditScheduler } from "../lib/ai/audit-scheduler.server";
 import { ensureEstimateImportScheduler } from "../lib/ai/estimate-import-scheduler.server";
 import { ensureFloorPlanScheduler } from "../lib/floor-plan/floor-plan-scheduler.server";
@@ -28,7 +33,10 @@ import { getErrorDetails } from "../lib/utils/errors";
  * this middleware, so the whole area is gated in one place. The loader turns
  * the request's session into the user that `useUser` exposes to the subtree.
  */
-export const middleware: Route.MiddlewareFunction[] = [requiredAuth];
+export const middleware: Route.MiddlewareFunction[] = [
+  requiredAuth,
+  workspaceAuth,
+];
 
 export function loader({ context }: Route.LoaderArgs) {
   // The first authenticated request starts the in-process billing clock. The
@@ -48,7 +56,10 @@ export function loader({ context }: Route.LoaderArgs) {
   // Old-estimate imports keep only parsed rows, and those also expire.
   ensureEstimateImportScheduler();
 
-  return requireUser(context);
+  return {
+    ...requireUser(context),
+    workspace: workspaceSummary(requireWorkspace(context)),
+  };
 }
 
 /**
@@ -56,7 +67,11 @@ export function loader({ context }: Route.LoaderArgs) {
  * tap away from every page, and the page itself. The header is deliberately
  * thin and wraps nothing, so it stays usable on a 360 px screen.
  */
-export default function AppLayout() {
+export default function AppLayout({ loaderData }: Route.ComponentProps) {
+  const { workspace } = loaderData;
+  const canManageTeam = workspace.permissions.team;
+  const seesPriceList = workspace.permissions.priceList !== "none";
+
   return (
     <Stack gap={0} style={{ minHeight: "100vh" }}>
       <Box
@@ -105,18 +120,20 @@ export default function AppLayout() {
               >
                 Объекты
               </Anchor>
-              <Anchor
-                component={Link}
-                to="/price-list"
-                fw={500}
-                style={{
-                  minHeight: 44,
-                  display: "flex",
-                  alignItems: "center",
-                }}
-              >
-                Прайс-лист
-              </Anchor>
+              {seesPriceList ? (
+                <Anchor
+                  component={Link}
+                  to="/price-list"
+                  fw={500}
+                  style={{
+                    minHeight: 44,
+                    display: "flex",
+                    alignItems: "center",
+                  }}
+                >
+                  Прайс-лист
+                </Anchor>
+              ) : null}
               <Anchor
                 component={Link}
                 to="/audit"
@@ -129,30 +146,59 @@ export default function AppLayout() {
               >
                 Проверка
               </Anchor>
-              <Anchor
-                component={Link}
-                to="/brigade"
-                fw={500}
-                style={{
-                  minHeight: 44,
-                  display: "flex",
-                  alignItems: "center",
-                }}
-              >
-                Страница
-              </Anchor>
-              <Anchor
-                component={Link}
-                to="/invite"
-                fw={500}
-                style={{
-                  minHeight: 44,
-                  display: "flex",
-                  alignItems: "center",
-                }}
-              >
-                Пригласить
-              </Anchor>
+              {canManageTeam ? (
+                <>
+                  <Anchor
+                    component={Link}
+                    to="/brigade"
+                    fw={500}
+                    style={{
+                      minHeight: 44,
+                      display: "flex",
+                      alignItems: "center",
+                    }}
+                  >
+                    Страница
+                  </Anchor>
+                  <Anchor
+                    component={Link}
+                    to="/team"
+                    fw={500}
+                    style={{
+                      minHeight: 44,
+                      display: "flex",
+                      alignItems: "center",
+                    }}
+                  >
+                    Команда
+                  </Anchor>
+                  <Anchor
+                    component={Link}
+                    to="/invite"
+                    fw={500}
+                    style={{
+                      minHeight: 44,
+                      display: "flex",
+                      alignItems: "center",
+                    }}
+                  >
+                    Пригласить
+                  </Anchor>
+                </>
+              ) : (
+                <Text
+                  size="xs"
+                  c="dimmed"
+                  data-testid="workspace-role"
+                  style={{
+                    minHeight: 44,
+                    display: "flex",
+                    alignItems: "center",
+                  }}
+                >
+                  {workspace.roleLabel}
+                </Text>
+              )}
             </Group>
           </Group>
         </Container>
