@@ -46,11 +46,21 @@ function readObjects(pdf: string): Map<string, PdfObject> {
         streamAt +
         6 +
         (pdf.slice(streamAt + 6, streamAt + 8) === "\r\n" ? 2 : 1);
-      const contentEnd = pdf.indexOf("endstream", contentStart);
+      // Prefer the declared length: compressed bytes may themselves contain
+      // the word "endstream", and searching for it would cut the stream short.
+      const dictionary = pdf.slice(bodyStart, streamAt);
+      const declared = dictionary.match(/\/Length\s+(\d+)(?![\s\d]*\d+\s+R)/);
+      const marker = pdf.indexOf("endstream", contentStart);
+      const contentEnd = declared ? contentStart + Number(declared[1]) : marker;
 
-      if (contentEnd === -1) throw new Error("PDF stream has no endstream");
+      if (contentEnd <= contentStart || contentEnd > pdf.length) {
+        throw new Error("PDF stream has no endstream");
+      }
 
-      const endobjAfterStream = pdf.indexOf("endobj", contentEnd + 9);
+      const endobjAfterStream = pdf.indexOf(
+        "endobj",
+        Math.max(contentEnd, marker + 9),
+      );
 
       if (endobjAfterStream === -1) {
         throw new Error("PDF stream object has no endobj");
