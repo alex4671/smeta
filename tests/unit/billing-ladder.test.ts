@@ -165,32 +165,33 @@ describe("entitlements map", () => {
     expect(start.limits.estimates).toBeNull();
   });
 
-  it("adds materials and variants on Про", () => {
+  it("adds the money cycle on Про", () => {
     const pro = entitlementsForTier("pro", "pro-monthly");
 
     expect(pro.features.variants).toBe(true);
     expect(pro.features.materials).toBe(true);
-    expect(pro.features.approval).toBe(false);
+    expect(pro.features.approval).toBe(true);
+    expect(pro.features.act).toBe(true);
+    expect(pro.features.payments).toBe(true);
+    expect(pro.features.photos).toBe(true);
+    expect(pro.features.telegram).toBe(true);
     expect(pro.limits.aiDraftsPerMonth).toBe(200);
   });
 
-  it("adds approval, acts, payments, photos and Telegram on Бригада", () => {
+  it("adds the public page, roles and API on Бригада", () => {
     const team = entitlementsForTier("team", "team-monthly");
 
-    expect(team.features.approval).toBe(true);
-    expect(team.features.act).toBe(true);
-    expect(team.features.payments).toBe(true);
-    expect(team.features.photos).toBe(true);
-    expect(team.features.telegram).toBe(true);
+    expect(team.features.publicPage).toBe(true);
+    expect(team.features.teamRoles).toBe(true);
+    expect(team.features.api).toBe(true);
     expect(team.limits.users).toBe(5);
-    expect(team.features.api).toBe(false);
   });
 
-  it("adds API, white-label and the largest team on Бизнес", () => {
+  it("adds white-label and the largest team on Бизнес", () => {
     const business = entitlementsForTier("business", "business-monthly");
 
-    expect(business.features.api).toBe(true);
     expect(business.features.whiteLabel).toBe(true);
+    expect(business.features.api).toBe(true);
     expect(business.limits.users).toBe(20);
     expect(business.limits.aiDraftsPerMonth).toBe(1_500);
   });
