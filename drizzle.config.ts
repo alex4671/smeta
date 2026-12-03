@@ -20,6 +20,7 @@ if (url !== ":memory:") {
 export default defineConfig({
   schema: [
     "./app/lib/db/schema.ts",
+    "./app/lib/db/schedule-schema.ts",
     "./app/lib/db/acts-schema.ts",
     "./app/lib/db/ai-schema.ts",
     "./app/lib/db/audit-schema.ts",

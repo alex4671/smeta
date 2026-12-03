@@ -841,3 +841,23 @@ card or SBP from that page, and a received payment that covers the invoice
 marks it `paid`. Owned by `app/lib/invoices/invoice.ts`
 (numbering, snapshot and view rules), `invoices.server.ts` (issue, list,
 cancel and ownership) and the `invoice` table.
+
+## Work schedule
+
+The planner attached to one estimate: stages and tasks with a start date, a
+due date, optional predecessors, an optional estimate section and an optional
+act that closed them. Its named phases are `planned`, `in_progress`,
+`blocked` (a predecessor is still open), `overdue` (the due date passed while
+the task was open), `done` and `canceled`; overdue wins over blocked because
+the missed date is the urgent fact. A stage carries a crew-only note and a
+`clientVisible` switch; the public portal sees only visible stages, their
+dates, phase and the titles of visible predecessors.
+
+Completion is planning evidence, not customer progress: the portal's
+percentage stays derived from issued acts, so marking every stage done cannot
+raise it. Each task may opt into one reminder per deadline, delivered through
+the product outbox under the stable key of task, due date and offset, so a
+repeated tick never sends twice. Deleting the linked estimate section nulls the
+link but keeps the stage and its copied section title. Owned by
+`app/lib/schedule/schedule.ts` (rules) and
+`app/lib/schedule/schedule.server.ts` (reads, writes, reminder pass).
