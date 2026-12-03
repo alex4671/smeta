@@ -33,6 +33,7 @@ export default defineConfig({
     "./app/lib/db/notifications-schema.ts",
     "./app/lib/db/onboarding-schema.ts",
     "./app/lib/db/payments-schema.ts",
+    "./app/lib/db/portal-schema.ts",
     "./app/lib/db/telegram-schema.ts",
     "./app/lib/db/growth-schema.ts",
     "./app/lib/db/invoices-schema.ts",

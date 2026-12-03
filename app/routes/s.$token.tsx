@@ -15,10 +15,16 @@ import {
 } from "@mantine/core";
 import IconDownload from "@tabler/icons-react/icons/IconDownload";
 import IconPhone from "@tabler/icons-react/icons/IconPhone";
+import { randomUUID } from "node:crypto";
+
 import { data, redirect } from "react-router";
 
 import type { Route } from "./+types/s.$token";
 import { PublicApprovalPanel } from "../components/estimate/PublicApprovalPanel";
+import {
+  PublicPortalMessages,
+  type PortalThreadMessage,
+} from "../components/portal/PublicPortalMessages";
 import { actPeriodLabel, type ActDocumentSource } from "../lib/acts/act";
 import { getPublicActProgress } from "../lib/acts/acts.server";
 import { PublicPaymentPanel } from "../components/estimate/PublicPaymentPanel";
@@ -81,6 +87,11 @@ import {
   milestoneKindLabel,
   paymentStatusLabel,
 } from "../lib/payments/schedule";
+import { parsePortalMessageSubmission } from "../lib/portal/messages";
+import {
+  listPortalMessagesForEstimate,
+  recordCustomerPortalMessage,
+} from "../lib/portal/messages.server";
 import { getProfileForUser } from "../lib/profile/profile.server";
 import { isSameOriginRequest } from "../lib/security/same-origin.server";
 import { formatRuDate } from "../lib/utils/dates";
@@ -151,6 +162,14 @@ function telHref(phone: string): string | null {
   const dialable = phone.replace(/[^\d+]/g, "");
 
   return /\d/.test(dialable) ? "tel:" + dialable : null;
+}
+
+/** "03.12.2026, 14:05 UTC" — the portal's messages are a dated thread. */
+function portalTimeLabel(value: Date): string {
+  const hours = String(value.getUTCHours()).padStart(2, "0");
+  const minutes = String(value.getUTCMinutes()).padStart(2, "0");
+
+  return formatRuDate(value) + ", " + hours + ":" + minutes + " UTC";
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -238,12 +257,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // hides the document, so analytics cannot take the public page down.
   await recordShareView({ estimateId: share.estimateId, request });
 
-  const [profile, entitlements, photoRows, actProgress] = await Promise.all([
-    getProfileForUser(share.userId),
-    getEntitlements(share.userId),
-    listClientVisiblePhotos(share.estimateId),
-    getPublicActProgress(share.estimateId, progressSource),
-  ]);
+  const [profile, entitlements, photoRows, actProgress, portalRows] =
+    await Promise.all([
+      getProfileForUser(share.userId),
+      getEntitlements(share.userId),
+      listClientVisiblePhotos(share.estimateId),
+      getPublicActProgress(share.estimateId, progressSource),
+      listPortalMessagesForEstimate(share.estimateId),
+    ]);
   const canDecide =
     (estimate.status === "sent" || estimate.status === "viewed") &&
     (!revisionId || revisionId === latestRevision?.id);
@@ -267,6 +288,20 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     label: photoKindLabel(kind),
     photos: photos.filter((photo) => photo.kind === kind),
   })).filter((group) => group.photos.length > 0);
+
+  const contractorName = profile?.displayName?.trim();
+  const portalMessages: PortalThreadMessage[] = portalRows.map((message) => ({
+    id: message.id,
+    author: message.author,
+    // The customer's own words read as "Вы"; the owner is named by the
+    // contractor profile, falling back to the role.
+    authorLabel:
+      message.author === "owner"
+        ? contractorName || "Исполнитель"
+        : message.authorName || "Вы",
+    body: message.body,
+    timeLabel: portalTimeLabel(message.createdAt),
+  }));
 
   const money = await getEstimateMoney(share.userId, share.estimateId);
   const paymentParam = new URL(request.url).searchParams.get("payment");
@@ -420,6 +455,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     },
     clientName: estimate.clientName,
     clientPhone: estimate.clientPhone,
+    messages: portalMessages,
+    messageRequestId: randomUUID(),
+    canMessage: shareLinkAllowsPurpose(share.purpose, "message"),
   };
 }
 
@@ -514,6 +552,50 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
 
     return redirect(payment.confirmationUrl);
+  }
+
+  if (intent === "message") {
+    if (!shareLinkAllowsPurpose(share.purpose, "message")) {
+      return data(
+        { error: "Эта ссылка не предназначена для сообщений." },
+        { status: 403 },
+      );
+    }
+
+    const messageLimit = consumeShareRateLimit("action", request, params.token);
+
+    if (!messageLimit.allowed) {
+      throw tooManyRequests(messageLimit.retryAfterSeconds);
+    }
+
+    const parsed = parsePortalMessageSubmission(formData);
+
+    if (!parsed.ok) {
+      return data({ error: parsed.error }, { status: 400 });
+    }
+
+    const result = await recordCustomerPortalMessage({
+      userId: share.userId,
+      estimateId: share.estimateId,
+      name: parsed.value.name,
+      body: parsed.value.body,
+      requestId: parsed.value.requestId,
+    });
+
+    if (!result.ok) {
+      if (result.reason === "not_found") notFound();
+
+      return data(
+        { error: "Не удалось сохранить сообщение. Попробуйте ещё раз." },
+        { status: 409 },
+      );
+    }
+
+    return data({
+      ok: result.created
+        ? "Сообщение отправлено исполнителю."
+        : "Сообщение уже отправлено.",
+    });
   }
 
   const limit = consumeShareRateLimit("action", request, params.token);
@@ -665,6 +747,9 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
     payment,
     clientName,
     clientPhone,
+    messages,
+    messageRequestId,
+    canMessage,
   } = loaderData;
   const { contractor } = estimate;
   const callHref = contractor.phone ? telHref(contractor.phone) : null;
@@ -964,6 +1049,14 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
           canDecide={canDecide}
           clientName={clientName}
           clientPhone={clientPhone}
+        />
+
+        <PublicPortalMessages
+          action={"/s/" + token}
+          requestId={messageRequestId}
+          canMessage={canMessage}
+          clientName={clientName}
+          messages={messages}
         />
 
         {estimate.note ? (
