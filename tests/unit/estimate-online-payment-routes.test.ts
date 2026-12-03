@@ -22,7 +22,10 @@ vi.mock("../../app/lib/billing/gateway.server", async (importOriginal) => {
   return { ...actual, ...provider };
 });
 
-import { action as shareAction } from "../../app/routes/s.$token";
+import {
+  action as shareAction,
+  loader as shareLoader,
+} from "../../app/routes/s.$token";
 import {
   action as webhookAction,
   loader as webhookLoader,
@@ -262,6 +265,7 @@ beforeEach(async () => {
   await db.delete(paymentsSchema.estimatePaymentMilestone);
   await db.delete(notificationsSchema.notificationDelivery);
   await db.delete(notificationsSchema.notificationEvent);
+  await db.delete(estimatesSchema.shareView);
   await db.delete(estimatesSchema.shareLink);
   await db.delete(estimatesSchema.estimateItem);
   await db.delete(estimatesSchema.estimateSection);
@@ -429,6 +433,38 @@ describe("public payment action", () => {
     );
 
     expect(statusOf(result)).toBe(409);
+  });
+});
+
+describe("public page", () => {
+  it("renders the stage list without exposing a payer address or provider id", async () => {
+    const { estimateId, token } = await sharedEstimate();
+    const milestoneId = await createStage(estimateId, 400_000);
+
+    const { result } = await run(
+      shareLoader,
+      requestFor("/s/" + token, "GET"),
+      { token },
+    );
+    const page = result as {
+      paymentMilestones: Array<Record<string, unknown>>;
+      payment: Record<string, unknown>;
+    };
+
+    expect(page.paymentMilestones).toMatchObject([
+      {
+        id: milestoneId,
+        amountLabel: "4 000 ₽",
+        remainingLabel: "4 000 ₽",
+      },
+    ]);
+    expect(page.payment).toMatchObject({
+      totalLabel: "10 000 ₽",
+      receivedLabel: "0 ₽",
+      debtLabel: "10 000 ₽",
+      selected: null,
+    });
+    expect(JSON.stringify(page.payment)).not.toContain("client@example.com");
   });
 });
 
