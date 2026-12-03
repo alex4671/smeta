@@ -146,6 +146,30 @@ export function localizedRequisiteFields<
   }));
 }
 
+export function localizedScheduleKind(locale: Locale, kind: string): string {
+  return t(
+    locale,
+    kind === "task" ? "schedule.kindTask" : "schedule.kindStage",
+  );
+}
+
+export function localizedSchedulePhase(locale: Locale, phase: string): string {
+  switch (phase) {
+    case "done":
+      return t(locale, "schedule.phaseDone");
+    case "canceled":
+      return t(locale, "schedule.phaseCanceled");
+    case "overdue":
+      return t(locale, "schedule.phaseOverdue");
+    case "blocked":
+      return t(locale, "schedule.phaseBlocked");
+    case "in_progress":
+      return t(locale, "schedule.phaseInProgress");
+    default:
+      return t(locale, "schedule.phasePlanned");
+  }
+}
+
 export function localizedInvoiceStatus(locale: Locale, status: string): string {
   switch (status) {
     case "paid":

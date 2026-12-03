@@ -8,6 +8,9 @@ import {
   Title,
 } from "@mantine/core";
 
+import type { Locale } from "../../lib/i18n/locale";
+import { t } from "../../lib/i18n/messages";
+
 export type PublicScheduleTask = {
   id: string;
   title: string;
@@ -42,7 +45,13 @@ function phaseColor(phase: string): string {
  * here cannot raise it. Internal notes and hidden stages never reach this
  * component.
  */
-export function PublicSchedule({ tasks }: { tasks: PublicScheduleTask[] }) {
+export function PublicSchedule({
+  tasks,
+  locale,
+}: {
+  tasks: PublicScheduleTask[];
+  locale: Locale;
+}) {
   if (tasks.length === 0) return null;
 
   return (
@@ -50,11 +59,10 @@ export function PublicSchedule({ tasks }: { tasks: PublicScheduleTask[] }) {
       <Stack gap="sm">
         <Stack gap={2}>
           <Title order={2} size="h5">
-            График работ
+            {t(locale, "schedule.title")}
           </Title>
           <Text size="sm" c="dimmed">
-            Этапы и сроки. Процент выполнения считается по актам, а не по
-            отметкам в графике.
+            {t(locale, "schedule.hint")}
           </Text>
         </Stack>
         <Divider />
@@ -76,7 +84,9 @@ export function PublicSchedule({ tasks }: { tasks: PublicScheduleTask[] }) {
             </Group>
             {task.dependencyTitles.length > 0 ? (
               <Text size="xs" c="dimmed">
-                После: {task.dependencyTitles.join(", ")}
+                {t(locale, "schedule.after", {
+                  titles: task.dependencyTitles.join(", "),
+                })}
               </Text>
             ) : null}
           </Stack>

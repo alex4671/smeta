@@ -15,6 +15,8 @@ import {
   localizedMilestoneStatus,
   localizedPaymentStatus,
   localizedPhotoKind,
+  localizedScheduleKind,
+  localizedSchedulePhase,
   localizedRequisiteLabel,
   localizedTermLabel,
 } from "../../app/lib/i18n/domain";
@@ -189,6 +191,10 @@ describe("localized domain labels", () => {
     expect(localizedMilestoneKind("uz", "advance")).toBe("Avans");
     expect(localizedMilestoneStatus("tr", "partial")).toBe("Kısmen ödendi");
     expect(localizedPaymentStatus("en", "refunded")).toBe("Refunded");
+    expect(localizedScheduleKind("tr", "task")).toBe("Görev");
+    expect(localizedSchedulePhase("uz", "blocked")).toBe(
+      "Oldingi bosqichni kutmoqda",
+    );
   });
 
   it("translate term and requisite captions but keep the stored fallback", () => {

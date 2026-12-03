@@ -41,13 +41,33 @@ async function createSharedEstimate(page: Page): Promise<string> {
   await sectionAdded;
 
   await page.getByRole("button", { name: "Добавить позицию" }).click();
-  await page.getByLabel("Название", { exact: true }).fill("Поклейка обоев");
   await page.getByRole("combobox", { name: /Единица/ }).fill("м²");
   await page.getByLabel("Количество", { exact: true }).fill("12,5");
   await page.getByLabel("Цена, ₽", { exact: true }).fill("1000");
-  const itemSaved = waitForPost(page, estimateUrl);
+
+  // Each field autosaves on blur and the revalidation replaces the item row,
+  // so finish one save before typing into the next field.
+  const priceSaved = waitForPost(page, estimateUrl);
+
   await page.getByLabel("Цена, ₽", { exact: true }).blur();
-  await itemSaved;
+  await priceSaved;
+
+  // Other panels (client, object) also have a "name" input; the item row is
+  // the one whose form carries the item draft key.
+  const itemName = page
+    .locator('form[data-draft-key^="item:"] input[name="name"]')
+    .first();
+
+  await itemName.fill("Поклейка обоев");
+
+  const nameSaved = waitForPost(page, estimateUrl);
+
+  await itemName.blur();
+  await nameSaved;
+
+  await expect(
+    page.locator('form[data-draft-key^="item:"] input[name="name"]').first(),
+  ).toHaveValue("Поклейка обоев");
 
   await page.getByRole("button", { name: "Создать ссылку" }).click();
 

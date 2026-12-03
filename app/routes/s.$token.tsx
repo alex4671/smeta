@@ -39,6 +39,8 @@ import { appLink } from "../lib/auth/urls";
 import {
   localizedBudgetVariant,
   localizedMilestoneKind,
+  localizedScheduleKind,
+  localizedSchedulePhase,
   localizedMilestoneStatus,
   localizedPaymentStatus,
   localizedPhotoKind,
@@ -107,10 +109,7 @@ import {
   recordCustomerPortalMessage,
 } from "../lib/portal/messages.server";
 import { getProfileForUser } from "../lib/profile/profile.server";
-import {
-  schedulePhaseLabel,
-  scheduleTaskKindLabel,
-} from "../lib/schedule/schedule";
+
 import { listPublicScheduleTasks } from "../lib/schedule/schedule.server";
 import { isSameOriginRequest } from "../lib/security/same-origin.server";
 import { formatRuDate } from "../lib/utils/dates";
@@ -497,11 +496,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     schedule: scheduleRows.map<PublicScheduleTask>((entry) => ({
       id: entry.task.id,
       title: entry.task.title,
-      kindLabel: scheduleTaskKindLabel(entry.task.kind),
+      kindLabel: localizedScheduleKind(locale, entry.task.kind),
       startLabel: formatRuDate(entry.task.startDate),
       dueLabel: formatRuDate(entry.task.dueDate),
       phase: entry.phase,
-      phaseLabel: schedulePhaseLabel(entry.phase),
+      phaseLabel: localizedSchedulePhase(locale, entry.phase),
       dependencyTitles: entry.dependencyTitles,
     })),
     paymentMilestones,
@@ -1118,7 +1117,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
           </Paper>
         ) : null}
 
-        <PublicSchedule tasks={schedule} />
+        <PublicSchedule tasks={schedule} locale={locale} />
 
         <Paper withBorder p="md" radius="md">
           <Stack gap="xs">
