@@ -21,8 +21,7 @@ CREATE TABLE `estimate_schedule_task` (
 	FOREIGN KEY (`estimate_id`) REFERENCES `estimate`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`section_id`) REFERENCES `estimate_section`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`completed_act_id`) REFERENCES `estimate_act`(`id`) ON UPDATE no action ON DELETE set null
-);
---> statement-breakpoint
+);--> statement-breakpoint
 CREATE INDEX `estimate_schedule_task_estimate_start_idx` ON `estimate_schedule_task` (`estimate_id`,`start_date`,`position`);--> statement-breakpoint
 CREATE INDEX `estimate_schedule_task_estimate_visible_idx` ON `estimate_schedule_task` (`estimate_id`,`client_visible`);--> statement-breakpoint
 CREATE INDEX `estimate_schedule_task_userId_idx` ON `estimate_schedule_task` (`user_id`);--> statement-breakpoint
@@ -35,7 +34,6 @@ CREATE TABLE `estimate_schedule_dependency` (
 	`created_at` integer DEFAULT (cast(unixepoch('subsecond') * 1000 as integer)) NOT NULL,
 	FOREIGN KEY (`task_id`) REFERENCES `estimate_schedule_task`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`depends_on_task_id`) REFERENCES `estimate_schedule_task`(`id`) ON UPDATE no action ON DELETE cascade
-);
---> statement-breakpoint
+);--> statement-breakpoint
 CREATE UNIQUE INDEX `estimate_schedule_dependency_edge_unique` ON `estimate_schedule_dependency` (`task_id`,`depends_on_task_id`);--> statement-breakpoint
 CREATE INDEX `estimate_schedule_dependency_dependsOn_idx` ON `estimate_schedule_dependency` (`depends_on_task_id`);
