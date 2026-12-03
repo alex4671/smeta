@@ -1,7 +1,7 @@
 import type { Route } from "./+types/_app.estimates_.$id.contracts.$contractId.pdf";
 import { appLink } from "../lib/auth/urls";
 import { requireUser } from "../lib/auth/session.server";
-import { getEntitlements } from "../lib/billing/entitlement.server";
+import { loadBrand } from "../lib/brand/brand-settings.server";
 import { contractPdfFilename } from "../lib/contracts/contract";
 import { renderContractPdf } from "../lib/contracts/contract-pdf.server";
 import { buildContractPdfView } from "../lib/contracts/contract-pdf-view";
@@ -37,8 +37,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     });
   }
 
-  const [entitlements, activeLink] = await Promise.all([
-    getEntitlements(user.id),
+  const [brand, activeLink] = await Promise.all([
+    loadBrand(user.id),
     getActiveShareLink(params.id),
   ]);
   const shareUrl = activeLink?.token ? appLink("/s/" + activeLink.token) : null;
@@ -48,7 +48,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const view = buildContractPdfView(
     row,
     share,
-    pdfAccessFromEntitlements(entitlements),
+    pdfAccessFromEntitlements(brand.entitlements),
+    brand.view,
   );
 
   if (!view) {

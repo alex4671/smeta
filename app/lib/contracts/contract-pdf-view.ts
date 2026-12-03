@@ -7,7 +7,7 @@
 import { formatRuDate } from "../utils/dates";
 import { formatRub } from "../utils/money";
 import { budgetVariantLabel } from "../estimates/variants";
-import type { PdfAccess } from "../estimates/pdf-view";
+import type { PdfAccess, PdfBrand } from "../estimates/pdf-view";
 import {
   contractBasisLabel,
   contractSignatureMethodLabel,
@@ -112,6 +112,8 @@ export type ContractPdfView = {
   termination: ContractPdfTermination | null;
   /** The public page and its QR, or null when the link was revoked. */
   share: ContractPdfShare | null;
+  /** The white-label name, logo and accent, or null on the default brand. */
+  brand: PdfBrand | null;
   watermark: boolean;
 };
 
@@ -171,6 +173,7 @@ export function buildContractPdfView(
   source: ContractPdfSource,
   share: ContractPdfShare | null,
   access: PdfAccess = { pro: true },
+  brand: PdfBrand | null = null,
 ): ContractPdfView | null {
   const snapshot = parseContractSnapshot(source.snapshot);
 
@@ -222,6 +225,7 @@ export function buildContractPdfView(
     signature: signatureOf(source),
     termination: terminationOf(source),
     share,
+    brand,
     watermark: access.watermark ?? !access.pro,
   };
 }

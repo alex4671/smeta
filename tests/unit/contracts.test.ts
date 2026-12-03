@@ -476,6 +476,17 @@ describe("contract PDF view", () => {
     expect(terminated?.signature?.name).toBe("Мария Иванова");
   });
 
+  it("carries the white-label brand into the PDF view", () => {
+    const brand = {
+      name: "Моя бригада",
+      logo: "data:image/png;base64,AAAA",
+      accentColor: "#123456",
+    };
+    const view = buildContractPdfView(row(), null, { pro: true }, brand);
+
+    expect(view?.brand).toEqual(brand);
+  });
+
   it("names the downloadable file after the number and date", () => {
     expect(
       contractPdfFilename({

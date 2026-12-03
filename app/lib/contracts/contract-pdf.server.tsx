@@ -29,6 +29,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   seller: { flexGrow: 1, paddingRight: 12 },
+  logo: { width: 120, height: 52, objectFit: "contain" },
   sellerName: { fontSize: 12, fontWeight: 700 },
   sellerLine: { fontSize: 8, color: "#4a5058", marginTop: 2 },
   titleBlock: { marginBottom: 14 },
@@ -187,13 +188,18 @@ function ContractPdfDocument({ view }: { view: ContractPdfView }) {
   return (
     <Document
       title={"Договор подряда № " + view.number}
-      author={view.seller.name}
+      author={view.brand?.name ?? view.seller.name}
       language="ru-RU"
     >
       <Page size="A4" style={styles.page} wrap>
         <View style={styles.header} wrap={false}>
           <View style={styles.seller}>
-            <Text style={styles.sellerName}>{view.seller.name}</Text>
+            {view.brand?.logo ? (
+              <Image src={view.brand.logo} style={styles.logo} />
+            ) : null}
+            <Text style={styles.sellerName}>
+              {view.brand?.name ?? view.seller.name}
+            </Text>
             {view.seller.requisites
               .filter((item) => item.field !== "legalName")
               .slice(0, 3)
@@ -206,7 +212,14 @@ function ContractPdfDocument({ view }: { view: ContractPdfView }) {
         </View>
 
         <View style={styles.titleBlock} wrap={false}>
-          <Text style={styles.title}>Договор подряда</Text>
+          <Text
+            style={[
+              styles.title,
+              view.brand?.accentColor ? { color: view.brand.accentColor } : {},
+            ]}
+          >
+            Договор подряда
+          </Text>
           <Text style={styles.subtitle}>
             № {view.number} от {view.documentDateLabel}
           </Text>
@@ -281,7 +294,14 @@ function ContractPdfDocument({ view }: { view: ContractPdfView }) {
         </Text>
         <View style={styles.amountBlock} wrap={false}>
           <Text style={styles.amountLabel}>Общая стоимость работ</Text>
-          <Text style={styles.amountValue}>{view.amountLabel}</Text>
+          <Text
+            style={[
+              styles.amountValue,
+              view.brand?.accentColor ? { color: view.brand.accentColor } : {},
+            ]}
+          >
+            {view.amountLabel}
+          </Text>
         </View>
         <Text style={styles.paragraph}>
           Вариант бюджета: {view.estimate.variantLabel}. Сумма включает работы и

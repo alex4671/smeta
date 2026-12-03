@@ -1,7 +1,7 @@
 import type { Route } from "./+types/s.$token_.contracts.$contractId.pdf";
 import { consumeShareRateLimit } from "../lib/auth/rate-limit.server";
 import { appLink } from "../lib/auth/urls";
-import { getEntitlements } from "../lib/billing/entitlement.server";
+import { loadBrand } from "../lib/brand/brand-settings.server";
 import { contractPdfFilename } from "../lib/contracts/contract";
 import { renderContractPdf } from "../lib/contracts/contract-pdf.server";
 import { buildContractPdfView } from "../lib/contracts/contract-pdf-view";
@@ -64,12 +64,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   if (!row) notFound();
 
-  const entitlements = await getEntitlements(share.userId);
+  const brand = await loadBrand(share.userId);
   const shareUrl = appLink("/s/" + params.token);
   const view = buildContractPdfView(
     row,
     { url: shareUrl, qrDataUrl: qrPngDataUrl(shareUrl) },
-    pdfAccessFromEntitlements(entitlements),
+    pdfAccessFromEntitlements(brand.entitlements),
+    brand.view,
   );
 
   if (!view) notFound();
