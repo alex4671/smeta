@@ -168,7 +168,7 @@ export function canPayEstimate(status: string): boolean {
   );
 }
 
-export type ShareLinkAction = "view" | "approval" | "payment";
+export type ShareLinkAction = "view" | "approval" | "payment" | "message";
 
 /**
  * What a link's purpose allows. "all" is the historic link and keeps every
@@ -181,7 +181,9 @@ export function shareLinkAllowsPurpose(
 ): boolean {
   if (purpose === "all") return true;
   if (purpose === "view") return action === "view";
-  if (purpose === "approval") return action === "view" || action === "approval";
+  if (purpose === "approval") {
+    return action === "view" || action === "approval" || action === "message";
+  }
   if (purpose === "payment") return action === "view" || action === "payment";
 
   return false;

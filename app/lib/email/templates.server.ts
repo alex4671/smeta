@@ -19,6 +19,9 @@ import EstimateApprovedEmail, {
 import EstimateApprovedCustomerEmail, {
   type EstimateApprovedCustomerEmailProps,
 } from "@emails/estimate-approved-customer";
+import EstimateMessageEmail, {
+  type EstimateMessageEmailProps,
+} from "@emails/estimate-message";
 import EstimateQuestionEmail, {
   type EstimateQuestionEmailProps,
 } from "@emails/estimate-question";
@@ -74,6 +77,7 @@ type TemplatePropsMap = {
   "estimate-approved-customer": EstimateApprovedCustomerEmailProps;
   "estimate-rejected": EstimateRejectedEmailProps;
   "estimate-question": EstimateQuestionEmailProps;
+  "estimate-message": EstimateMessageEmailProps;
   "payment-received": PaymentReceivedEmailProps;
   "notification-digest": NotificationDigestEmailProps;
   "subscription-started": SubscriptionStartedEmailProps;
@@ -133,6 +137,10 @@ const templates: {
   "estimate-question": {
     component: EstimateQuestionEmail,
     subject: ({ estimateTitle }) => `Вопрос по смете: ${estimateTitle}`,
+  },
+  "estimate-message": {
+    component: EstimateMessageEmail,
+    subject: ({ estimateTitle }) => `Сообщение по смете: ${estimateTitle}`,
   },
   "payment-received": {
     component: PaymentReceivedEmail,

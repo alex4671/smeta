@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e5134ce8-041f-4f85-989a-027e856a09a7",
+  "id": "afdf1d5d-c072-46e9-afe8-d18faaf8f8ed",
   "prevId": "a6f92782-4563-4e2f-9851-bb6120904226",
   "tables": {
     "account": {
@@ -2779,14 +2779,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'draft'"
-        },
-        "ai_generated": {
-          "name": "ai_generated",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
         },
         "sent_at": {
           "name": "sent_at",
@@ -6264,13 +6256,20 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "telegram_draft_request": {
-      "name": "telegram_draft_request",
+    "portal_message": {
+      "name": "portal_message",
       "columns": {
         "id": {
           "name": "id",
           "type": "text",
           "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "estimate_id": {
+          "name": "estimate_id",
+          "type": "text",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
@@ -6281,52 +6280,30 @@
           "notNull": true,
           "autoincrement": false
         },
-        "chat_hash": {
-          "name": "chat_hash",
+        "author": {
+          "name": "author",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "update_id": {
-          "name": "update_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "message_id": {
-          "name": "message_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "text_hash": {
-          "name": "text_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
+        "author_name": {
+          "name": "author_name",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'text'"
+          "default": "''"
         },
-        "status": {
-          "name": "status",
+        "body": {
+          "name": "body",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false,
-          "default": "'processing'"
+          "autoincrement": false
         },
-        "estimate_id": {
-          "name": "estimate_id",
+        "request_id": {
+          "name": "request_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -6339,61 +6316,42 @@
           "notNull": true,
           "autoincrement": false,
           "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
         }
       },
       "indexes": {
-        "telegram_draft_request_updateId_unique": {
-          "name": "telegram_draft_request_updateId_unique",
+        "portal_message_estimate_created_idx": {
+          "name": "portal_message_estimate_created_idx",
           "columns": [
-            "update_id"
-          ],
-          "isUnique": true
-        },
-        "telegram_draft_request_chat_message_unique": {
-          "name": "telegram_draft_request_chat_message_unique",
-          "columns": [
-            "chat_hash",
-            "message_id"
-          ],
-          "isUnique": true
-        },
-        "telegram_draft_request_chat_created_idx": {
-          "name": "telegram_draft_request_chat_created_idx",
-          "columns": [
-            "chat_hash",
+            "estimate_id",
             "created_at"
           ],
           "isUnique": false
         },
-        "telegram_draft_request_chat_text_idx": {
-          "name": "telegram_draft_request_chat_text_idx",
+        "portal_message_requestId_unique": {
+          "name": "portal_message_requestId_unique",
           "columns": [
-            "chat_hash",
-            "text_hash",
-            "created_at"
+            "request_id"
           ],
-          "isUnique": false
-        },
-        "telegram_draft_request_userId_idx": {
-          "name": "telegram_draft_request_userId_idx",
-          "columns": [
-            "user_id"
-          ],
-          "isUnique": false
+          "isUnique": true
         }
       },
       "foreignKeys": {
-        "telegram_draft_request_user_id_user_id_fk": {
-          "name": "telegram_draft_request_user_id_user_id_fk",
-          "tableFrom": "telegram_draft_request",
+        "portal_message_estimate_id_estimate_id_fk": {
+          "name": "portal_message_estimate_id_estimate_id_fk",
+          "tableFrom": "portal_message",
+          "tableTo": "estimate",
+          "columnsFrom": [
+            "estimate_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "portal_message_user_id_user_id_fk": {
+          "name": "portal_message_user_id_user_id_fk",
+          "tableFrom": "portal_message",
           "tableTo": "user",
           "columnsFrom": [
             "user_id"
@@ -6402,19 +6360,6 @@
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "telegram_draft_request_estimate_id_estimate_id_fk": {
-          "name": "telegram_draft_request_estimate_id_estimate_id_fk",
-          "tableFrom": "telegram_draft_request",
-          "tableTo": "estimate",
-          "columnsFrom": [
-            "estimate_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

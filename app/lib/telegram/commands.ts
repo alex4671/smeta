@@ -139,6 +139,19 @@ export function telegramEventMessage(
           clamp(question.comment, 400),
       );
     }
+    case "estimate.message": {
+      const message = payload as NotificationPayloads["estimate.message"];
+
+      return clamp(
+        "💬 Сообщение по смете.\n" +
+          titleWithUrl(message.estimateTitle, message.estimateUrl) +
+          (message.clientName
+            ? "\nЗаказчик: " + clamp(message.clientName, 80)
+            : "") +
+          "\n" +
+          clamp(message.comment, 400),
+      );
+    }
     case "payment.received": {
       const payment = payload as NotificationPayloads["payment.received"];
 

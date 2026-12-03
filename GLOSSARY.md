@@ -95,6 +95,36 @@ groups equal names and keeps the text columns untouched. Owned by
 reads) and `app/lib/db/clients-schema.ts`; a foreign or missing card is the
 same 404.
 
+## Client portal
+
+The customer's one public page behind a share link: the estimate, the acts and
+their derived progress, the photos marked `clientVisible`, the payment
+schedule and its derived received/debt figures, and the message thread. It is
+not a second view model: the estimate half reuses `buildEstimatePdfView`, the
+progress reuses `computeActProgress`, and the money reuses
+`getEstimateMoney`, so the page, the PDF and the editor cannot disagree. The
+portal never receives cost price, margin or a hidden line/photo; those are
+removed before the loader builds its response. Access is the share token and its
+existing expiry, revocation, purpose, rate limits and `noindex` headers; there
+is no customer account. Owned by `app/routes/s.$token.tsx`, which adapts the
+shared domain reads rather than re-deriving money.
+
+## Portal message
+
+One append-only message in the client portal's thread, written either by the
+customer from the public page or by the owner from the editor. A customer
+message stores the name it was written under, the body, the moment and a
+request id; an owner reply stores the same body shape with an empty name. The
+request id is rendered into the form and uniquely indexed, so a double tap or a
+retried POST returns the existing row instead of writing a second message and
+sending a second notification. A customer message emits `estimate.message`
+through the notification outbox; a failed notification never rolls the message
+back. The thread is read scoped to the estimate and its owner, and the public
+read is reachable only after the share token resolves. Owned by
+`app/lib/portal/messages.ts` (validation and limits),
+`messages.server.ts` (storage, idempotency and notification) and the
+`portal_message` table.
+
 ## Consent
 
 Evidence that a payer agreed to a repeat charge, or to the processing of
