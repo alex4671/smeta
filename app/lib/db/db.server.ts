@@ -20,6 +20,7 @@ import * as paymentsSchema from "./payments-schema";
 import * as portalSchema from "./portal-schema";
 import * as priceIndexSchema from "./price-index-schema";
 import * as priceListSchema from "./price-list-schema";
+import * as salesSchema from "./sales-schema";
 import * as telegramSchema from "./telegram-schema";
 
 const databaseUrl = process.env.DATABASE_URL ?? "./data/app.db";
@@ -60,6 +61,7 @@ export const schema = {
   ...estimatesSchema,
   ...priceListSchema,
   ...priceIndexSchema,
+  ...salesSchema,
   ...notificationsSchema,
   ...onboardingSchema,
   ...paymentsSchema,
