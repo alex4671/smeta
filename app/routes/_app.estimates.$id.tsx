@@ -34,6 +34,7 @@ import {
 } from "../components/estimate/EstimateItemRow";
 import { EstimateMetaForm } from "../components/estimate/EstimateMetaForm";
 import { EstimateApprovalPanel } from "../components/estimate/EstimateApprovalPanel";
+import { EstimatePaymentsPanel } from "../components/estimate/EstimatePaymentsPanel";
 import { EstimatePhotosPanel } from "../components/estimate/EstimatePhotosPanel";
 import { EstimateSectionCard } from "../components/estimate/EstimateSectionCard";
 import { EstimateVersionsPanel } from "../components/estimate/EstimateVersionsPanel";
@@ -87,6 +88,22 @@ import {
   restoreEstimateRevision,
 } from "../lib/estimates/revisions.server";
 import { listHistorySuggestions } from "../lib/estimates/history.server";
+import {
+  addMilestone,
+  addPayment,
+  deleteMilestone,
+  deletePayment,
+  getEstimateMoney,
+  updateMilestone,
+} from "../lib/payments/payments.server";
+import {
+  milestoneDerivedStatusLabel,
+  milestoneKindLabel,
+  parseMilestoneInput,
+  parsePaymentInput,
+  paymentMethodLabel,
+  paymentStatusLabel,
+} from "../lib/payments/schedule";
 import {
   estimateStatusLabel,
   type EstimateStatus,
@@ -373,6 +390,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     approvalRows,
     clients,
     objects,
+    money,
   ] = await Promise.all([
     getShareLinkStatus(user.id, params.id),
     getActiveShareLink(params.id),
@@ -385,7 +403,10 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     listEstimateApprovals(user.id, params.id),
     listClientOptions(user.id),
     listObjectOptions(user.id),
+    getEstimateMoney(user.id, params.id),
   ]);
+
+  if (!money) notFound();
 
   return {
     clients,
@@ -544,6 +565,65 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         })),
       })),
     },
+    money: {
+      todayInput: formatDateInput(new Date()),
+      milestones: money.milestones.map((milestone) => {
+        const allocation = money.allocations.find(
+          (entry) => entry.id === milestone.id,
+        );
+        const derivedStatus = allocation?.status ?? "expected";
+
+        return {
+          id: milestone.id,
+          kind: milestone.kind,
+          kindLabel: milestoneKindLabel(milestone.kind),
+          amountInput: formatRublesInput(milestone.amountMinor),
+          amountLabel: formatRub(milestone.amountMinor),
+          dueDateInput: formatDateInput(milestone.dueDate),
+          dueDateLabel: formatRuDate(milestone.dueDate),
+          status: milestone.status,
+          derivedStatus,
+          statusLabel: milestoneDerivedStatusLabel(derivedStatus),
+          allocatedLabel: formatRub(allocation?.allocatedMinor ?? 0),
+          remainingLabel: formatRub(
+            allocation?.remainingMinor ?? milestone.amountMinor,
+          ),
+        };
+      }),
+      payments: money.payments.map((payment) => ({
+        id: payment.id,
+        amountInput: formatRublesInput(payment.amountMinor),
+        amountLabel: formatRub(payment.amountMinor),
+        paidAtInput: formatDateInput(payment.paidAt),
+        paidAtLabel: formatRuDate(payment.paidAt),
+        method: payment.method,
+        methodLabel: paymentMethodLabel(payment.method),
+        status: payment.status,
+        statusLabel: paymentStatusLabel(payment.status),
+        comment: payment.comment,
+      })),
+      summary: {
+        receivedLabel: formatRub(money.summary.receivedMinor),
+        expectedLabel: formatRub(money.summary.expectedMinor),
+        overdueLabel: formatRub(money.summary.overdueMinor),
+        debtLabel: formatRub(money.summary.remainingDebtMinor),
+        scheduledLabel: formatRub(money.summary.scheduledMinor),
+        totalLabel: formatRub(money.summary.totalMinor),
+        allocatedLabel: formatRub(money.summary.allocatedMinor),
+        overpaymentLabel:
+          money.summary.overpaymentMinor > 0
+            ? formatRub(money.summary.overpaymentMinor)
+            : null,
+        discrepancyLabel:
+          money.summary.discrepancyMinor === 0
+            ? null
+            : formatRub(Math.abs(money.summary.discrepancyMinor)),
+        discrepancyKind:
+          money.summary.discrepancyMinor > 0
+            ? ("over" as const)
+            : ("under" as const),
+      },
+    },
   };
 }
 
@@ -578,6 +658,11 @@ const intentSchema = z.enum([
   "upload-photo",
   "delete-photo",
   "set-photo-visibility",
+  "add-milestone",
+  "save-milestone",
+  "delete-milestone",
+  "add-payment",
+  "delete-payment",
 ]);
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -1132,6 +1217,75 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
       return ok(visible ? "Фото видно клиенту." : "Фото скрыто от клиента.");
     }
+
+    case "add-milestone": {
+      const parsed = parseMilestoneInput(formData);
+
+      if (!parsed.ok) return badRequest(parsed.error);
+
+      const added = await addMilestone(user.id, params.id, parsed.value);
+
+      if (!added.ok) notFound();
+
+      return ok("Этап добавлен.");
+    }
+
+    case "save-milestone": {
+      const milestoneId = requiredId(formData, "milestoneId");
+      const parsed = parseMilestoneInput(formData);
+
+      if (!milestoneId) return badRequest("Не выбран этап.");
+      if (!parsed.ok) return badRequest(parsed.error);
+
+      const saved = await updateMilestone(
+        user.id,
+        params.id,
+        milestoneId,
+        parsed.value,
+      );
+
+      if (!saved.ok) notFound();
+
+      return ok("Этап сохранён.");
+    }
+
+    case "delete-milestone": {
+      const milestoneId = requiredId(formData, "milestoneId");
+
+      if (!milestoneId) return badRequest("Не выбран этап.");
+      if (!(await deleteMilestone(user.id, params.id, milestoneId))) notFound();
+
+      return ok("Этап удалён.");
+    }
+
+    case "add-payment": {
+      const parsed = parsePaymentInput(formData);
+
+      if (!parsed.ok) return badRequest(parsed.error);
+
+      const added = await addPayment(user.id, params.id, parsed.value);
+
+      if (!added.ok) {
+        if (added.reason === "not_found") notFound();
+
+        return badRequest(
+          "Платёж больше остатка (" +
+            formatRub(added.remainingMinor) +
+            "). Поставьте отметку «Переплата разрешена», если это намеренно.",
+        );
+      }
+
+      return ok("Платёж записан.");
+    }
+
+    case "delete-payment": {
+      const paymentId = requiredId(formData, "paymentId");
+
+      if (!paymentId) return badRequest("Не выбран платёж.");
+      if (!(await deletePayment(user.id, params.id, paymentId))) notFound();
+
+      return ok("Платёж удалён.");
+    }
   }
 }
 
@@ -1159,6 +1313,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
     packages,
     clients,
     objects,
+    money,
   } = loaderData;
   const paywall = estimatePaywallFrom(actionData);
   const navigation = useNavigation();
@@ -1190,7 +1345,12 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
         intent === "create-package-from-items" ||
         intent === "insert-price-package" ||
         intent === "attach-material" ||
-        intent === "restore-revision")
+        intent === "restore-revision" ||
+        intent === "add-milestone" ||
+        intent === "save-milestone" ||
+        intent === "delete-milestone" ||
+        intent === "add-payment" ||
+        intent === "delete-payment")
     );
   });
   const [drafts, setDrafts] = useState<Record<string, ItemNumberDraft>>({});
@@ -1610,6 +1770,14 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                 name: item.name,
               })),
             }))}
+          />
+
+          <EstimatePaymentsPanel
+            action={actionPath}
+            milestones={money.milestones}
+            payments={money.payments}
+            summary={money.summary}
+            todayInput={money.todayInput}
           />
 
           <EstimateApprovalPanel approvals={approvals} />

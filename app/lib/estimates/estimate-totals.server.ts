@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 
 import { db } from "../db/db.server";
 import {
@@ -65,4 +65,21 @@ export async function listEstimateTotals(
     status: normalizeEstimateStatus(row.status),
     totalMinor: safeAggregate(row.totalMinor),
   }));
+}
+
+/** One estimate total with the same SQL formula the list and cards use. */
+export async function findEstimateTotal(
+  userId: string,
+  estimateId: string,
+): Promise<number | null> {
+  const [row] = await db
+    .select({ totalMinor: estimateTotalSql })
+    .from(estimate)
+    .leftJoin(estimateSection, eq(estimateSection.estimateId, estimate.id))
+    .leftJoin(estimateItem, eq(estimateItem.sectionId, estimateSection.id))
+    .where(and(eq(estimate.userId, userId), eq(estimate.id, estimateId)))
+    .groupBy(estimate.id)
+    .limit(1);
+
+  return row ? safeAggregate(row.totalMinor) : null;
 }

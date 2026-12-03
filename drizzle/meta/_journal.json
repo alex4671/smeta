@@ -155,6 +155,13 @@
       "when": 1796288355639,
       "tag": "0021_ticket-13-pdf-2",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1796288566056,
+      "tag": "0022_ticket-16-payment-schedule",
+      "breakpoints": true
     }
   ]
 }

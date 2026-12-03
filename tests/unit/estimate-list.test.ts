@@ -220,6 +220,46 @@ describe("estimate list totals", () => {
       (await estimates.listEstimatePage("user-a", query())).items[0],
     ).toMatchObject({ sectionCount: 3, totalMinor: 0 });
   });
+
+  it("excludes hidden lines from the SQL total, matching the editor", async () => {
+    const id = await seedEstimate({ title: "hidden line total" });
+    const sectionId = randomUUID();
+
+    await db.insert(estimatesSchema.estimateSection).values({
+      id: sectionId,
+      estimateId: id,
+      title: "section",
+      position: 0,
+    });
+    await db.insert(estimatesSchema.estimateItem).values([
+      {
+        id: randomUUID(),
+        sectionId,
+        name: "visible",
+        unit: "pcs",
+        quantityMilli: 1_000,
+        unitPriceMinor: 100_000,
+        position: 0,
+      },
+      {
+        id: randomUUID(),
+        sectionId,
+        name: "hidden",
+        unit: "pcs",
+        quantityMilli: 1_000,
+        unitPriceMinor: 500_000,
+        clientVisible: false,
+        position: 1,
+      },
+    ]);
+
+    const page = await estimates.listEstimatePage("user-a", query());
+
+    expect(page.items[0]?.totalMinor).toBe(100_000);
+    expect((await estimates.getEstimateForUser("user-a", id))?.totalMinor).toBe(
+      100_000,
+    );
+  });
 });
 
 describe("estimate list search", () => {

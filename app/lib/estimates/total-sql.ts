@@ -11,11 +11,13 @@ import { estimate, estimateItem } from "../db/estimates-schema";
 
 // Works always count. A material or free line counts only when it is common
 // (no group) or belongs to the estimate's active variant, matching
-// lineAppliesToVariant in the pure module.
-const lineApplies = sql`(${estimateItem.kind} not in ('material', 'free')
-  or ${estimateItem.variantGroup} is null
-  or ${estimateItem.variantGroup} not in ('standard', 'comfort', 'premium')
-  or ${estimateItem.variantGroup} = ${estimate.activeVariant})`;
+// lineAppliesToVariant in the pure module. A hidden line never reaches the
+// customer total, exactly as the editor and public PDF exclude it.
+const lineApplies = sql`(${estimateItem.clientVisible} = 1
+  and (${estimateItem.kind} not in ('material', 'free')
+    or ${estimateItem.variantGroup} is null
+    or ${estimateItem.variantGroup} not in ('standard', 'comfort', 'premium')
+    or ${estimateItem.variantGroup} = ${estimate.activeVariant}))`;
 const lineTotalSum = sql`sum(case when ${lineApplies}
   then (${estimateItem.quantityMilli} * ${estimateItem.unitPriceMinor} + 500) / 1000
   else 0 end)`;
