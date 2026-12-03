@@ -21,6 +21,7 @@ import {
   type PriceItemKind,
 } from "../price-list/price-items";
 import { listPriceItems } from "../price-list/price-items.server";
+import { creatorForWorkspace } from "../team/team.server";
 import { aiConfig, aiCostMicros } from "./config.server";
 import {
   mapDraftResponse,
@@ -161,8 +162,13 @@ function shortError(error: unknown): string {
 
 export async function recordAiCall(values: {
   userId: string;
-  /** draft | audit | floor_plan | estimate_import; parse_price_list is a stub. */
-  kind?: "draft" | "audit" | "floor_plan" | "estimate_import";
+  /** draft | audit | floor_plan | estimate_import | sales_followup. */
+  kind?:
+    | "draft"
+    | "audit"
+    | "floor_plan"
+    | "estimate_import"
+    | "sales_followup";
   provider: string;
   model: string;
   status: "ok" | "error";
@@ -364,7 +370,13 @@ export async function saveAiDraft(
       );
 
       tx.insert(estimate)
-        .values({ id: estimateId, userId, title, aiGenerated: true })
+        .values({
+          id: estimateId,
+          userId,
+          title,
+          aiGenerated: true,
+          createdByUserId: creatorForWorkspace(userId),
+        })
         .run();
 
       const sections = new Map<string, { id: string; position: number }>();

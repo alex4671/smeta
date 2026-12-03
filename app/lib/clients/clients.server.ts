@@ -18,6 +18,12 @@ import {
   type EstimateTotalRow,
 } from "../estimates/estimate-totals.server";
 import { listPaymentTotalsByEstimate } from "../payments/payments.server";
+import {
+  clientVisibilityCondition,
+  filterByVisibleObjects,
+  objectVisibilityCondition,
+  visibleObjectIds,
+} from "../team/visibility";
 
 /**
  * Persistence and ownership for client and object cards.
@@ -161,20 +167,34 @@ function searchNeedle(search: string | undefined): string {
 
 /** True only for the owner; a foreign card reads as missing. */
 export async function findOwnedClient(userId: string, clientId: string) {
+  const visibility = clientVisibilityCondition();
   const [row] = await db
     .select()
     .from(client)
-    .where(and(eq(client.id, clientId), eq(client.userId, userId)))
+    .where(
+      and(
+        eq(client.id, clientId),
+        eq(client.userId, userId),
+        ...(visibility ? [visibility] : []),
+      ),
+    )
     .limit(1);
 
   return row ?? null;
 }
 
 export async function findOwnedObject(userId: string, objectId: string) {
+  const visibility = objectVisibilityCondition();
   const [row] = await db
     .select()
     .from(siteObject)
-    .where(and(eq(siteObject.id, objectId), eq(siteObject.userId, userId)))
+    .where(
+      and(
+        eq(siteObject.id, objectId),
+        eq(siteObject.userId, userId),
+        ...(visibility ? [visibility] : []),
+      ),
+    )
     .limit(1);
 
   return row ?? null;
@@ -186,6 +206,9 @@ export async function listClients(
 ): Promise<ClientListItem[]> {
   const needle = searchNeedle(search);
   const conditions = [eq(client.userId, userId)];
+  const visibility = clientVisibilityCondition();
+
+  if (visibility) conditions.push(visibility);
 
   if (needle.length > 0) {
     const match = or(
@@ -204,11 +227,12 @@ export async function listClients(
 
   if (rows.length === 0) return [];
 
-  const [totals, receivedByEstimate] = await Promise.all([
+  const visible = await visibleObjectIds();
+  const [allTotals, receivedByEstimate] = await Promise.all([
     listEstimateTotals(userId),
     listPaymentTotalsByEstimate(userId),
   ]);
-  const byClient = groupTotals(totals);
+  const byClient = groupTotals(filterByVisibleObjects(allTotals, visible));
 
   return rows.map((row) => {
     const stats = statsFor(byClient.get(row.id) ?? [], receivedByEstimate);
@@ -232,27 +256,36 @@ export async function getClientCard(
 
   if (!row) return null;
 
-  const [totals, objects, allClients, receivedByEstimate] = await Promise.all([
-    listEstimateTotals(userId),
-    db
-      .select({
-        id: siteObject.id,
-        name: siteObject.name,
-        address: siteObject.address,
-      })
-      .from(siteObject)
-      .where(
-        and(eq(siteObject.userId, userId), eq(siteObject.clientId, clientId)),
-      )
-      .orderBy(asc(siteObject.name), asc(siteObject.id)),
-    db
-      .select({ id: client.id, name: client.name, phone: client.phone })
-      .from(client)
-      .where(eq(client.userId, userId)),
-    listPaymentTotalsByEstimate(userId),
-  ]);
+  const visible = await visibleObjectIds();
+  const objectVisibility = objectVisibilityCondition();
+  const [allTotals, objects, allClients, receivedByEstimate] =
+    await Promise.all([
+      listEstimateTotals(userId),
+      db
+        .select({
+          id: siteObject.id,
+          name: siteObject.name,
+          address: siteObject.address,
+        })
+        .from(siteObject)
+        .where(
+          and(
+            eq(siteObject.userId, userId),
+            eq(siteObject.clientId, clientId),
+            ...(objectVisibility ? [objectVisibility] : []),
+          ),
+        )
+        .orderBy(asc(siteObject.name), asc(siteObject.id)),
+      db
+        .select({ id: client.id, name: client.name, phone: client.phone })
+        .from(client)
+        .where(eq(client.userId, userId)),
+      listPaymentTotalsByEstimate(userId),
+    ]);
 
-  const entries = totals.filter((entry) => entry.clientId === clientId);
+  const entries = filterByVisibleObjects(allTotals, visible).filter(
+    (entry) => entry.clientId === clientId,
+  );
   const key = normalizeClientName(row.name);
   const similar = allClients.filter(
     (entry) => entry.id !== row.id && normalizeClientName(entry.name) === key,
@@ -415,10 +448,12 @@ export async function linkEstimateClient(
 }
 
 export async function listClientOptions(userId: string) {
+  const visibility = clientVisibilityCondition();
+
   return db
     .select({ id: client.id, name: client.name, phone: client.phone })
     .from(client)
-    .where(eq(client.userId, userId))
+    .where(and(eq(client.userId, userId), ...(visibility ? [visibility] : [])))
     .orderBy(asc(client.name), asc(client.id));
 }
 
@@ -428,6 +463,9 @@ export async function listObjects(
 ): Promise<ObjectListItem[]> {
   const needle = searchNeedle(search);
   const conditions = [eq(siteObject.userId, userId)];
+  const visibility = objectVisibilityCondition();
+
+  if (visibility) conditions.push(visibility);
 
   if (needle.length > 0) {
     const match = or(
@@ -649,6 +687,8 @@ export async function linkEstimateObject(
 }
 
 export async function listObjectOptions(userId: string) {
+  const visibility = objectVisibilityCondition();
+
   return db
     .select({
       id: siteObject.id,
@@ -657,6 +697,8 @@ export async function listObjectOptions(userId: string) {
       clientId: siteObject.clientId,
     })
     .from(siteObject)
-    .where(eq(siteObject.userId, userId))
+    .where(
+      and(eq(siteObject.userId, userId), ...(visibility ? [visibility] : [])),
+    )
     .orderBy(asc(siteObject.name), asc(siteObject.id));
 }

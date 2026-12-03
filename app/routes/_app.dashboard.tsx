@@ -9,6 +9,7 @@ import { MoneyOverview } from "~/components/payments/MoneyOverview";
 import { TemplateStartCards } from "~/components/onboarding/TemplateStartCards";
 import { useUser } from "~/hooks/useUser";
 import { requireUser } from "~/lib/auth/session.server";
+import { workspaceFor } from "~/lib/team/workspace-context.server";
 import { accountVerificationPhase } from "~/lib/auth/verification-phase";
 import { emailVerificationRequired } from "~/lib/auth/verification-policy.server";
 import { getEntitlements } from "~/lib/billing/entitlement.server";
@@ -31,13 +32,30 @@ export function meta() {
  */
 export async function loader({ context }: Route.LoaderArgs) {
   const user = requireUser(context);
+  const workspace = workspaceFor(context, user.id);
+  const canViewMoney = workspace.permissions.money;
+  const canManageSettings = workspace.permissions.settings;
   const [entitlements, onboarding, money] = await Promise.all([
     getEntitlements(user.id),
     getOnboardingStatus(user.id),
-    getMoneyOverview(user.id),
+    canViewMoney
+      ? getMoneyOverview(user.id)
+      : Promise.resolve({
+          totals: {
+            estimateCount: 0,
+            receivedMinor: 0,
+            expectedMinor: 0,
+            overdueMinor: 0,
+            remainingDebtMinor: 0,
+            overpaymentMinor: 0,
+          },
+          groups: [],
+        }),
   ]);
 
   return {
+    canViewMoney,
+    canManageSettings,
     pro: entitlements.features.proWorkspace,
     onboarding,
     money: {
@@ -98,39 +116,48 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
               <Button component={Link} to="/estimates" fullWidth>
                 Сметы
               </Button>
-              <Button
-                component={Link}
-                to="/profile"
-                variant="default"
-                fullWidth
-              >
-                Профиль исполнителя
-              </Button>
-              <Button
-                component={Link}
-                to="/billing"
-                variant="default"
-                fullWidth
-              >
-                Оплата
-              </Button>
-              {loaderData.pro ? (
-                <Button component={Link} to="/pro" variant="light" fullWidth>
-                  Рабочее пространство Про
-                </Button>
-              ) : (
-                <Button component={Link} to="/billing" fullWidth>
-                  Перейти на Про
-                </Button>
-              )}
-              <Button
-                component={Link}
-                to="/account"
-                variant="default"
-                fullWidth
-              >
-                Настройки аккаунта
-              </Button>
+              {loaderData.canManageSettings ? (
+                <>
+                  <Button
+                    component={Link}
+                    to="/profile"
+                    variant="default"
+                    fullWidth
+                  >
+                    Профиль исполнителя
+                  </Button>
+                  <Button
+                    component={Link}
+                    to="/billing"
+                    variant="default"
+                    fullWidth
+                  >
+                    Оплата
+                  </Button>
+                  {loaderData.pro ? (
+                    <Button
+                      component={Link}
+                      to="/pro"
+                      variant="light"
+                      fullWidth
+                    >
+                      Рабочее пространство Про
+                    </Button>
+                  ) : (
+                    <Button component={Link} to="/billing" fullWidth>
+                      Перейти на Про
+                    </Button>
+                  )}
+                  <Button
+                    component={Link}
+                    to="/account"
+                    variant="default"
+                    fullWidth
+                  >
+                    Настройки аккаунта
+                  </Button>
+                </>
+              ) : null}
               <Form action="/api/logout" method="post">
                 <Button
                   type="submit"
@@ -146,7 +173,9 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
           </Stack>
         </Paper>
 
-        <MoneyOverview money={loaderData.money} />
+        {loaderData.canViewMoney ? (
+          <MoneyOverview money={loaderData.money} />
+        ) : null}
 
         <OnboardingChecklist status={loaderData.onboarding} />
 

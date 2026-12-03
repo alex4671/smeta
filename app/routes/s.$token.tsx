@@ -25,6 +25,10 @@ import {
   PublicPortalMessages,
   type PortalThreadMessage,
 } from "../components/portal/PublicPortalMessages";
+import {
+  PublicSchedule,
+  type PublicScheduleTask,
+} from "../components/portal/PublicSchedule";
 import { actPeriodLabel, type ActDocumentSource } from "../lib/acts/act";
 import { getPublicActProgress } from "../lib/acts/acts.server";
 import { PublicPaymentPanel } from "../components/estimate/PublicPaymentPanel";
@@ -93,6 +97,11 @@ import {
   recordCustomerPortalMessage,
 } from "../lib/portal/messages.server";
 import { getProfileForUser } from "../lib/profile/profile.server";
+import {
+  schedulePhaseLabel,
+  scheduleTaskKindLabel,
+} from "../lib/schedule/schedule";
+import { listPublicScheduleTasks } from "../lib/schedule/schedule.server";
 import { isSameOriginRequest } from "../lib/security/same-origin.server";
 import { formatRuDate } from "../lib/utils/dates";
 import { formatRub } from "../lib/utils/money";
@@ -257,14 +266,21 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // hides the document, so analytics cannot take the public page down.
   await recordShareView({ estimateId: share.estimateId, request });
 
-  const [profile, entitlements, photoRows, actProgress, portalRows] =
-    await Promise.all([
-      getProfileForUser(share.userId),
-      getEntitlements(share.userId),
-      listClientVisiblePhotos(share.estimateId),
-      getPublicActProgress(share.estimateId, progressSource),
-      listPortalMessagesForEstimate(share.estimateId),
-    ]);
+  const [
+    profile,
+    entitlements,
+    photoRows,
+    actProgress,
+    portalRows,
+    scheduleRows,
+  ] = await Promise.all([
+    getProfileForUser(share.userId),
+    getEntitlements(share.userId),
+    listClientVisiblePhotos(share.estimateId),
+    getPublicActProgress(share.estimateId, progressSource),
+    listPortalMessagesForEstimate(share.estimateId),
+    listPublicScheduleTasks(share.estimateId),
+  ]);
   const canDecide =
     (estimate.status === "sent" || estimate.status === "viewed") &&
     (!revisionId || revisionId === latestRevision?.id);
@@ -424,6 +440,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
               pdfHref: "/s/" + params.token + "/acts/" + row.id + "/pdf",
             })),
           },
+    schedule: scheduleRows.map<PublicScheduleTask>((entry) => ({
+      id: entry.task.id,
+      title: entry.task.title,
+      kindLabel: scheduleTaskKindLabel(entry.task.kind),
+      startLabel: formatRuDate(entry.task.startDate),
+      dueLabel: formatRuDate(entry.task.dueDate),
+      phase: entry.phase,
+      phaseLabel: schedulePhaseLabel(entry.phase),
+      dependencyTitles: entry.dependencyTitles,
+    })),
     paymentMilestones,
     payment: {
       enabled: paymentsEnabled,
@@ -743,6 +769,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
     estimate,
     photoGroups,
     acts,
+    schedule,
     paymentMilestones,
     payment,
     clientName,
@@ -998,6 +1025,8 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
             </Stack>
           </Paper>
         ) : null}
+
+        <PublicSchedule tasks={schedule} />
 
         <Paper withBorder p="md" radius="md">
           <Stack gap="xs">

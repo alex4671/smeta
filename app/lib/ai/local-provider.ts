@@ -16,6 +16,8 @@ import {
   type AiPriceItem,
   type AiProvider,
   type AiRawDraftLine,
+  type AiSalesFollowUpInput,
+  type AiSalesFollowUpResponse,
 } from "./provider";
 
 const STOPWORDS = new Set([
@@ -439,11 +441,52 @@ export function localEstimateColumns(
   return guessEstimateColumns(headers);
 }
 
+/**
+ * The deterministic follow-up wording. It repeats only the facts the server
+ * passed in — name, title, object and amount — and never adds a price change,
+ * a deadline or a discount. The real share link is appended by the caller.
+ */
+export function localSalesFollowUp(
+  input: AiSalesFollowUpInput,
+): AiSalesFollowUpResponse {
+  const greeting = input.clientName
+    ? "Здравствуйте, " + input.clientName + "!"
+    : "Здравствуйте!";
+  const object = input.objectName
+    ? " по объекту «" + input.objectName + "»"
+    : "";
+  const message =
+    greeting +
+    " Вы открывали смету «" +
+    input.estimateTitle +
+    "»" +
+    object +
+    " на " +
+    input.amountLabel +
+    ". Если остались вопросы — напишите, подскажу, что входит в цену и какие сроки. Если всё подходит, смету можно согласовать.";
+  const inputText = [
+    input.clientName ?? "",
+    input.estimateTitle,
+    input.objectName ?? "",
+    input.amountLabel,
+    input.contractorName ?? "",
+  ].join(" ");
+
+  return {
+    message,
+    usage: {
+      inputTokens: Math.ceil(inputText.length / 4),
+      outputTokens: Math.ceil(message.length / 4),
+    },
+  };
+}
+
 export function createLocalProvider(): AiProvider {
   return {
     id: "local",
     model: "deterministic-local",
     draftEstimate: async (input) => localDraft(input),
+    draftSalesFollowUp: async (input) => localSalesFollowUp(input),
     parsePriceList: async () => ({
       supported: false,
       reason: "AI-импорт прайса появится в отдельном тикете.",

@@ -29,6 +29,7 @@ import {
   normalizePriceItemName,
   type PriceItemKind,
 } from "../price-list/price-items";
+import { creatorForWorkspace } from "../team/team.server";
 import { parseRubMinor } from "../utils/money";
 import { parseQuantityMilli } from "../utils/quantity";
 import { monthStart, recordAiCall } from "./ai.server";
@@ -917,7 +918,14 @@ function writeEstimateLines(
   if (targetId === null) {
     assertEstimateCreationAllowedInTransaction(tx, userId, estimateLimit);
     targetId = randomUUID();
-    tx.insert(estimate).values({ id: targetId, userId, title }).run();
+    tx.insert(estimate)
+      .values({
+        id: targetId,
+        userId,
+        title,
+        createdByUserId: creatorForWorkspace(userId),
+      })
+      .run();
   } else {
     const [row] = tx
       .select({ status: estimate.status })

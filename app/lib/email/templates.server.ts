@@ -37,6 +37,9 @@ import NotificationDigestEmail, {
 import PaymentReceivedEmail, {
   type PaymentReceivedEmailProps,
 } from "@emails/payment-received";
+import ScheduleDueEmail, {
+  type ScheduleDueEmailProps,
+} from "@emails/schedule-due";
 import PasswordChangedEmail, {
   type PasswordChangedEmailProps,
 } from "@emails/password-changed";
@@ -52,6 +55,9 @@ import SubscriptionStartedEmail, {
 import SubscriptionSuspendedEmail, {
   type SubscriptionSuspendedEmailProps,
 } from "@emails/subscription-suspended";
+import TeamInviteEmail, {
+  type TeamInviteEmailProps,
+} from "@emails/team-invite";
 import UpcomingChargeEmail, {
   type UpcomingChargeEmailProps,
 } from "@emails/upcoming-charge";
@@ -79,6 +85,7 @@ type TemplatePropsMap = {
   "estimate-question": EstimateQuestionEmailProps;
   "estimate-message": EstimateMessageEmailProps;
   "payment-received": PaymentReceivedEmailProps;
+  "schedule-due": ScheduleDueEmailProps;
   "notification-digest": NotificationDigestEmailProps;
   "subscription-started": SubscriptionStartedEmailProps;
   "charge-succeeded": ChargeSucceededEmailProps;
@@ -86,6 +93,7 @@ type TemplatePropsMap = {
   "upcoming-charge": UpcomingChargeEmailProps;
   "subscription-cancelled": SubscriptionCancelledEmailProps;
   "subscription-suspended": SubscriptionSuspendedEmailProps;
+  "team-invite": TeamInviteEmailProps;
 };
 
 export type TemplateName = keyof TemplatePropsMap;
@@ -146,6 +154,11 @@ const templates: {
     component: PaymentReceivedEmail,
     subject: ({ amountLabel }) => `Платёж ${amountLabel} получен`,
   },
+  "schedule-due": {
+    component: ScheduleDueEmail,
+    subject: ({ taskTitle, dueDate }) =>
+      `Срок этапа «${taskTitle}» — ${dueDate}`,
+  },
   "notification-digest": {
     component: NotificationDigestEmail,
     subject: () => "Сводка уведомлений",
@@ -171,6 +184,10 @@ const templates: {
     component: SubscriptionCancelledEmail,
     subject: ({ planName, endsAt }) =>
       `Доступ ${planName} закончится ${endsAt}`,
+  },
+  "team-invite": {
+    component: TeamInviteEmail,
+    subject: ({ ownerName }) => `Приглашение в команду от ${ownerName}`,
   },
   "subscription-suspended": {
     component: SubscriptionSuspendedEmail,

@@ -21,12 +21,16 @@ import {
   parseAuditContent,
   parseDraftContent,
   parseEstimateFileContent,
+  parseSalesFollowUpResponse,
+  salesFollowUpObjectSchema,
   type AiAuditDocument,
   type AiAuditResponse,
   type AiDraftInput,
   type AiEstimateFileResult,
   type AiDraftResponse,
   type AiProvider,
+  type AiSalesFollowUpInput,
+  type AiSalesFollowUpResponse,
 } from "./provider";
 import type { AiConfig } from "./config.server";
 
@@ -116,6 +120,29 @@ function estimateImportUserPrompt(headers: readonly string[]): string {
   );
 }
 
+const SALES_FOLLOW_UP_SYSTEM_PROMPT = [
+  "Ты помогаешь частной строительной бригаде вежливо напомнить заказчику о смете.",
+  "Верни только JSON с полем message.",
+  "Правила:",
+  "1. Два-три коротких предложения, без давления и срочности.",
+  "2. Используй только переданные факты: имя, название сметы, объект, сумму и имя бригады.",
+  "3. НИКОГДА не выдумывай скидки, акции, сроки, гарантии, изменения цены и другие обещания.",
+  "4. Не добавляй ссылки, телефоны, email и адреса: ссылку добавит сервер.",
+  "5. Если имя заказчика есть, обратись по имени; если нет — начни с «Здравствуйте!».",
+  "6. Предложи задать вопросы или согласовать смету; не дави и не угрожай.",
+].join("\n");
+
+function salesFollowUpUserPrompt(input: AiSalesFollowUpInput): string {
+  return JSON.stringify({
+    contractorName: input.contractorName,
+    clientName: input.clientName,
+    estimateTitle: input.estimateTitle,
+    objectName: input.objectName,
+    amountLabel: input.amountLabel,
+    daysSinceView: input.daysSinceView,
+  });
+}
+
 function tokenNumber(value: number | undefined): number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
     ? value
@@ -165,6 +192,25 @@ export function createDeepSeekProvider(
         questions: parsed.questions.slice(0, AI_MAX_QUESTIONS),
         usage: usageFrom(result.usage),
       };
+    },
+    async draftSalesFollowUp(
+      input: AiSalesFollowUpInput,
+    ): Promise<AiSalesFollowUpResponse> {
+      const result = await generateText({
+        model: deepseek(config.model),
+        system: SALES_FOLLOW_UP_SYSTEM_PROMPT,
+        prompt: salesFollowUpUserPrompt(input),
+        temperature: 0.3,
+        maxRetries: 1,
+        timeout: config.requestTimeoutMs,
+        output: Output.object({ schema: salesFollowUpObjectSchema }),
+        providerOptions: { deepseek: { thinking: { type: "disabled" } } },
+      });
+
+      return parseSalesFollowUpResponse({
+        ...result.output,
+        usage: usageFrom(result.usage),
+      });
     },
     parsePriceList: async () => ({
       supported: false,
