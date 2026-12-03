@@ -5,6 +5,11 @@ import {
   type RouterContextProvider,
 } from "react-router";
 
+import {
+  ownerWorkspace,
+  workspaceContext,
+  type Workspace,
+} from "../team/workspace-context.server";
 import { auth, type Session } from "./auth.server";
 import { SIGN_IN_PATH, SIGNED_IN_PATH } from "./paths";
 import { logPhase } from "./phase-log.server";
@@ -147,8 +152,18 @@ export function requireSession(
   return session;
 }
 
-/** The signed-in user for routes that do not need the session metadata. */
-export function requireUser(context: Readonly<RouterContextProvider>) {
+/**
+ * The user a data route should act as.
+ *
+ * For an account that owns its workspace this is the session user unchanged.
+ * For a team member the id is the owner's, because every estimate, card and
+ * price row belongs to the owner; the name and address stay the member's so
+ * the shell still greets the person signed in. A route that needs the role
+ * reads `workspaceFor` or the `_app` loader, not another identity field.
+ */
+export function requireUser(
+  context: Readonly<RouterContextProvider>,
+): Session["user"] {
   const session = context.get(authContext);
 
   if (!session) {
@@ -157,7 +172,12 @@ export function requireUser(context: Readonly<RouterContextProvider>) {
     );
   }
 
-  return session.user;
+  const workspace: Workspace =
+    context.get(workspaceContext) ?? ownerWorkspace(session.user.id);
+
+  return workspace.ownerId === session.user.id
+    ? session.user
+    : { ...session.user, id: workspace.ownerId };
 }
 
 /**

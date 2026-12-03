@@ -865,6 +865,37 @@ instead of creating a second one. Voice messages are refused with an honest
 Owned by `app/lib/telegram/draft.server.ts`, `webhook.server.ts` and the
 `telegram_draft_request` table.
 
+## Team and roles
+
+One owner's workspace shared with people the owner invites, without moving
+ownership of a single row. The owner is the account itself, never a member row,
+so the owner cannot be removed, demoted or left without access. A member works
+with the owner's estimates, cards and price list through the same owner-scoped
+queries, while a role narrows what those queries return. An **estimator** sees
+estimates, price list, clients and objects of assigned objects; a **foreman**
+sees the same without the price list. Neither role sees cost, margin, payments,
+invoices, acts or settings. A member sees an estimate when it belongs to an
+object assigned to them or when `created_by_user_id` names them; an unassigned
+estimate, an unassigned object and a missing row are the same 404.
+
+A **team invitation** is addressed to one email, carries one of the two member
+roles and is valid for seven days. Its link token is `v1.<id>.<HMAC>`, so the
+owner can copy the same pending link again from the team page; accepting,
+revoking or expiring closes it. Only an account with that address can accept,
+whether it already existed or was created through the sign-up flow behind the
+link. A pending invitation reserves a seat. Seats are the owner plus members,
+bounded by the Entitlement map's `limits.users`, and the whole feature is the
+`teamRoles` capability — available from «Бригада» and above.
+
+The **team journal** is an append-only `team_activity` log: owner, actor,
+action, subject type and subject id, with no email, name or token copied into
+it. It records invitations created, accepted and revoked, role and object
+changes, member removal and an estimate a member created. Owned by
+`app/lib/team/team.ts` (the permission matrix, seat arithmetic and invitation
+states), `team.server.ts` (storage and policy), `visibility.ts` (the SQL
+conditions) and the `team_member`, `team_invitation`, `object_assignment`
+and `team_activity` tables.
+
 ## Transition
 
 A named move from one phase to another in response to an event that already

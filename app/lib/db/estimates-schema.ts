@@ -90,6 +90,14 @@ export const estimate = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    /**
+     * The account that created the row when it differs from the owner: a team
+     * member's own draft stays visible to them even before it is linked to an
+     * object. Null means the owner created it, which is every legacy row.
+     */
+    createdByUserId: text("created_by_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
     title: text("title").notNull(),
     /** Document number as the contractor prints it, e.g. "12/2026". */
     number: text("number"),
@@ -168,6 +176,7 @@ export const estimate = sqliteTable(
   },
   (table) => [
     index("estimate_userId_createdAt_idx").on(table.userId, table.createdAt),
+    index("estimate_createdByUserId_idx").on(table.createdByUserId),
     index("estimate_userId_clientId_idx").on(table.userId, table.clientId),
     index("estimate_userId_objectId_idx").on(table.userId, table.objectId),
     index("estimate_userId_status_createdAt_idx").on(
