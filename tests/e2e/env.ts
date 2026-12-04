@@ -6,7 +6,10 @@ import { join } from "node:path";
  * `npm run test:e2e` behaving exactly as before.
  */
 const DEFAULT_PORT = 3100;
-const DEFAULT_DATABASE_URL = "./data/app.db";
+// The reset script refuses any path without "e2e" in it, so the default must
+// itself be an e2e file. DATABASE_URL is still honoured for worktrees, but a
+// stray ./data/app.db must never become the test database.
+const DEFAULT_DATABASE_URL = "./data/e2e.db";
 
 function readPort(): number {
   const raw = process.env.E2E_PORT ?? String(DEFAULT_PORT);
@@ -27,10 +30,13 @@ export const E2E_BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
  * the migration and the server as `DATABASE_URL`, and the raw-SQL seeds read it
  * here. `DATABASE_URL` is still honoured for a run that sets only that.
  */
+const configuredDatabaseUrl =
+  process.env.E2E_DATABASE_URL ?? process.env.DATABASE_URL;
+
 export const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL ??
-  process.env.DATABASE_URL ??
-  DEFAULT_DATABASE_URL;
+  configuredDatabaseUrl?.includes("e2e") === true
+    ? configuredDatabaseUrl
+    : DEFAULT_DATABASE_URL;
 
 /**
  * The server writes its pid here before listening. The global teardown stops

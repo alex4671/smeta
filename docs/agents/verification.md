@@ -48,7 +48,7 @@ from the diff.
 | ----------------------------- | ---------------------------------------------------------------------- | ------- |
 | `git commit` (local)          | `.githooks/pre-commit` → full/fast stamp skip or `npm run verify:fast` | 0–40s   |
 | `git commit` (local)          | `.githooks/commit-msg` → stamp / gate                                  | instant |
-| `npm run verify`              | fast checks + build + E2E                                              | ~2 min  |
+| `npm run verify`              | fast checks + one build + 3 isolated E2E shards                        | ~4 min  |
 | push to `main` / pull request | `.github/workflows/verify.yml` → `npm run verify`                      | CI      |
 | save a file                   | nothing                                                                | —       |
 
@@ -68,9 +68,19 @@ commit trailer stays `Verified: none` until `npm run verify` covers the tree.
 
 ## E2E isolation
 
-Each worktree has its own `data/e2e.db`; `scripts/reset-e2e-db.mjs` deletes
-it before the server migrates, so a dev server on `data/app.db` cannot block
-the run. Set `E2E_PORT` when two worktrees run Playwright at the same time:
+`npm run verify` builds once and runs the suite as `E2E_SHARDS` isolated
+shards (default 3 locally, 2 in CI). Every shard gets its own port
+(`E2E_PORT + n`), SQLite file (`data/e2e-shard-<n>.db`) and artifact folder
+(`test-results/shard-<n>`), so the cores are used without the single-server
+contention that made extra workers flaky. Sharding is by spec file, not by
+test, so tests inside one file keep their order and database. Override with
+`E2E_SHARDS=2` or `E2E_SHARDS=1`; `npm run test:e2e:sharded` does the same
+without `verify:fast`.
+
+Each run has its own `data/e2e.db` by default; `scripts/reset-e2e-db.mjs`
+deletes it before the server migrates, so a dev server on `data/app.db`
+cannot block the run. Set `E2E_PORT` when two worktrees run Playwright at the
+same time:
 
 ```bash
 E2E_PORT=3117 npm run test:e2e -- tests/e2e/<file>.spec.ts
@@ -91,13 +101,19 @@ SQLite file:
 E2E_PORT=3201 E2E_DATABASE_URL=./data/e2e-3201.db npm run test:e2e
 ```
 
+A sharded run uses `E2E_PORT + 0..N-1`, so give each worktree a spaced base
+port (3201, 3211, 3221) rather than neighbouring ones.
+
 | Variable           | Default         | Used by                                             |
 | ------------------ | --------------- | --------------------------------------------------- |
 | `E2E_PORT`         | `3100`          | Playwright `baseURL`, webServer `PORT` and `url`    |
-| `E2E_DATABASE_URL` | `./data/app.db` | migration, server (as `DATABASE_URL`) and SQL seeds |
+| `E2E_DATABASE_URL` | `./data/e2e.db` | migration, server (as `DATABASE_URL`) and SQL seeds |
+| `E2E_SHARDS`       | `3` / `2` CI    | how many isolated E2E processes `verify` starts     |
 
-With no env set the defaults match the previous behaviour. `DATABASE_URL` is
-still honoured as a fallback when `E2E_DATABASE_URL` is not set.
+With no env set the defaults keep a normal run isolated: the test database is
+`./data/e2e.db`, never the dev `./data/app.db`. `DATABASE_URL` is still
+honoured as a fallback when `E2E_DATABASE_URL` is not set, but only when its
+path contains `e2e`; anything else falls back to the safe default.
 
 The server records its pid in `node_modules/.cache/smeta-e2e/server-<port>.pid`
 (per checkout, git-ignored). `globalTeardown` stops only that pid, and only if
@@ -124,7 +140,9 @@ npm run hooks:install
 This enables both `.githooks/pre-commit` and `.githooks/commit-msg`.
 
 A passing run writes `.verify/last-run.json`, fingerprinted against the working
-tree. If anything changes afterwards, the stamp is stale and does not count.
+tree. Code, tests and config count; files under `docs/`, `.scratch/` and
+`*.md` are excluded, so a wiki edit after a green run does not force the
+whole gate to run again.
 
 Escape hatches, in order: run `npm run verify`; or add
 `Verification-Skip: <reason>` to the commit message; or, after two blocks in a

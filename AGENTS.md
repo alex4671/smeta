@@ -26,8 +26,11 @@ Verification is the gate. Run the cheapest checks first:
 - `npm run verify` — the same plus Playwright against the production build and
   a real SSR server. Run it **once, at the end of the task** (before the commit),
   not after each edit — it is the slowest check and also writes the commit
-  stamp.
+  stamp. E2E runs as isolated shards (`E2E_SHARDS`, default 3 locally and 2 in
+  CI; each shard gets its own port, SQLite file and artifacts), so the gate
+  finishes in minutes, not tens of minutes.
 - `npm run test:e2e -- tests/e2e/<file>.spec.ts` — one flow while debugging.
+  `npm run test:e2e:sharded` runs the whole suite the same way `verify` does.
 - `npm run lint:fix` and `npm run format` — mechanical fixes. Config lives in
   `.oxlintrc.json` and `.oxfmtrc.json`.
 - `.githooks/pre-commit` runs `verify:fast` on every commit;

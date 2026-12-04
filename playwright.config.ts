@@ -13,6 +13,9 @@ process.env.DATABASE_URL = E2E_DATABASE_URL;
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  // Sharded runs need their own artifact folders; a single run keeps the
+  // historical paths.
+  outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR ?? "test-results",
   globalTeardown: "./tests/e2e/global-teardown.ts",
   fullyParallel: true,
   // Six browsers saturate a developer machine: the slowest flows then hit the
@@ -31,7 +34,19 @@ export default defineConfig({
   // Retries hide flakes; keep them off locally so a flake is visible.
   retries: process.env.CI ? 1 : 0,
   forbidOnly: Boolean(process.env.CI),
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  reporter: process.env.CI
+    ? [
+        ["list"],
+        [
+          "html",
+          {
+            open: "never",
+            outputFolder:
+              process.env.PLAYWRIGHT_HTML_OUTPUT_DIR ?? "playwright-report",
+          },
+        ],
+      ]
+    : "list",
   // Keep the trace of a failed run when the next run starts; the old behaviour
   // deleted the only evidence of an intermittent failure.
   preserveOutput: "always",
@@ -43,8 +58,7 @@ export default defineConfig({
   webServer: {
     // Reset this run's own database, migrate, build for production SSR, then
     // start through e2e-serve so teardown can stop exactly this run's process.
-    command:
-      "node scripts/reset-e2e-db.mjs && node scripts/migrate.mjs && npm run build && node scripts/e2e-serve.mjs",
+    command: "node scripts/e2e-prepare.mjs && node scripts/e2e-serve.mjs",
     env: {
       PORT: String(E2E_PORT),
       // The app and the migration both read DATABASE_URL; E2E_DATABASE_URL is
@@ -58,9 +72,11 @@ export default defineConfig({
       // The internal analytics page is allowlisted; one fixed address lets the
       // e2e suite exercise the real loader without opening it to every user.
       ANALYTICS_OWNER_EMAILS: "analytics-owner@example.com",
+      // Sharded runs build once in the parent and reuse the same build/.
+      SKIP_E2E_BUILD: process.env.SKIP_E2E_BUILD ?? "",
     },
     url: E2E_BASE_URL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: !process.env.CI && !process.env.E2E_FORCE_NEW_SERVER,
     timeout: 120_000,
     // The app's structured state-machine log made one full run ~3 000 lines of
     // noise in the agent's context; it goes to stderr. Keep both quiet unless

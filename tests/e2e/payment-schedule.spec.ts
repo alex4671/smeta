@@ -51,6 +51,12 @@ function hasHorizontalOverflow(page: Page) {
 test("schedule, manual payment, dashboard and client debt stay in sync", async ({
   page,
 }) => {
+  // A single money-cycle journey that does client, estimate, schedule, payment,
+  // dashboard and mobile in one run. Alone it is ~15 s; under three sharded
+  // servers the same real work can cross the global 45 s budget. Give this
+  // journey headroom instead of retrying it.
+  test.slow();
+
   await signUpOnPlan(page, "pro-monthly");
 
   // A client card so the estimate can show up in the debt history.
@@ -115,6 +121,11 @@ test("schedule, manual payment, dashboard and client debt stay in sync", async (
   const firstMilestone = waitForAction(page, estimateUrl, "add-milestone");
   await page.getByRole("button", { name: "Добавить этап оплаты" }).click();
   await firstMilestone;
+
+  // Wait for the action's revalidation to render before filling the next
+  // stage: otherwise the controlled inputs are reset under load and the
+  // second click submits an empty form.
+  await expect(page.getByTestId("milestone-row")).toHaveCount(1);
 
   await page.getByLabel("Вид этапа", { exact: true }).selectOption("final");
   await page.getByLabel("Сумма этапа", { exact: true }).fill("7000");

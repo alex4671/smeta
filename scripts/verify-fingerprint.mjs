@@ -4,6 +4,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
+ * Documentation cannot change a check result. Keeping it out of the fingerprint
+ * means a wiki edit after a green run does not force the whole gate to run
+ * again; code, tests and config are still hashed.
+ */
+const DOCUMENTATION_ONLY = /^(?:docs\/|\.scratch\/)|(?:^|\/)\.md$/i;
+
+/**
  * One fingerprint for the tree a verification run covered: HEAD plus every
  * changed or untracked file. `git add` does not invalidate it, because staging
  * changes the index, not the contents; any later edit does.
@@ -28,7 +35,9 @@ export function fingerprint(root) {
       .filter(Boolean),
   ]);
 
-  for (const file of [...changed].toSorted()) {
+  for (const file of [...changed]
+    .filter((entry) => !DOCUMENTATION_ONLY.test(entry))
+    .toSorted()) {
     hash.update(file);
     const full = join(root, file);
     hash.update(

@@ -33,6 +33,10 @@ Each worktree must use its own port and database:
 E2E_PORT=3117 npm run test:e2e -- tests/e2e/estimate-editor.spec.ts
 ```
 
+A full `npm run verify` starts `E2E_SHARDS` processes on `E2E_PORT + n`. Give
+worktrees spaced base ports (3117, 3127, 3137) so two sharded runs never
+overlap.
+
 `data/e2e.db` is per worktree and is deleted before every run, so a dev server
 on `data/app.db` never blocks migrations and two test runs cannot seed each
 other.
