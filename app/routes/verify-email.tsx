@@ -23,6 +23,7 @@ export function meta() {
   return [
     { title: "Подтверждение почты – Смета" },
     { name: "description", content: "Подтвердите адрес электронной почты" },
+    { name: "robots", content: "noindex, follow" },
   ];
 }
 

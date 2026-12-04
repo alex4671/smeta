@@ -34,6 +34,7 @@ import type { Route } from "./+types/root";
 import { isLocale, LOCALE_TAGS } from "./lib/i18n/locale";
 import { applySecurityHeaders } from "./lib/security/headers";
 import { createNonce, nonceContext } from "./lib/security/nonce";
+import { trailingSlashRedirectUrl } from "./lib/seo/trailing-slash";
 import { getErrorDetails } from "./lib/utils/errors";
 import { theme } from "./styles/theme";
 
@@ -43,7 +44,14 @@ import { theme } from "./styles/theme";
  * reads it from the same context for the policy and React Router's scripts.
  */
 export function loader({ context }: Route.LoaderArgs) {
-  return { nonce: context.get(nonceContext) };
+  // Verification tokens are public: they are rendered into <head> so Yandex
+  // Webmaster and Google Search Console can confirm the site. They are never
+  // secrets and must not be treated like API keys.
+  return {
+    nonce: context.get(nonceContext),
+    yandexVerification: process.env.YANDEX_VERIFICATION?.trim() || null,
+    googleVerification: process.env.GOOGLE_SITE_VERIFICATION?.trim() || null,
+  };
 }
 
 const FORM_METHODS = new Set(["POST", "PUT", "PATCH"]);
@@ -76,6 +84,23 @@ function isFormSubmission(request: Request): boolean {
 export const middleware: Route.MiddlewareFunction[] = [
   async ({ context, request }, next) => {
     context.set(nonceContext, createNonce());
+
+    // /ceny/ and /ceny are one document. A permanent redirect keeps crawlers
+    // out of duplicate URLs; .well-known proofs and static files are exempt.
+    const trailingSlash = trailingSlashRedirectUrl(request);
+
+    if (trailingSlash) {
+      const response = new Response(null, {
+        status: 301,
+        headers: { Location: trailingSlash.toString() },
+      });
+
+      applySecurityHeaders(response.headers, {
+        https: new URL(request.url).protocol === "https:",
+      });
+
+      return response;
+    }
 
     if (!isFormSubmission(request)) {
       const response = new Response("Ожидается форма.", {
@@ -127,6 +152,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#0f172a" />
+        {data?.yandexVerification ? (
+          <meta name="yandex-verification" content={data.yandexVerification} />
+        ) : null}
+        {data?.googleVerification ? (
+          <meta
+            name="google-site-verification"
+            content={data.googleVerification}
+          />
+        ) : null}
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />
         <link

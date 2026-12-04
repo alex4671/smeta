@@ -18,6 +18,27 @@ const OTHER_FILE_MAX_AGE = 3600;
 /** Below this, gzip costs more than it saves. */
 const MIN_COMPRESS_BYTES = 1024;
 
+/**
+ * srvx ships a short MIME table and falls back to application/octet-stream for
+ * everything else. An .xlsx template must arrive as a spreadsheet, or a browser
+ * may save it without the extension the user expects.
+ *
+ * @type {Record<string, string>}
+ */
+const STATIC_CONTENT_TYPES = {
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+};
+
+/**
+ * The content type for a public file the static server does not know.
+ *
+ * @param {string} pathname
+ * @returns {string | null}
+ */
+export function staticContentType(pathname) {
+  return STATIC_CONTENT_TYPES[path.extname(pathname).toLowerCase()] ?? null;
+}
+
 const COMPRESSIBLE_TYPE =
   /^(?:text\/|application\/(?:javascript|json|xml|xhtml\+xml|manifest\+json)|[^;]+\+(?:json|text|xml))/i;
 
@@ -225,6 +246,42 @@ export function applyDynamicCacheHeaders(request, response) {
 }
 
 /**
+ * Correct the content type of a public file the static middleware served as
+ * binary. Only a successful file response is rewritten; a 404 that fell
+ * through to React Router keeps its own headers.
+ *
+ * @param {ServerMiddleware} serveFiles
+ * @returns {ServerMiddleware}
+ */
+function withPublicContentType(serveFiles) {
+  return async (request, next) => {
+    const response = await serveFiles(request, next);
+    const type = staticContentType(new URL(request.url).pathname);
+
+    if (!type || (response.status !== 200 && response.status !== 206)) {
+      return response;
+    }
+
+    if (
+      !/^application\/octet-stream\b/i.test(
+        response.headers.get("content-type") ?? "",
+      )
+    ) {
+      return response;
+    }
+
+    const headers = new Headers(response.headers);
+    headers.set("content-type", type);
+
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  };
+}
+
+/**
  * Serve `/assets/<hash>` from the build's asset directory: the prefix is part
  * of the build manifest, so it is stripped before srvx sees the path.
  *
@@ -326,7 +383,7 @@ export function createServer({ build, env = process.env }) {
     fetch: createRequestHandler(serverBuild, env.NODE_ENV),
     middleware: [
       assetsUnderBase(hashedAssets, assetsBase),
-      otherFiles,
+      withPublicContentType(otherFiles),
       logRouteRequests(loggerMiddleware()),
       cacheDynamicResponses,
       compressResponses,

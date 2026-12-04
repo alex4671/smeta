@@ -9,17 +9,28 @@ import { createDemoDraft, parseDemoDraft } from "../lib/demo/draft";
 import { createEstimateFromDemoDraft } from "../lib/demo/estimates.server";
 import { EstimateLimitError } from "../lib/estimates/estimate-access.server";
 import { isSameOriginRequest } from "../lib/security/same-origin.server";
+import { canonicalUrl } from "../lib/seo/origin.server";
 
 const LIMIT_MESSAGE = "На бесплатном тарифе можно создать до трёх смет.";
 
-export function meta() {
+export function meta({ loaderData }: Route.MetaArgs) {
+  const url = loaderData?.canonicalUrl;
+  const title = "Демо-редактор сметы – Смета";
+  const description =
+    "Попробуйте редактор сметы без регистрации: реквизиты, позиции, количество, цены и итог.";
+
   return [
-    { title: "Демо-редактор сметы – Смета" },
-    {
-      name: "description",
-      content:
-        "Попробуйте редактор сметы без регистрации: реквизиты, позиции, количество, цены и итог.",
-    },
+    { title },
+    { name: "description", content: description },
+    { name: "robots", content: "index, follow" },
+    ...(url ? [{ tagName: "link", rel: "canonical", href: url }] : []),
+    { property: "og:type", content: "website" },
+    { property: "og:site_name", content: "Смета" },
+    { property: "og:locale", content: "ru_RU" },
+    { property: "og:title", content: title },
+    { property: "og:description", content: description },
+    ...(url ? [{ property: "og:url", content: url }] : []),
+    { name: "twitter:card", content: "summary" },
   ];
 }
 
@@ -34,6 +45,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   return {
     signedIn: session !== null,
     initialDraft: createDemoDraft(),
+    canonicalUrl: canonicalUrl(request, "/demo"),
   };
 }
 

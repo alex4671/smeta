@@ -19,6 +19,8 @@ export type LandingPlanCard = {
   name: string;
   description: string;
   priceLabel: string;
+  /** Integer kopeck, used by the JSON-LD Offer without parsing the label. */
+  priceMinor: number;
   /** "в месяц" or "без карты" under the price. */
   priceNote: string;
   annualLabel: string | null;
@@ -55,6 +57,7 @@ const FREE_CARD: LandingPlanCard = {
   name: "Бесплатно",
   description: "Попробовать на настоящем заказчике и отправить первую смету.",
   priceLabel: formatRub(0),
+  priceMinor: 0,
   priceNote: "без карты",
   annualLabel: null,
   annualSavingPercent: null,
@@ -82,6 +85,7 @@ export function buildLandingPricing(
       name: tier.name,
       description: tier.description,
       priceLabel: tier.monthly.priceLabel,
+      priceMinor: tier.monthly.amountMinor,
       priceNote: "в месяц",
       annualLabel: tier.annual?.priceLabel ?? null,
       annualSavingPercent: tier.annual

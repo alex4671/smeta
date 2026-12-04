@@ -16,6 +16,7 @@ export function meta() {
       name: "description",
       content: "Запросите ссылку для сброса пароля",
     },
+    { name: "robots", content: "noindex, follow" },
   ];
 }
 

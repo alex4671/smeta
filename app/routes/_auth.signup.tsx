@@ -39,6 +39,7 @@ export function meta() {
   return [
     { title: "Регистрация – Смета" },
     { name: "description", content: "Создайте аккаунт в приложении" },
+    { name: "robots", content: "noindex, follow" },
   ];
 }
 

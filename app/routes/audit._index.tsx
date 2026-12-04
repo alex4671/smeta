@@ -43,8 +43,11 @@ import { listEstimatePage } from "../lib/estimates/estimates.server";
 import { getProfileForUser } from "../lib/profile/profile.server";
 import { findRegion, REGIONS } from "../lib/price-index/regions";
 import { isSameOriginRequest } from "../lib/security/same-origin.server";
+import { canonicalUrl } from "../lib/seo/origin.server";
 
-export function meta() {
+export function meta({ loaderData }: Route.MetaArgs) {
+  const url = loaderData?.canonicalUrl;
+
   return [
     { title: "Проверить смету – Смета" },
     {
@@ -53,6 +56,7 @@ export function meta() {
         "Бесплатная проверка сметы: дубли, арифметика, пропуски и цены выше вашего прайса или региона.",
     },
     { name: "robots", content: "index, follow" },
+    ...(url ? [{ tagName: "link", rel: "canonical", href: url }] : []),
   ];
 }
 
@@ -76,6 +80,7 @@ async function auditLoader(request: Request) {
       defaultRegion: "",
       regionOptions,
       ownEstimates: [] as Array<{ id: string; label: string }>,
+      canonicalUrl: canonicalUrl(request, "/audit"),
     };
   }
 
@@ -92,6 +97,7 @@ async function auditLoader(request: Request) {
       id: entry.id,
       label: entry.title + (entry.number ? " · " + entry.number : ""),
     })),
+    canonicalUrl: canonicalUrl(request, "/audit"),
   };
 }
 

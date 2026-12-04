@@ -26,13 +26,14 @@ import { normalizeHost } from "../lib/brand/domain";
 import { getPageForUser } from "../lib/brigade/brigade.server";
 import { billingConfig } from "../lib/billing/config.server";
 import { planTiers } from "../lib/billing/plans.server";
-import { landingMeta } from "../lib/landing/meta";
+import { landingJsonLd, landingMeta } from "../lib/landing/meta";
 import {
   buildLandingPricing,
   formatAiDrafts,
   type LandingPlanCard,
 } from "../lib/landing/pricing";
 import { buildLandingSampleView } from "../lib/landing/sample-view";
+import { canonicalUrl } from "../lib/seo/origin.server";
 
 const SAMPLE_PDF_URL = "/smeta-sample.pdf";
 
@@ -134,14 +135,31 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   return {
     signedIn: session !== null,
-    ogUrl: new URL("/", request.url).toString(),
+    canonicalUrl: canonicalUrl(request, "/"),
     example,
     pricing,
   };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return landingMeta({ url: loaderData?.ogUrl });
+  const url = loaderData?.canonicalUrl;
+  const faq = faqEntries({
+    annualEnabled: loaderData?.pricing.annualEnabled ?? false,
+  });
+
+  return [
+    ...landingMeta({ url }),
+    ...(url && loaderData
+      ? landingJsonLd({
+          url,
+          offers: loaderData.pricing.cards.map((card) => ({
+            name: card.name,
+            priceMinor: card.priceMinor,
+          })),
+          faq,
+        })
+      : []),
+  ];
 }
 
 function LandingHeader({ signedIn }: { signedIn: boolean }) {
@@ -165,6 +183,12 @@ function LandingHeader({ signedIn }: { signedIn: boolean }) {
             </Anchor>
             <Anchor href="#pricing" c="dimmed" size="sm" underline="hover">
               Тарифы
+            </Anchor>
+            <Anchor component={Link} to="/shablony" c="dimmed" size="sm">
+              Шаблоны
+            </Anchor>
+            <Anchor component={Link} to="/smeta-na-remont" c="dimmed" size="sm">
+              Смета на ремонт
             </Anchor>
             <Anchor href="#faq" c="dimmed" size="sm" underline="hover">
               Вопросы
@@ -518,7 +542,7 @@ function PricingCard({
   );
 }
 
-function faqEntries({ annualEnabled }: { annualEnabled: boolean }) {
+export function faqEntries({ annualEnabled }: { annualEnabled: boolean }) {
   return [
     {
       question: "Сколько стоит и что входит в бесплатный тариф?",
@@ -795,9 +819,19 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
                   или цену и увидите, как пересчитывается итог. Сохранение,
                   ссылка и PDF — уже после входа.
                 </Text>
-                <Button component={Link} to="/demo" size="md">
-                  Открыть демо-редактор
-                </Button>
+                <Group gap="sm">
+                  <Button component={Link} to="/demo" size="md">
+                    Открыть демо-редактор
+                  </Button>
+                  <Button
+                    component={Link}
+                    to="/audit"
+                    variant="default"
+                    size="md"
+                  >
+                    Проверить смету
+                  </Button>
+                </Group>
               </Stack>
             </Paper>
           </Container>
@@ -941,6 +975,17 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
                     {primaryLabel}
                   </Button>
                 </Group>
+                <Text size="sm" c="dimmed">
+                  Нужен файл? Скачайте{" "}
+                  <Anchor component={Link} to="/shablony" size="sm">
+                    шаблон сметы в Excel или PDF
+                  </Anchor>{" "}
+                  или прочитайте,{" "}
+                  <Anchor component={Link} to="/smeta-na-remont" size="sm">
+                    как составить смету на ремонт
+                  </Anchor>
+                  .
+                </Text>
               </Stack>
             </Paper>
           </Container>

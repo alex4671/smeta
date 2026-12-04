@@ -39,6 +39,7 @@ export function meta() {
   return [
     { title: "Вход – Смета" },
     { name: "description", content: "Войдите в панель управления" },
+    { name: "robots", content: "noindex, follow" },
   ];
 }
 

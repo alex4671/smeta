@@ -35,6 +35,7 @@ import {
   SPAM_TRAP_FIELD,
 } from "../lib/brigade/inputs";
 import { isSameOriginRequest } from "../lib/security/same-origin.server";
+import { publicOrigin } from "../lib/seo/origin.server";
 
 /**
  * The public brigade page. A slug is the only address; the owner switches the
@@ -50,6 +51,7 @@ type LoaderData = {
   view: PublicBrigadeView;
   preview: boolean;
   indexable: boolean;
+  canonicalUrl: string;
 };
 
 const NOINDEX_HEADERS = { "X-Robots-Tag": "noindex, nofollow" } as const;
@@ -85,21 +87,65 @@ export function meta({ loaderData }: Route.MetaArgs) {
   }
 
   const view = loaderData.view;
+  const url = loaderData.canonicalUrl;
+  const title = view.name + " — бригада";
+  const description =
+    view.description ||
+    "Прайс, выполненные объекты, отзывы и контакты бригады " + view.name + ".";
+  const image = new URL("/icons/icon-512.png", url).toString();
+  const contacts = view.contacts;
+  const hasContacts =
+    view.show.contacts &&
+    (contacts.phone !== null ||
+      contacts.email !== null ||
+      contacts.address !== null);
+
+  const business =
+    loaderData.indexable && hasContacts
+      ? {
+          "@context": "https://schema.org",
+          "@type": "GeneralContractor",
+          "@id": url + "#business",
+          name: view.name,
+          url,
+          ...(view.description ? { description: view.description } : {}),
+          ...(contacts.phone ? { telephone: contacts.phone } : {}),
+          ...(contacts.email ? { email: contacts.email } : {}),
+          ...(contacts.address
+            ? {
+                address: {
+                  "@type": "PostalAddress",
+                  streetAddress: contacts.address,
+                  addressCountry: "RU",
+                },
+              }
+            : {}),
+        }
+      : null;
 
   return [
-    { title: view.name + " – бригада" },
-    {
-      name: "description",
-      content:
-        view.description ||
-        "Прайс, выполненные объекты, отзывы и контакты бригады " +
-          view.name +
-          ".",
-    },
+    { title },
+    { name: "description", content: description },
     {
       name: "robots",
       content: loaderData.indexable ? "index, follow" : "noindex, nofollow",
     },
+    { tagName: "link", rel: "canonical", href: url },
+    { property: "og:type", content: "website" },
+    { property: "og:site_name", content: "Смета" },
+    { property: "og:locale", content: "ru_RU" },
+    { property: "og:title", content: title },
+    { property: "og:description", content: description },
+    { property: "og:url", content: url },
+    { property: "og:image", content: image },
+    { property: "og:image:alt", content: view.name },
+    { property: "og:image:width", content: "512" },
+    { property: "og:image:height", content: "512" },
+    { name: "twitter:card", content: "summary" },
+    { name: "twitter:title", content: title },
+    { name: "twitter:description", content: description },
+    { name: "twitter:image", content: image },
+    ...(business ? [{ "script:ld+json": business }] : []),
   ];
 }
 
@@ -125,11 +171,20 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const preview = wantsPreview && ownerPreview;
   const view = await buildPublicBrigadeView(resolved);
+  const customDomain =
+    resolved.brand.active &&
+    resolved.brand.domainPhase === "verified" &&
+    resolved.brand.customDomain
+      ? "https://" + resolved.brand.customDomain
+      : null;
+  const canonicalBase = customDomain ?? publicOrigin(request);
 
   return {
     view,
     preview,
     indexable: resolved.page.enabled && !preview,
+    canonicalUrl:
+      canonicalBase + "/b/" + encodeURIComponent(resolved.page.slug),
   } satisfies LoaderData;
 }
 

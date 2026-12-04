@@ -4,6 +4,7 @@ import {
   Box,
   Button,
   Container,
+  Group,
   Paper,
   Stack,
   Text,
@@ -63,9 +64,19 @@ export function PriceIndexShell({
                 Соберите смету по своим расценкам и отправьте заказчику
                 аккуратный PDF. Регистрация бесплатна.
               </Text>
-              <Button component={Link} to="/signup" style={{ minHeight: 44 }}>
-                Попробовать Смету
-              </Button>
+              <Group gap="sm">
+                <Button component={Link} to="/signup" style={{ minHeight: 44 }}>
+                  Попробовать Смету
+                </Button>
+                <Button
+                  component={Link}
+                  to="/audit"
+                  variant="default"
+                  style={{ minHeight: 44 }}
+                >
+                  Проверить смету
+                </Button>
+              </Group>
             </Stack>
           </Alert>
           <Anchor component={Link} to="/ceny" size="sm">

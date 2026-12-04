@@ -19,6 +19,7 @@ import {
 } from "../lib/price-index/index.server";
 import { ensurePriceIndexFresh } from "../lib/price-index/rebuild.server";
 import { priceIndexRegionMeta } from "../lib/price-index/seo";
+import { canonicalUrl } from "../lib/seo/origin.server";
 
 /**
  * One region: every observed category, with the publishable units. A category
@@ -32,7 +33,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   if (!view) throw new Response("Регион не найден", { status: 404 });
 
-  return { ...view, url: new URL(request.url).href };
+  return {
+    ...view,
+    url: canonicalUrl(request, "/ceny/" + view.code),
+  };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {

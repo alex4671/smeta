@@ -20,7 +20,11 @@ import {
   listRegionsForCategory,
 } from "../lib/price-index/index.server";
 import { ensurePriceIndexFresh } from "../lib/price-index/rebuild.server";
-import { priceIndexCategoryMeta } from "../lib/price-index/seo";
+import {
+  priceIndexCategoryMeta,
+  priceIndexRegionPhrase,
+} from "../lib/price-index/seo";
+import { canonicalUrl } from "../lib/seo/origin.server";
 
 /**
  * One region + category, the page a search query lands on. Figures are shown
@@ -54,7 +58,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     otherRegions: otherRegions
       .filter((region) => region.code !== view.code)
       .map((region) => ({ code: region.code, name: region.name })),
-    url: new URL(request.url).href,
+    url: canonicalUrl(request, "/ceny/" + view.code + "/" + view.slug),
   };
 }
 
@@ -89,10 +93,15 @@ export default function CategoryPage({ loaderData }: Route.ComponentProps) {
     relatedCategories,
     otherRegions,
   } = loaderData;
+  const headline = groups.find((group) => group.published);
+  const where = priceIndexRegionPhrase(name);
+  const heading = headline
+    ? label + " " + where + ": цены за " + headline.unit
+    : label + " " + where;
 
   return (
     <PriceIndexShell
-      title={"Цены на " + label + ": " + name}
+      title={heading}
       intro="Медианная цена и диапазон половины цен по обезличенным прайс-листам подрядчиков региона."
     >
       {!published ? (

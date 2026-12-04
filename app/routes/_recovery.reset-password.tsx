@@ -21,6 +21,7 @@ export function meta() {
   return [
     { title: "Новый пароль – Смета" },
     { name: "description", content: "Выберите новый пароль для аккаунта" },
+    { name: "robots", content: "noindex, follow" },
   ];
 }
 

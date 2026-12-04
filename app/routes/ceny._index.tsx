@@ -7,6 +7,7 @@ import { formatRuDate } from "../lib/utils/dates";
 import { listRegionSummaries } from "../lib/price-index/index.server";
 import { ensurePriceIndexFresh } from "../lib/price-index/rebuild.server";
 import { priceIndexIndexMeta } from "../lib/price-index/seo";
+import { canonicalUrl } from "../lib/seo/origin.server";
 
 /**
  * The hub of the public index. Only regions with at least one publishable
@@ -17,7 +18,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   return {
     regions: await listRegionSummaries(),
-    url: new URL(request.url).href,
+    url: canonicalUrl(request, "/ceny"),
   };
 }
 
