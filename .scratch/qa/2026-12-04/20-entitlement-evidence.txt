@@ -1,0 +1,16 @@
+QA account: qa+1796370755956@example.com (kI4Q7pTR6sbFigrHntxyJzvAhx5063na)
+At the time the Pro features were used there was no subscription row.
+Later, an abandoned YooKassa checkout created one row:
+  plan_id=pro-monthly status=incomplete amount=149000 current_period_start=null (created_at=1796371855364)
+
+Created on the free plan (timestamps before the checkout row; invoice 1796371562379):
+  estimate_act   АКТ-2026-0001  percent 100%  7 200 ₽
+  invoice        СЧ-2026-0001  7 200 ₽
+  invoice        СЧ-2026-0002  7 200 ₽
+  estimate_contract ДГ-2026-0001 status=signed (public "подписать кликом")
+  estimate_approval by Пётр Смирнов, version 1 (public link)
+
+Billing page states for Free: "До трёх смет. Редактор, PDF и публичная ссылка...",
+and for Про: "Согласование, акты и онлайн-оплата", "Варианты бюджета".
+app/lib/billing/entitlements.ts sets approval:false, act:false, variants:false for FREE_FEATURES,
+but app/routes/_app.estimates.$id.tsx handles act/invoice intents without an allows() check.

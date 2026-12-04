@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { signUpOnPlan } from "./plan-helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
@@ -96,7 +96,7 @@ async function createEstimate(page: Page): Promise<string> {
 test("the foreman collects a purchase list, compares manual prices and keeps marks after the estimate changes", async ({
   page,
 }) => {
-  await signUp(page);
+  await signUpOnPlan(page, "pro-monthly");
   await createPriceItem(page, {
     kind: "material",
     name: "Керамогранит 33",

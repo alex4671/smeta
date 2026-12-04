@@ -90,13 +90,15 @@ export function EstimateApprovalPanel({
                 ) : null}
 
                 <Stack gap={2}>
-                  <Text
-                    size="xs"
-                    c="dimmed"
-                    style={{ overflowWrap: "anywhere" }}
-                  >
-                    IP: {approval.ipAddress ?? "не определён"}
-                  </Text>
+                  {approval.ipAddress && approval.ipAddress !== "unknown" ? (
+                    <Text
+                      size="xs"
+                      c="dimmed"
+                      style={{ overflowWrap: "anywhere" }}
+                    >
+                      IP: {approval.ipAddress}
+                    </Text>
+                  ) : null}
                   <Text
                     size="xs"
                     c="dimmed"

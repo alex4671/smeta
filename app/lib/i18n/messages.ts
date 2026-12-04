@@ -101,6 +101,8 @@ const ru = {
     "Если всё подходит, согласуйте смету. Если остались вопросы — напишите их исполнителю. Согласование фиксирует версию сметы, дату и время.",
   "approval.notSent": "Исполнитель ещё не отправил смету на согласование.",
   "approval.latestOnly": "Согласование доступно для последней версии сметы.",
+  "approval.unavailable":
+    "Согласование доступно на платном тарифе исполнителя.",
   "approval.approveEstimate": "Согласовать смету",
   "approval.haveQuestions": "Есть вопросы",
   "approval.done": "Готово",
@@ -267,7 +269,7 @@ const ru = {
   "invoice.amount": "Сумма к оплате",
   "invoice.paymentTitle": "Порядок оплаты",
   "invoice.paymentNote":
-    "Оплата переводом на расчётный счёт исполнителя по реквизитам выше. Онлайн-оплата пока не подключена: QR ведёт на страницу сметы, а не на платёжную форму.",
+    "Оплата переводом на расчётный счёт исполнителя по реквизитам выше. QR ведёт на страницу сметы: там можно проверить состав и реквизиты, согласовать документ и оплатить этап картой или через СБП, если исполнитель подключил приём платежей и настроил график.",
   "invoice.qrTitle": "Смета онлайн",
   "invoice.qrHint":
     "Откройте страницу сметы по QR или ссылке, чтобы проверить состав и реквизиты.",
@@ -287,6 +289,8 @@ const ru = {
   "action.linkNotForPayment": "Эта ссылка не предназначена для оплаты.",
   "action.linkNotForMessages": "Эта ссылка не предназначена для сообщений.",
   "action.linkNotForApproval": "Эта ссылка не предназначена для согласования.",
+  "action.featureUnavailable":
+    "Эта функция доступна на платном тарифе исполнителя.",
   "action.estimateNotAcceptingPayment":
     "Эта смета сейчас не принимает оплату. Свяжитесь с исполнителем.",
   "action.milestoneNotPayable": "Этот этап уже оплачен или отменён.",
@@ -403,6 +407,8 @@ const en: Messages = {
     "The contractor has not sent the estimate for approval yet.",
   "approval.latestOnly":
     "Approval is available for the latest estimate version.",
+  "approval.unavailable":
+    "Approval is available on the contractor's paid plan.",
   "approval.approveEstimate": "Approve estimate",
   "approval.haveQuestions": "I have questions",
   "approval.done": "Done",
@@ -567,7 +573,7 @@ const en: Messages = {
   "invoice.amount": "Amount due",
   "invoice.paymentTitle": "Payment terms",
   "invoice.paymentNote":
-    "Pay by transfer to the contractor's account using the details above. Online payment is not connected yet: the QR opens the estimate page, not a payment form.",
+    "Pay by transfer to the contractor's account using the details above. The QR opens the estimate page: there you can check the scope and details, approve the document, and pay a stage by card or SBP if the contractor has enabled online payments and set a schedule.",
   "invoice.qrTitle": "Estimate online",
   "invoice.qrHint":
     "Open the estimate page by QR or link to check the scope and details.",
@@ -587,6 +593,8 @@ const en: Messages = {
   "action.linkNotForPayment": "This link is not intended for payment.",
   "action.linkNotForMessages": "This link is not intended for messages.",
   "action.linkNotForApproval": "This link is not intended for approval.",
+  "action.featureUnavailable":
+    "This feature is available on the contractor's paid plan.",
   "action.estimateNotAcceptingPayment":
     "This estimate is not accepting payment right now. Please contact the contractor.",
   "action.milestoneNotPayable": "This stage is already paid or canceled.",
@@ -695,6 +703,7 @@ const tr: Messages = {
     "Her şey uygunsa smetayı onaylayın. Sorularınız varsa yükleniciye yazın. Onay, smeta sürümünü, tarihi ve saati kaydeder.",
   "approval.notSent": "Yüklenici smetayı henüz onaya göndermedi.",
   "approval.latestOnly": "Onay, smetanın son sürümü için kullanılabilir.",
+  "approval.unavailable": "Onay, yüklenicinin ücretli planında kullanılabilir.",
   "approval.approveEstimate": "Smetayı onayla",
   "approval.haveQuestions": "Sorularım var",
   "approval.done": "Tamam",
@@ -859,7 +868,7 @@ const tr: Messages = {
   "invoice.amount": "Ödenecek tutar",
   "invoice.paymentTitle": "Ödeme koşulları",
   "invoice.paymentNote":
-    "Yukarıdaki bilgilerle yüklenicinin hesabına havale ile ödeyin. Online ödeme henüz bağlı değil: QR, ödeme formuna değil smeta sayfasına gider.",
+    "Yukarıdaki bilgilerle yüklenicinin hesabına havale ile ödeyin. QR smeta sayfasını açar: orada kapsamı ve bilgileri kontrol edebilir, belgeyi onaylayabilir ve yüklenici ödemeleri etkinleştirip bir plan oluşturduysa bir aşamayı kartla veya SBP ile çevrimiçi ödeyebilirsiniz.",
   "invoice.qrTitle": "Smeta çevrimiçi",
   "invoice.qrHint":
     "Kapsamı ve bilgileri kontrol etmek için smeta sayfasını QR veya bağlantı ile açın.",
@@ -880,6 +889,8 @@ const tr: Messages = {
   "action.linkNotForPayment": "Bu bağlantı ödeme için değildir.",
   "action.linkNotForMessages": "Bu bağlantı mesajlar için değildir.",
   "action.linkNotForApproval": "Bu bağlantı onay için değildir.",
+  "action.featureUnavailable":
+    "Bu özellik, yüklenicinin ücretli planında kullanılabilir.",
   "action.estimateNotAcceptingPayment":
     "Bu smeta şu anda ödeme kabul etmiyor. Lütfen yükleniciyle iletişime geçin.",
   "action.milestoneNotPayable": "Bu aşama zaten ödendi veya iptal edildi.",
@@ -988,6 +999,7 @@ const uz: Messages = {
     "Agar hammasi mos boʻlsa, smetani tasdiqlang. Savollar boʻlsa, ijrochiga yozing. Tasdiqlash smeta versiyasini, sana va vaqtni qayd etadi.",
   "approval.notSent": "Ijrochi smetani hali tasdiqlashga yubormagan.",
   "approval.latestOnly": "Tasdiqlash smetaning oxirgi versiyasi uchun mavjud.",
+  "approval.unavailable": "Tasdiqlash ijrochining pullik tarifida mavjud.",
   "approval.approveEstimate": "Smetani tasdiqlash",
   "approval.haveQuestions": "Savollarim bor",
   "approval.done": "Tayyor",
@@ -1154,7 +1166,7 @@ const uz: Messages = {
   "invoice.amount": "Toʻlanadigan summa",
   "invoice.paymentTitle": "Toʻlov tartibi",
   "invoice.paymentNote":
-    "Yuqoridagi rekvizitlar boʻyicha ijrochining hisob raqamiga oʻtkazma orqali toʻlang. Onlayn toʻlov hali ulanmagan: QR toʻlov formasiga emas, smeta sahifasiga olib boradi.",
+    "Yuqoridagi rekvizitlar boʻyicha ijrochining hisob raqamiga oʻtkazma orqali toʻlang. QR smeta sahifasini ochadi: u yerda tarkib va rekvizitlarni tekshirish, hujjatni tasdiqlash va ijrochi toʻlovlarni ulab, bosqichlar rejasini tuzgan boʻlsa, bosqichni karta yoki SBP orqali onlayn toʻlash mumkin.",
   "invoice.qrTitle": "Smeta onlayn",
   "invoice.qrHint":
     "Tarkib va rekvizitlarni tekshirish uchun smeta sahifasini QR yoki havola orqali oching.",
@@ -1174,6 +1186,8 @@ const uz: Messages = {
   "action.linkNotForPayment": "Bu havola toʻlov uchun emas.",
   "action.linkNotForMessages": "Bu havola xabarlar uchun emas.",
   "action.linkNotForApproval": "Bu havola tasdiqlash uchun emas.",
+  "action.featureUnavailable":
+    "Bu funksiya ijrochining pullik tarifida mavjud.",
   "action.estimateNotAcceptingPayment":
     "Bu smeta hozir toʻlov qabul qilmayapti. Ijrochi bilan bogʻlaning.",
   "action.milestoneNotPayable":

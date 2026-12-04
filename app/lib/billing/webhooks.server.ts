@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq } from "drizzle-orm";
 
-import { clientIp } from "../auth/rate-limit.server";
 import { billingEvent, payment } from "../db/billing-schema";
 import { db } from "../db/db.server";
 import {
@@ -21,6 +20,7 @@ import {
   getRefundByProviderRefundId,
 } from "./refunds.server";
 import { isAddressAllowed } from "./webhook-address.server";
+import { webhookSourceAddress } from "./webhook-source.server";
 
 /**
  * The provider's notification endpoint.
@@ -345,7 +345,7 @@ export async function handleYooKassaWebhook(
   if (request.method !== "POST") return methodNotAllowed();
 
   const config = billingConfig();
-  const address = clientIp(request);
+  const address = webhookSourceAddress(request);
 
   if (!isAddressAllowed(address, config.webhookIps)) {
     billingLog("webhook.rejected", { reason: "address" });

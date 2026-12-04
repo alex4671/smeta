@@ -499,7 +499,9 @@ function PricingCard({
           {card.highlights.map((highlight) => (
             <List.Item key={highlight}>{highlight}</List.Item>
           ))}
-          <List.Item>{formatAiDrafts(card.aiDraftsPerMonth)}</List.Item>
+          {card.showAiDraftsLine ? (
+            <List.Item>{formatAiDrafts(card.aiDraftsPerMonth)}</List.Item>
+          ) : null}
         </List>
 
         <Button

@@ -1,6 +1,8 @@
 import { Anchor, Box, Container, Group, Stack, Text } from "@mantine/core";
 import { Link } from "react-router";
 
+import classes from "../styles/SiteFooter.module.css";
+
 /** Product pages reachable without an account, beyond the legal documents. */
 export const PUBLIC_FOOTER_LINKS = [
   { href: "/ceny", label: "Цены по регионам" },
@@ -41,6 +43,7 @@ export function SiteFooter() {
                 c="dimmed"
                 size="sm"
                 underline="hover"
+                className={classes.link}
               >
                 {link.label}
               </Anchor>

@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import Database from "better-sqlite3";
 
 import { E2E_DATABASE_URL } from "./env";
-import { signUp } from "./helpers";
+import { signUpOnPlan } from "./plan-helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
@@ -51,7 +51,7 @@ function hasHorizontalOverflow(page: Page) {
 test("schedule, manual payment, dashboard and client debt stay in sync", async ({
   page,
 }) => {
-  await signUp(page);
+  await signUpOnPlan(page, "pro-monthly");
 
   // A client card so the estimate can show up in the debt history.
   await page.getByRole("link", { name: "Клиенты" }).click();

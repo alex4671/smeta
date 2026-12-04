@@ -1,0 +1,12 @@
+/* Footer links get a full tap target on phones without changing the desktop row. */
+
+.link {
+  display: inline-flex;
+  align-items: center;
+}
+
+@media (max-width: 48em) {
+  .link {
+    min-height: 44px;
+  }
+}

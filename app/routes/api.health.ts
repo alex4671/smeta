@@ -14,6 +14,20 @@ import { webhookSchedulerStatus } from "../lib/integrations/webhook-scheduler.se
 import { notificationSchedulerStatus } from "../lib/notifications/scheduler.server";
 import { priceIndexSchedulerStatus } from "../lib/price-index/scheduler.server";
 
+/**
+ * The probe is read-only. Without this, React Router answers a POST with its
+ * default 405 (no Allow header, dev stack). Keep the response a plain,
+ * cache-free JSON envelope.
+ */
+export function action() {
+  return Response.json(
+    { status: "method_not_allowed" },
+    {
+      status: 405,
+      headers: { Allow: "GET, HEAD", "Cache-Control": "no-store" },
+    },
+  );
+}
 export function loader() {
   try {
     // Probe the schema, not just the connection: a reachable SQLite file that

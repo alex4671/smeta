@@ -1,5 +1,9 @@
 import type { Route } from "./+types/api.v1.me";
-import { apiJson, authenticateApi } from "../lib/integrations/api-http.server";
+import {
+  apiJson,
+  authenticateApi,
+  methodNotAllowed,
+} from "../lib/integrations/api-http.server";
 
 /**
  * /api/v1/me — a cheap credential check an integration runs on install. It
@@ -17,4 +21,9 @@ export async function loader({ request }: Route.LoaderArgs) {
     },
     { headers: auth.headers },
   );
+}
+
+/** This route has no write action; refuse non-GET methods explicitly. */
+export function action() {
+  return methodNotAllowed("GET, HEAD");
 }

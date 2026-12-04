@@ -46,6 +46,28 @@ export function loader({ context }: Route.LoaderArgs) {
   return { nonce: context.get(nonceContext) };
 }
 
+const FORM_METHODS = new Set(["POST", "PUT", "PATCH"]);
+const FORM_CONTENT_TYPE =
+  /^(?:application\/x-www-form-urlencoded|multipart\/form-data)\b/i;
+
+/**
+ * Document actions read `request.formData()`, which throws on any other
+ * content type and would otherwise surface as a 500 with a stack. The API is
+ * exempt because its resource routes parse JSON themselves; a method that is
+ * not a form submission at all (GET, HEAD, OPTIONS, DELETE) is left to the
+ * router.
+ */
+function isFormSubmission(request: Request): boolean {
+  const pathname = new URL(request.url).pathname;
+
+  if (pathname === "/api" || pathname.startsWith("/api/")) return true;
+  if (!FORM_METHODS.has(request.method.toUpperCase())) return true;
+
+  return FORM_CONTENT_TYPE.test(
+    request.headers.get("content-type")?.toLowerCase() ?? "",
+  );
+}
+
 /**
  * Server middleware runs for document requests and for server data requests.
  * The response headers are set on the way out so every route, including the
@@ -54,6 +76,19 @@ export function loader({ context }: Route.LoaderArgs) {
 export const middleware: Route.MiddlewareFunction[] = [
   async ({ context, request }, next) => {
     context.set(nonceContext, createNonce());
+
+    if (!isFormSubmission(request)) {
+      const response = new Response("Ожидается форма.", {
+        status: 400,
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      });
+
+      applySecurityHeaders(response.headers, {
+        https: new URL(request.url).protocol === "https:",
+      });
+
+      return response;
+    }
 
     const response = await next();
 

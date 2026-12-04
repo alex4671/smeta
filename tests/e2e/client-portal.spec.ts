@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { signUpOnPlan } from "./plan-helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
@@ -95,7 +95,7 @@ test("a customer returns to one portal, writes, hears back and loses access on r
   page,
   browser,
 }) => {
-  await signUp(page);
+  await signUpOnPlan(page, "pro-monthly");
   await createPortalEstimate(page);
 
   await page.getByRole("button", { name: "Создать ссылку" }).click();
@@ -188,8 +188,13 @@ test("a customer returns to one portal, writes, hears back and loses access on r
 
   expect(overflow).toBeLessThanOrEqual(1);
 
-  // Revoking the link closes the page immediately, messages included.
+  // Revoking the link asks first, then closes the page, messages included.
   await page.getByRole("button", { name: "Отозвать", exact: true }).click();
+
+  const revokeDialog = page.getByRole("dialog");
+
+  await expect(revokeDialog).toBeVisible();
+  await revokeDialog.getByRole("button", { name: "Отозвать ссылку" }).click();
   await expect(page.getByText("Ссылка не создана")).toBeVisible();
 
   const revoked = await guestPage.goto(sharePath);

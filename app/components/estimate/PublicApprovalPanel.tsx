@@ -42,6 +42,8 @@ export type PublicApproval = {
 type PublicApprovalPanelProps = {
   action: string;
   locale: Locale;
+  /** False when the contractor's plan has no approval capability. */
+  enabled: boolean;
   status: EstimateStatus;
   rejectedReason: string | null;
   approval: PublicApproval | null;
@@ -80,6 +82,7 @@ function statusColor(status: EstimateStatus): string {
 export function PublicApprovalPanel({
   action,
   locale,
+  enabled,
   status,
   rejectedReason,
   approval,
@@ -115,7 +118,11 @@ export function PublicApprovalPanel({
           </Group>
         </Stack>
 
-        {approved ? (
+        {!enabled ? (
+          <Text size="sm" c="dimmed" data-testid="public-approval-unavailable">
+            {t(locale, "approval.unavailable")}
+          </Text>
+        ) : approved ? (
           <Text size="sm" fw={500} data-testid="public-approval-status">
             {approval
               ? t(locale, "approval.approvedWithDate", {
@@ -146,7 +153,7 @@ export function PublicApprovalPanel({
           </Text>
         )}
 
-        {canDecide && !approved && status !== "rejected" ? (
+        {enabled && canDecide && !approved && status !== "rejected" ? (
           <Group gap="sm" wrap="wrap">
             <Button
               leftSection={<IconCheck size={18} stroke={2} />}
@@ -180,7 +187,7 @@ export function PublicApprovalPanel({
         ) : null}
 
         <Modal
-          opened={opened && !approved && status !== "rejected"}
+          opened={enabled && opened && !approved && status !== "rejected"}
           onClose={() => setOpened(false)}
           title={t(locale, "approval.modalTitle")}
           centered

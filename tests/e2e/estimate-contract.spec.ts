@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { signUpOnPlan } from "./plan-helpers";
 import { pdfText } from "./pdf-text";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
@@ -68,7 +68,7 @@ test("the customer signs the contract by click and the owner sees immutable evid
   page,
   browser,
 }) => {
-  await signUp(page);
+  await signUpOnPlan(page, "pro-monthly");
   await createEstimateWithContent(page);
 
   // Forming a contract also issues the stable public link it is signed from.

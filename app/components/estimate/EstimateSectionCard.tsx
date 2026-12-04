@@ -44,6 +44,10 @@ type SectionCardProps = {
   priceItems: readonly PriceItemPickerEntry[];
   /** False for a role that may not see cost or margin. */
   showCost?: boolean;
+  /** False when the plan has no budget variants. */
+  showVariant?: boolean;
+  /** False when the plan has no material library. */
+  showMaterials?: boolean;
   action: string;
   totalLabel: string;
   itemTotalLabels: readonly string[];
@@ -58,6 +62,8 @@ export function EstimateSectionCard({
   suggestions,
   priceItems,
   showCost = true,
+  showVariant = true,
+  showMaterials = true,
   action,
   totalLabel,
   itemTotalLabels,
@@ -194,6 +200,8 @@ export function EstimateSectionCard({
                 suggestions={suggestions}
                 priceItems={priceItems}
                 showCost={showCost}
+                showVariant={showVariant}
+                showMaterials={showMaterials}
                 action={action}
                 totalLabel={itemTotalLabels[index] ?? "—"}
                 quantityInput={itemQuantityInputs[index] ?? item.quantityInput}

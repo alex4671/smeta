@@ -202,13 +202,18 @@ function InvoicePdfDocument({ view }: { view: InvoicePdfView }) {
           <View style={styles.infoColumn}>
             <InfoBlock
               label={t(locale, "invoice.seller")}
-              lines={[view.seller.name, view.address]}
+              lines={[view.seller.name, view.seller.address]}
             />
           </View>
           <View style={styles.infoColumn}>
             <InfoBlock
               label={t(locale, "invoice.buyer")}
-              lines={[view.buyer.name, view.buyer.phone, view.objectName]}
+              lines={[
+                view.buyer.name,
+                view.buyer.phone,
+                view.objectName,
+                view.address,
+              ]}
             />
           </View>
         </View>

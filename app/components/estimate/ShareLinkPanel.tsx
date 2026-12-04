@@ -2,6 +2,7 @@ import {
   Badge,
   Button,
   Group,
+  Modal,
   NativeSelect,
   Paper,
   Stack,
@@ -15,7 +16,7 @@ import IconCopy from "@tabler/icons-react/icons/IconCopy";
 import IconLink from "@tabler/icons-react/icons/IconLink";
 import IconRefresh from "@tabler/icons-react/icons/IconRefresh";
 import IconTrash from "@tabler/icons-react/icons/IconTrash";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
 import type { EditorActionData } from "../../lib/estimates/editor-types";
@@ -36,6 +37,8 @@ const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
 
 type ShareLinkPanelProps = {
   action: string;
+  /** Whether the plan includes approval; the link itself always works. */
+  approvalEnabled: boolean;
   active: boolean;
   /** The signed link, reproducible by the loader after a reload. */
   url: string | null;
@@ -66,6 +69,7 @@ type ShareLinkPanelProps = {
  */
 export function ShareLinkPanel({
   action,
+  approvalEnabled,
   active,
   url,
   expiresAtLabel,
@@ -75,6 +79,7 @@ export function ShareLinkPanel({
   actionData,
 }: ShareLinkPanelProps) {
   const fetcher = useFetcher<EditorActionData>();
+  const [revokeOpened, setRevokeOpened] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const result = fetcher.data ?? actionData;
   const shareUrl = result?.shareUrl ?? url;
@@ -107,9 +112,10 @@ export function ShareLinkPanel({
             Ссылка для заказчика
           </Title>
           <Text size="sm" c="dimmed">
-            Заказчик откроет смету без регистрации и сможет скачать PDF,
-            согласовать её или позвонить. Отозванная и истёкшая ссылка перестают
-            открываться сразу.
+            {approvalEnabled
+              ? "Заказчик откроет смету без регистрации и сможет скачать PDF, согласовать её или позвонить."
+              : "Заказчик откроет смету без регистрации и сможет скачать PDF или позвонить."}{" "}
+            Отозванная и истёкшая ссылка перестают открываться сразу.
           </Text>
         </Stack>
 
@@ -234,19 +240,63 @@ export function ShareLinkPanel({
         </fetcher.Form>
 
         {active ? (
-          <fetcher.Form method="post" action={action}>
-            <input type="hidden" name="intent" value="revoke-share-link" />
+          <>
             <Button
-              type="submit"
+              type="button"
               variant="default"
               color="red"
-              loading={busy && submittingIntent === "revoke-share-link"}
               leftSection={<IconTrash size={18} stroke={2} />}
-              style={{ minHeight: 44 }}
+              onClick={() => setRevokeOpened(true)}
+              style={{ minHeight: 44, alignSelf: "flex-start" }}
             >
               Отозвать
             </Button>
-          </fetcher.Form>
+
+            <Modal
+              opened={revokeOpened}
+              onClose={() => setRevokeOpened(false)}
+              title="Отозвать ссылку?"
+              centered
+            >
+              <Stack gap="md">
+                <Text size="sm">
+                  Старая ссылка и QR в PDF перестанут работать. Это действие
+                  необратимо: чтобы открыть заказчику доступ снова, выпустите
+                  новую ссылку.
+                </Text>
+                {error ? (
+                  <Text size="sm" c="red" style={{ overflowWrap: "anywhere" }}>
+                    {error}
+                  </Text>
+                ) : null}
+                <Group justify="flex-end" gap="sm" wrap="wrap">
+                  <Button
+                    type="button"
+                    variant="default"
+                    style={{ minHeight: 44 }}
+                    onClick={() => setRevokeOpened(false)}
+                  >
+                    Отмена
+                  </Button>
+                  <fetcher.Form method="post" action={action}>
+                    <input
+                      type="hidden"
+                      name="intent"
+                      value="revoke-share-link"
+                    />
+                    <Button
+                      type="submit"
+                      color="red"
+                      loading={busy && submittingIntent === "revoke-share-link"}
+                      style={{ minHeight: 44 }}
+                    >
+                      Отозвать ссылку
+                    </Button>
+                  </fetcher.Form>
+                </Group>
+              </Stack>
+            </Modal>
+          </>
         ) : null}
 
         {error ? (

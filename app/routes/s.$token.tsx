@@ -78,6 +78,8 @@ import {
   billingConfig,
   checkoutConfigurationError,
 } from "../lib/billing/config.server";
+import { gateFeature } from "../lib/billing/entitlement.server";
+import { allows } from "../lib/billing/entitlements";
 import {
   getApprovedApprovalForRevision,
   getLatestApprovedApproval,
@@ -330,7 +332,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       listPublicScheduleTasks(share.estimateId),
       getLatestContractForEstimate(share.estimateId),
     ]);
+  const approvalEnabled = allows(brand.entitlements, "approval");
+  const variantsEnabled = allows(brand.entitlements, "variants");
+  const paymentsAllowed = allows(brand.entitlements, "payments");
   const canDecide =
+    approvalEnabled &&
     (estimate.status === "sent" || estimate.status === "viewed") &&
     (!revisionId || revisionId === latestRevision?.id);
   const variantLocked =
@@ -398,6 +404,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const configError = checkoutConfigurationError();
   const paymentsEnabled =
+    paymentsAllowed &&
     configError === null &&
     canPayEstimate(estimate.status) &&
     // A version link shows an immutable document; its schedule is the live
@@ -453,14 +460,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     variantLocked,
     // One link with a switcher is the chosen model: three separate links would
     // let a customer hold an old total after the owner changed an offer.
-    variants: revisionId
-      ? []
-      : BUDGET_VARIANTS.map((variant) => ({
-          key: variant,
-          label: localizedBudgetVariant(locale, variant),
-          active: estimate.activeVariant === variant,
-          totalLabel: formatRub(estimate.variantTotals[variant].totalMinor),
-        })),
+    approvalEnabled,
+    variants:
+      revisionId || !variantsEnabled
+        ? []
+        : BUDGET_VARIANTS.map((variant) => ({
+            key: variant,
+            label: localizedBudgetVariant(locale, variant),
+            active: estimate.activeVariant === variant,
+            totalLabel: formatRub(estimate.variantTotals[variant].totalMinor),
+          })),
     rejectionReason: estimate.rejectionReason,
     canDecide,
     pdfHref:
@@ -537,6 +546,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             pdfHref:
               "/s/" + params.token + "/contracts/" + contractRow.id + "/pdf",
             canSign:
+              approvalEnabled &&
               canSignContract(contractRow.status) &&
               shareLinkAllowsPurpose(share.purpose, "approval") &&
               revisionId === null,
@@ -584,11 +594,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       enabled: paymentsEnabled,
       // The customer gets a plain sentence; the technical configuration error
       // belongs on the owner's billing/settings page, not here.
-      configError: revisionId
-        ? t(locale, "payment.lockedRevision")
-        : configError
-          ? t(locale, "payment.notConfigured")
-          : null,
+      configError: !paymentsAllowed
+        ? null
+        : revisionId
+          ? t(locale, "payment.lockedRevision")
+          : configError
+            ? t(locale, "payment.notConfigured")
+            : null,
       payerEmailRequired,
       methodLabels: {
         card: t(locale, "payment.card"),
@@ -649,6 +661,15 @@ export async function action({ request, params }: Route.ActionArgs) {
   const intent = formData.get("intent");
 
   if (intent === "contract-code" || intent === "sign-contract") {
+    const gate = await gateFeature(share.userId, "approval");
+
+    if (gate.kind === "not_entitled") {
+      return data(
+        { error: t(locale, "action.featureUnavailable"), feature: "approval" },
+        { status: 402 },
+      );
+    }
+
     if (!shareLinkAllowsPurpose(share.purpose, "approval")) {
       return data(
         { error: "Эта ссылка не предназначена для подписания договора." },
@@ -727,12 +748,13 @@ export async function action({ request, params }: Route.ActionArgs) {
 
     if (!parsed.ok) return data({ error: parsed.error }, { status: 400 });
 
+    const contractIp = clientIp(request);
     const signed = await signContract({
       ...parsed.value,
       userId: share.userId,
       estimateId: share.estimateId,
       contractId: contract.id,
-      ipAddress: clientIp(request),
+      ipAddress: contractIp === "unknown" ? null : contractIp,
       userAgent: request.headers.get("user-agent"),
     });
 
@@ -772,6 +794,15 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (intent === "pay") {
+    const gate = await gateFeature(share.userId, "payments");
+
+    if (gate.kind === "not_entitled") {
+      return data(
+        { error: t(locale, "action.featureUnavailable"), feature: "payments" },
+        { status: 402 },
+      );
+    }
+
     if (!shareLinkAllowsPurpose(share.purpose, "payment")) {
       return data(
         { error: t(locale, "action.linkNotForPayment") },
@@ -896,6 +927,15 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (intent === "select-variant") {
+    const gate = await gateFeature(share.userId, "variants");
+
+    if (gate.kind === "not_entitled") {
+      return data(
+        { error: t(locale, "action.featureUnavailable"), feature: "variants" },
+        { status: 402 },
+      );
+    }
+
     const variant = formData.get("variant");
 
     if (!isBudgetVariant(variant)) {
@@ -923,17 +963,29 @@ export async function action({ request, params }: Route.ActionArgs) {
     });
   }
 
+  const approvalGate = await gateFeature(share.userId, "approval");
+
+  if (approvalGate.kind === "not_entitled") {
+    return data(
+      { error: t(locale, "action.featureUnavailable"), feature: "approval" },
+      { status: 402 },
+    );
+  }
+
   const submission = parseApprovalSubmission(formData.get("intent"), formData);
 
   if (!submission.ok) {
     return data({ error: submission.error }, { status: 400 });
   }
 
+  const approvalIp = clientIp(request);
   const result = await recordEstimateApproval({
     ...submission.value,
     userId: share.userId,
     estimateId: share.estimateId,
-    ipAddress: clientIp(request),
+    // The trusted-proxy helper returns this sentinel when no hop is present;
+    // evidence stores a missing address, never the word "unknown".
+    ipAddress: approvalIp === "unknown" ? null : approvalIp,
     userAgent: request.headers.get("user-agent"),
     shareToken: params.token,
   });
@@ -1022,6 +1074,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
     variants,
     rejectionReason,
     canDecide,
+    approvalEnabled,
     pdfHref,
     approval,
     estimate,
@@ -1382,6 +1435,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
         <PublicApprovalPanel
           action={"/s/" + token}
           locale={locale}
+          enabled={approvalEnabled}
           status={status}
           rejectedReason={rejectionReason}
           approval={approval}

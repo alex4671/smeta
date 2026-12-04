@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { signUpOnPlan } from "./plan-helpers";
 import { pdfText } from "./pdf-text";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
@@ -120,7 +120,7 @@ test("owner downloads a 2-page PDF with terms, approval and a working QR", async
   page,
   browser,
 }) => {
-  await signUp(page);
+  await signUpOnPlan(page, "pro-monthly");
   await fillProfile(page);
   const estimateUrl = await createEstimate(page);
 
@@ -170,7 +170,7 @@ test("owner downloads a 2-page PDF with terms, approval and a working QR", async
   expect(shareText).toContain("7701234567");
   expect(shareText).toContain("40802810000000000001");
   expect(shareText).toContain("Согласовано");
-  expect(shareText).toContain("Сделано в Смете");
+  expect(shareText).not.toContain("Сделано в Смете");
   expect(shareText).not.toContain("Аванс 50% при подписании.");
 
   const qrPath = shareText.match(
@@ -193,7 +193,12 @@ test("owner downloads a 2-page PDF with terms, approval and a working QR", async
   expect(ownerText).toContain("Согласовано");
 
   // Revocation closes the page and removes the QR from the next document.
-  await page.getByRole("button", { name: "Отозвать" }).click();
+  await page.getByRole("button", { name: "Отозвать", exact: true }).click();
+
+  const revokeDialog = page.getByRole("dialog");
+
+  await expect(revokeDialog).toBeVisible();
+  await revokeDialog.getByRole("button", { name: "Отозвать ссылку" }).click();
   await expect(page.getByText("Ссылка не создана")).toBeVisible();
 
   const revoked = await page.request.get(qrPath!);

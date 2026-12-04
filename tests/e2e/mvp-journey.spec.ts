@@ -153,8 +153,13 @@ test("a free account carries an estimate from a template to a revoked link, then
 
   expect(overflow).toBeLessThanOrEqual(1);
 
-  // 7. Revocation closes the page immediately for the customer.
-  await page.getByRole("button", { name: "Отозвать" }).click();
+  // 7. Revocation asks for confirmation and then closes the page.
+  await page.getByRole("button", { name: "Отозвать", exact: true }).click();
+
+  const revokeDialog = page.getByRole("dialog");
+
+  await expect(revokeDialog).toBeVisible();
+  await revokeDialog.getByRole("button", { name: "Отозвать ссылку" }).click();
   await expect(page.getByText("Ссылка не создана")).toBeVisible();
 
   const revoked = await guestPage.goto(sharePath);

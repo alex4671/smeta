@@ -69,6 +69,37 @@ export async function getPriceItemForUser(
 }
 
 /**
+ * Whether inserting this catalogue position would create a material line:
+ * either it is a material itself, or it is a work whose configured materials
+ * are copied along. The editor route uses this so a plan without the material
+ * capability cannot create one through the price picker, even by hand.
+ */
+export async function priceItemBringsMaterials(
+  userId: string,
+  id: string,
+): Promise<boolean> {
+  const item = await getPriceItemForUser(userId, id);
+
+  if (!item) return false;
+  if (item.kind === "material") return true;
+
+  const [material] = await db
+    .select({ id: workMaterial.id })
+    .from(workMaterial)
+    .innerJoin(priceItem, eq(workMaterial.materialPriceItemId, priceItem.id))
+    .where(
+      and(
+        eq(workMaterial.workPriceItemId, item.id),
+        eq(priceItem.userId, userId),
+        isNull(priceItem.archivedAt),
+      ),
+    )
+    .limit(1);
+
+  return Boolean(material);
+}
+
+/**
  * Count how many estimate lines still point at each position. Archived rows
  * keep counting: the link is history, not a live offer.
  */

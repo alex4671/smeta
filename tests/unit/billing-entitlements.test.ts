@@ -185,3 +185,57 @@ describe("entitlements from a subscription", () => {
     expect(await billing.hasProAccess("check")).toBe(false);
   });
 });
+
+describe("feature gates", () => {
+  it("keeps an anonymous caller distinct from a free account", async () => {
+    expect(await billing.gateFeature(null, "approval")).toEqual({
+      kind: "unauthenticated",
+    });
+
+    await seedUser("free-gate");
+
+    expect(await billing.gateFeature("free-gate", "approval")).toMatchObject({
+      kind: "not_entitled",
+      feature: "approval",
+      entitlements: { tier: "free" },
+    });
+  });
+
+  it("does not give Старт the Про editor or the money cycle", async () => {
+    await seedUser("start-gate");
+    await seedSubscription("start-gate", { planId: "start-monthly" });
+
+    for (const feature of [
+      "variants",
+      "materials",
+      "approval",
+      "act",
+      "payments",
+      "photos",
+    ] as const) {
+      expect(await billing.gateFeature("start-gate", feature)).toMatchObject({
+        kind: "not_entitled",
+        feature,
+      });
+    }
+  });
+
+  it("allows a Pro subscription to every gated capability", async () => {
+    await seedUser("pro-gate");
+    await seedSubscription("pro-gate");
+
+    for (const feature of [
+      "variants",
+      "materials",
+      "approval",
+      "act",
+      "payments",
+      "photos",
+    ] as const) {
+      expect(await billing.gateFeature("pro-gate", feature)).toMatchObject({
+        kind: "allowed",
+        entitlements: { tier: "pro" },
+      });
+    }
+  });
+});

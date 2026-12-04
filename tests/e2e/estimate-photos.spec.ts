@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { signUpOnPlan } from "./plan-helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 const PHOTO_CARD = /^\/photos\/([0-9a-f-]{36})$/;
@@ -71,7 +71,7 @@ test("an uploaded photo reaches the client only when it is visible", async ({
   page,
   browser,
 }) => {
-  await signUp(page);
+  await signUpOnPlan(page, "pro-monthly");
   const estimateUrl = await createEstimateWithSection(page);
 
   await uploadPhoto(page, estimateUrl, {

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { signUpOnPlan } from "./plan-helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
@@ -84,7 +84,7 @@ test("the owner records material facts, sees a negative margin and the client do
   page,
   browser,
 }) => {
-  await signUp(page);
+  await signUpOnPlan(page, "pro-monthly");
   await createMaterial(page);
   const estimateUrl = await createEstimate(page);
 

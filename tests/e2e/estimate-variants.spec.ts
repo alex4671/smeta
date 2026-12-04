@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { signUpOnPlan } from "./plan-helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
@@ -80,7 +80,7 @@ test("three variants, the customer's choice and the approval evidence", async ({
   page,
   browser,
 }) => {
-  await signUp(page);
+  await signUpOnPlan(page, "pro-monthly");
   const estimateUrl = await createEstimate(page);
 
   await addLine(page, estimateUrl, "Базовая плитка", "1000", "Стандарт");

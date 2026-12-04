@@ -5,6 +5,8 @@ import { randomUUID } from "node:crypto";
 import { count } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { seedProPlan } from "./plan-fixture";
+
 const provider = vi.hoisted(() => ({
   createInitialPayment: vi.fn<() => Promise<unknown>>(),
   createRenewalPayment: vi.fn<() => Promise<unknown>>(),
@@ -272,6 +274,7 @@ beforeEach(async () => {
   await db.delete(estimatesSchema.estimate);
   await db.delete(authSchema.user);
   await seedUser("user-a");
+  await seedProPlan(db, "user-a");
   await seedUser("user-b");
 });
 

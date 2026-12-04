@@ -19,6 +19,7 @@ import { Form, useFetcher } from "react-router";
 
 import type { EditorActionData } from "../../lib/estimates/editor-types";
 import { Notification } from "../Notification";
+import { PlanFeatureNotice } from "../PlanFeatureNotice";
 
 const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
 
@@ -75,6 +76,8 @@ type SummaryView = {
 
 type Props = {
   action: string;
+  /** False on a plan without the money cycle; rows stay readable. */
+  allowed: boolean;
   milestones: MilestoneView[];
   payments: PaymentView[];
   refunds: RefundView[];
@@ -336,6 +339,7 @@ function NewPaymentForm({
 
 export function EstimatePaymentsPanel({
   action,
+  allowed,
   milestones,
   payments,
   refunds,
@@ -354,6 +358,8 @@ export function EstimatePaymentsPanel({
             из дат и записанных платежей, поэтому отдельной отметки нет.
           </Text>
         </Stack>
+
+        {allowed ? null : <PlanFeatureNotice feature="payments" />}
 
         <SimpleGrid cols={{ base: 2, md: 4 }} spacing="sm">
           <Stat
@@ -446,84 +452,95 @@ export function EstimatePaymentsPanel({
                     {milestone.remainingLabel}
                   </Text>
 
-                  <Form method="post" action={action}>
-                    <input type="hidden" name="intent" value="save-milestone" />
-                    <input
-                      type="hidden"
-                      name="milestoneId"
-                      value={milestone.id}
-                    />
-                    <Stack gap="sm">
-                      <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing="sm">
-                        <NativeSelect
-                          label="Вид"
-                          name="kind"
-                          defaultValue={milestone.kind}
-                          data={KIND_OPTIONS}
-                          styles={TOUCH_INPUT}
-                        />
-                        <TextInput
-                          label="Сумма"
-                          name="amount"
-                          inputMode="decimal"
-                          defaultValue={milestone.amountInput}
-                          required
-                          styles={TOUCH_INPUT}
-                        />
-                        <TextInput
-                          label="Дата ожидания"
-                          name="dueDate"
-                          type="date"
-                          defaultValue={milestone.dueDateInput}
-                          required
-                          styles={TOUCH_INPUT}
-                        />
-                        <NativeSelect
-                          label="Статус"
-                          name="status"
-                          defaultValue={milestone.status}
-                          data={STATUS_OPTIONS}
-                          styles={TOUCH_INPUT}
-                        />
-                      </SimpleGrid>
-                      <Group gap="sm" wrap="wrap">
-                        <Button
-                          type="submit"
-                          variant="default"
-                          style={{ minHeight: 44 }}
+                  {allowed ? (
+                    <Form method="post" action={action}>
+                      <input
+                        type="hidden"
+                        name="intent"
+                        value="save-milestone"
+                      />
+                      <input
+                        type="hidden"
+                        name="milestoneId"
+                        value={milestone.id}
+                      />
+                      <Stack gap="sm">
+                        <SimpleGrid
+                          cols={{ base: 1, sm: 2, md: 4 }}
+                          spacing="sm"
                         >
-                          Сохранить этап
-                        </Button>
-                      </Group>
-                    </Stack>
-                  </Form>
+                          <NativeSelect
+                            label="Вид"
+                            name="kind"
+                            defaultValue={milestone.kind}
+                            data={KIND_OPTIONS}
+                            styles={TOUCH_INPUT}
+                          />
+                          <TextInput
+                            label="Сумма"
+                            name="amount"
+                            inputMode="decimal"
+                            defaultValue={milestone.amountInput}
+                            required
+                            styles={TOUCH_INPUT}
+                          />
+                          <TextInput
+                            label="Дата ожидания"
+                            name="dueDate"
+                            type="date"
+                            defaultValue={milestone.dueDateInput}
+                            required
+                            styles={TOUCH_INPUT}
+                          />
+                          <NativeSelect
+                            label="Статус"
+                            name="status"
+                            defaultValue={milestone.status}
+                            data={STATUS_OPTIONS}
+                            styles={TOUCH_INPUT}
+                          />
+                        </SimpleGrid>
+                        <Group gap="sm" wrap="wrap">
+                          <Button
+                            type="submit"
+                            variant="default"
+                            style={{ minHeight: 44 }}
+                          >
+                            Сохранить этап
+                          </Button>
+                        </Group>
+                      </Stack>
+                    </Form>
+                  ) : null}
 
-                  <Form method="post" action={action}>
-                    <input
-                      type="hidden"
-                      name="intent"
-                      value="delete-milestone"
-                    />
-                    <input
-                      type="hidden"
-                      name="milestoneId"
-                      value={milestone.id}
-                    />
-                    <Button
-                      type="submit"
-                      color="red"
-                      variant="subtle"
-                      style={{ minHeight: 44 }}
-                    >
-                      Удалить этап
-                    </Button>
-                  </Form>
+                  {allowed ? (
+                    <Form method="post" action={action}>
+                      <input
+                        type="hidden"
+                        name="intent"
+                        value="delete-milestone"
+                      />
+                      <input
+                        type="hidden"
+                        name="milestoneId"
+                        value={milestone.id}
+                      />
+                      <Button
+                        type="submit"
+                        color="red"
+                        variant="subtle"
+                        style={{ minHeight: 44 }}
+                      >
+                        Удалить этап
+                      </Button>
+                    </Form>
+                  ) : null}
                 </Stack>
               </Paper>
             ))
           )}
 
-          <NewMilestoneForm action={action} />
+          {allowed ? <NewMilestoneForm action={action} /> : null}
         </Stack>
 
         <Divider />
@@ -577,7 +594,7 @@ export function EstimatePaymentsPanel({
                     </Text>
                   ) : null}
 
-                  {payment.canRefund ? (
+                  {allowed && payment.canRefund ? (
                     <Form method="post" action={action}>
                       <input
                         type="hidden"
@@ -616,33 +633,35 @@ export function EstimatePaymentsPanel({
                     </Form>
                   ) : null}
 
-                  {payment.method === "online" ? (
-                    <Text size="xs" c="dimmed">
-                      Онлайн-платёж нельзя удалить: верните деньги через
-                      возврат.
-                    </Text>
-                  ) : (
-                    <Form method="post" action={action}>
-                      <input
-                        type="hidden"
-                        name="intent"
-                        value="delete-payment"
-                      />
-                      <input
-                        type="hidden"
-                        name="paymentId"
-                        value={payment.id}
-                      />
-                      <Button
-                        type="submit"
-                        color="red"
-                        variant="subtle"
-                        style={{ minHeight: 44 }}
-                      >
-                        Удалить платёж
-                      </Button>
-                    </Form>
-                  )}
+                  {allowed ? (
+                    payment.method === "online" ? (
+                      <Text size="xs" c="dimmed">
+                        Онлайн-платёж нельзя удалить: верните деньги через
+                        возврат.
+                      </Text>
+                    ) : (
+                      <Form method="post" action={action}>
+                        <input
+                          type="hidden"
+                          name="intent"
+                          value="delete-payment"
+                        />
+                        <input
+                          type="hidden"
+                          name="paymentId"
+                          value={payment.id}
+                        />
+                        <Button
+                          type="submit"
+                          color="red"
+                          variant="subtle"
+                          style={{ minHeight: 44 }}
+                        >
+                          Удалить платёж
+                        </Button>
+                      </Form>
+                    )
+                  ) : null}
                 </Stack>
               </Paper>
             ))
@@ -669,7 +688,9 @@ export function EstimatePaymentsPanel({
             </Stack>
           ) : null}
 
-          <NewPaymentForm action={action} todayInput={todayInput} />
+          {allowed ? (
+            <NewPaymentForm action={action} todayInput={todayInput} />
+          ) : null}
         </Stack>
       </Stack>
     </Paper>

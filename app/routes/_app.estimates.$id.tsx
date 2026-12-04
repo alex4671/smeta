@@ -50,6 +50,7 @@ import { DocumentTermsPanel } from "../components/estimate/DocumentTermsPanel";
 import { ShareLinkPanel } from "../components/estimate/ShareLinkPanel";
 import { EstimateDeleteButton } from "../components/EstimateDeleteButton";
 import { EstimatePaywall } from "../components/EstimatePaywall";
+import { PlanFeatureNotice } from "../components/PlanFeatureNotice";
 import { PricePackagePicker } from "../components/estimate/PricePackagePicker";
 import { SaveAsPackagePanel } from "../components/estimate/SaveAsPackagePanel";
 import { Notification } from "../components/Notification";
@@ -101,6 +102,14 @@ import {
   listContracts,
   terminateContract,
 } from "../lib/contracts/contract.server";
+import {
+  gateFeature,
+  getEntitlements,
+} from "../lib/billing/entitlement.server";
+import {
+  FEATURE_GATE_COPY,
+  type GatedFeature,
+} from "../lib/billing/feature-copy";
 import { EstimateLimitError } from "../lib/estimates/estimate-access.server";
 import {
   addItem,
@@ -245,7 +254,10 @@ import {
   isPriceItemKind,
   priceItemKindLabel,
 } from "../lib/price-list/price-items";
-import { listPriceItems } from "../lib/price-list/price-items.server";
+import {
+  listPriceItems,
+  priceItemBringsMaterials,
+} from "../lib/price-list/price-items.server";
 import {
   createPricePackageFromItems,
   createPricePackageFromSection,
@@ -319,6 +331,18 @@ function badRequest(error: string) {
 
 function ok(message: string) {
   return data({ ok: message });
+}
+
+/**
+ * A free account may keep reading every issued document, but a write that
+ * belongs to a paid capability is refused with the feature name so the client
+ * can render the same notice the loader decided to show.
+ */
+function featureRequired(feature: GatedFeature) {
+  return data(
+    { error: FEATURE_GATE_COPY[feature].hint, feature },
+    { status: 402 },
+  );
 }
 
 /**
@@ -514,6 +538,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     aiGenerated,
     contractRows,
     schedule,
+    entitlements,
   ] = await Promise.all([
     getShareLinkDetails(user.id, params.id),
     getShareViewSummary(user.id, params.id),
@@ -535,6 +560,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     isAiGeneratedEstimate(user.id, params.id),
     listContracts(user.id, params.id),
     listScheduleTasks(user.id, params.id),
+    getEntitlements(user.id),
   ]);
 
   if (!money) notFound();
@@ -603,6 +629,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 
   return {
     canViewMoney,
+    features: entitlements.features,
     aiGenerated,
     clients,
     objects,
@@ -1181,6 +1208,32 @@ const MONEY_INTENTS = new Set<string>([
   "terminate-contract",
 ]);
 
+/**
+ * Writes that belong to a capability. Sharing, messages, meta, terms,
+ * adjustments, sections, items and revisions are deliberately absent: those
+ * stay available on every plan, and already-issued documents stay readable.
+ */
+const FEATURE_INTENTS: Partial<Record<string, GatedFeature>> = {
+  "set-variant": "variants",
+  "attach-material": "materials",
+  "add-material-fact": "materials",
+  "delete-material-fact": "materials",
+  "add-milestone": "payments",
+  "save-milestone": "payments",
+  "delete-milestone": "payments",
+  "add-payment": "payments",
+  "refund-payment": "payments",
+  "delete-payment": "payments",
+  "issue-invoice": "payments",
+  "cancel-invoice": "payments",
+  "issue-act": "act",
+  "create-contract": "approval",
+  "terminate-contract": "approval",
+  "upload-photo": "photos",
+  "delete-photo": "photos",
+  "set-photo-visibility": "photos",
+};
+
 export async function action({ request, params, context }: Route.ActionArgs) {
   const user = requireUser(context);
   const canViewMoney = workspaceFor(context, user.id).permissions.money;
@@ -1202,6 +1255,33 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   // handmade POST is refused as not found rather than as a forbidden action.
   if (!canViewMoney && MONEY_INTENTS.has(intent.data)) {
     notFound();
+  }
+
+  // A capability gate is a separate question from a role: a paid owner whose
+  // role may see money still gets a 402 for a feature the plan does not grant.
+  const gatedFeature = FEATURE_INTENTS[intent.data];
+
+  if (gatedFeature) {
+    const gate = await gateFeature(user.id, gatedFeature);
+
+    if (gate.kind === "not_entitled") return featureRequired(gatedFeature);
+  }
+
+  // Inserting a catalogue position is an ordinary editor write unless it
+  // brings materials (a material itself, or a work with configured materials).
+  // The lookup is skipped entirely for a plan that already owns the features.
+  if (intent.data === "insert-price-item") {
+    const gate = await gateFeature(user.id, "materials");
+
+    if (gate.kind === "not_entitled") {
+      const priceItemId = requiredId(formData, "priceItemId");
+      const bringsMaterials =
+        formData.get("kind") === "material" ||
+        (priceItemId !== null &&
+          (await priceItemBringsMaterials(user.id, priceItemId)));
+
+      if (bringsMaterials) return featureRequired("materials");
+    }
   }
 
   // Only an offline sync sets this. It carries the revision the draft was
@@ -1359,6 +1439,22 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       // Keep the stored purchase cost when the role may not see it: the form
       // has no cost field, and an omitted field means "leave it untouched".
       if (!canViewMoney) formData.delete("cost");
+
+      // Autosave stays a plain save: a plan that lacks a capability drops the
+      // field instead of failing the whole line. The read happens only when a
+      // gated field is actually present, so an average keystroke does not log
+      // an entitlement check.
+      if (formData.has("cost") || formData.has("variantGroup")) {
+        const entitlements = await getEntitlements(user.id);
+
+        if (formData.has("cost") && !entitlements.features.materials) {
+          formData.delete("cost");
+        }
+
+        if (formData.has("variantGroup") && !entitlements.features.variants) {
+          formData.delete("variantGroup");
+        }
+      }
 
       const parsed = parseItemInput(formData);
       const sectionId = requiredId(formData, "sectionId");
@@ -2128,6 +2224,7 @@ export default function EstimateEditor(props: Route.ComponentProps) {
 function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
   const {
     canViewMoney,
+    features,
     aiGenerated,
     statusLabel,
     statusColor,
@@ -2435,7 +2532,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
               >
                 Собрать смету с ИИ
               </Button>
-              {canViewMoney ? (
+              {canViewMoney && features.materials ? (
                 <Button
                   component={Link}
                   to={actionPath + "/procurement"}
@@ -2517,11 +2614,15 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
 
           <OfflineDraftBanner />
 
-          <BudgetVariantPanel
-            action={actionPath}
-            variants={variants}
-            locked={variantLocked}
-          />
+          {features.variants ? (
+            <BudgetVariantPanel
+              action={actionPath}
+              variants={variants}
+              locked={variantLocked}
+            />
+          ) : (
+            <PlanFeatureNotice feature="variants" />
+          )}
 
           <Paper withBorder p="md" radius="md">
             <Stack gap="xs">
@@ -2629,7 +2730,9 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                     section={section}
                     suggestions={itemSuggestions}
                     priceItems={priceItems}
-                    showCost={canViewMoney}
+                    showCost={canViewMoney && features.materials}
+                    showVariant={features.variants}
+                    showMaterials={features.materials}
                     action={actionPath}
                     totalLabel={formatRub(sectionMoney?.clientTotalMinor ?? 0)}
                     itemTotalLabels={(sectionMoney?.lines ?? []).map((line) =>
@@ -2673,6 +2776,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
 
           <EstimatePhotosPanel
             action={actionPath}
+            allowed={features.photos}
             photos={photos}
             sections={estimate.sections.map((section) => ({
               id: section.id,
@@ -2688,6 +2792,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
             <>
               <EstimatePaymentsPanel
                 action={actionPath}
+                allowed={features.payments}
                 milestones={money.milestones}
                 payments={money.payments}
                 refunds={money.refunds}
@@ -2695,18 +2800,23 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                 todayInput={money.todayInput}
               />
 
-              <EstimateMaterialFactsPanel
-                action={actionPath}
-                todayInput={materialFacts.todayInput}
-                hasFacts={materialFacts.hasFacts}
-                summary={materialFacts.summary}
-                formLines={materialFacts.formLines}
-                lines={materialFacts.lines}
-                rows={materialFacts.rows}
-              />
+              {features.materials ? (
+                <EstimateMaterialFactsPanel
+                  action={actionPath}
+                  todayInput={materialFacts.todayInput}
+                  hasFacts={materialFacts.hasFacts}
+                  summary={materialFacts.summary}
+                  formLines={materialFacts.formLines}
+                  lines={materialFacts.lines}
+                  rows={materialFacts.rows}
+                />
+              ) : (
+                <PlanFeatureNotice feature="materials" />
+              )}
 
               <EstimateInvoicesPanel
                 action={actionPath}
+                allowed={features.payments}
                 invoices={invoices}
                 revisions={revisions.map((revision) => ({
                   id: revision.id,
@@ -2719,6 +2829,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
 
               <EstimateActsPanel
                 action={actionPath}
+                allowed={features.act}
                 periodStartInput={actBasis.periodStartInput}
                 periodEndInput={actBasis.periodEndInput}
                 revisionNumber={actBasis.revisionNumber}
@@ -2740,6 +2851,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
 
           <EstimateContractsPanel
             action={actionPath}
+            allowed={features.approval}
             contracts={contracts}
             saving={savingEstimate}
           />
@@ -2760,6 +2872,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
 
           <ShareLinkPanel
             action={actionPath}
+            approvalEnabled={features.approval}
             active={share.active}
             url={share.url}
             expiresAtLabel={share.expiresAtLabel}

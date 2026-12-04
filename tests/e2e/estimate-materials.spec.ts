@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { signUpOnPlan } from "./plan-helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
@@ -71,7 +71,7 @@ test("a bathroom estimate carries materials, cost and margin, and hides one from
   page,
   browser,
 }) => {
-  await signUp(page);
+  await signUpOnPlan(page, "pro-monthly");
 
   // The catalogue: a material and a work that consumes 1.05 m² of it per m²
   // with 10% waste.

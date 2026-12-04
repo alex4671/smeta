@@ -151,8 +151,24 @@ test("a customer opens the link without cookies, downloads the PDF and loses acc
     "Смета-" + new Date().toISOString().slice(0, 10) + ".pdf",
   );
 
-  // Revocation is immediate on both the page and the file.
-  await page.getByRole("button", { name: "Отозвать" }).click();
+  // The modal asks first: cancelling keeps the same working link.
+  await page.getByRole("button", { name: "Отозвать", exact: true }).click();
+
+  const revokeDialog = page.getByRole("dialog");
+
+  await expect(revokeDialog).toBeVisible();
+  await revokeDialog.getByRole("button", { name: "Отмена" }).click();
+  await expect(revokeDialog).toBeHidden();
+  await expect(page.getByText("Ссылка активна")).toBeVisible();
+  await expect(
+    page.getByLabel("Ссылка для заказчика", { exact: true }),
+  ).toHaveValue(shareUrl);
+  expect((await guestPage.goto(sharePath))?.status()).toBe(200);
+
+  // Confirmation is irreversible and closes both the page and the file.
+  await page.getByRole("button", { name: "Отозвать", exact: true }).click();
+  await expect(revokeDialog).toBeVisible();
+  await revokeDialog.getByRole("button", { name: "Отозвать ссылку" }).click();
   await expect(page.getByText("Ссылка не создана")).toBeVisible();
 
   const revokedPage = await guestPage.goto(sharePath);

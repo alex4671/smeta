@@ -2,6 +2,8 @@ process.env.DATABASE_URL = ":memory:";
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { seedProPlan } from "./plan-fixture";
+
 vi.mock("../../app/lib/auth/session.server", () => ({
   requireUser: () => ({ id: "user-a" }),
 }));
@@ -154,6 +156,7 @@ beforeEach(async () => {
   await db.delete(priceSchema.priceItem);
   await db.delete(authSchema.user);
   await seedUser("user-a");
+  await seedProPlan(db, "user-a");
 });
 
 function factFields(

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { signUpOnPlan } from "./plan-helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
@@ -74,7 +74,7 @@ function hasHorizontalOverflow(page: Page) {
 test("schedule stages, dependencies, act completion and client visibility", async ({
   page,
 }) => {
-  await signUp(page);
+  await signUpOnPlan(page, "pro-monthly");
   const estimateUrl = await createEstimateWithLine(page);
   const panel = page.getByTestId("schedule-panel");
   const newForm = page.getByTestId("schedule-new-task-form");

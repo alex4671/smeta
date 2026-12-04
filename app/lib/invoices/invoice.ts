@@ -154,6 +154,8 @@ export type InvoiceSnapshot = {
   schemaVersion: 1;
   seller: {
     name: string | null;
+    /** The contractor's own address; absent on snapshots from before it was kept. */
+    address?: string | null;
     requisites: InvoiceSnapshotRequisite[];
   };
   buyer: {
@@ -182,6 +184,8 @@ const snapshotSchema: z.ZodType<InvoiceSnapshot> = z.object({
   schemaVersion: z.literal(1),
   seller: z.object({
     name: z.string().nullable(),
+    // Added after the first invoices were issued; an old snapshot is still valid.
+    address: z.string().nullable().optional(),
     requisites: z.array(requisiteSchema),
   }),
   buyer: z.object({
@@ -226,6 +230,7 @@ export function buildInvoiceSnapshot(
     schemaVersion: 1,
     seller: {
       name: optional(profile?.displayName) ?? legalName,
+      address: optional(profile?.address),
       requisites: resolved.requisites.map((item) => ({
         field: item.field,
         label: item.label,

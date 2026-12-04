@@ -15,11 +15,19 @@ import {
   Title,
 } from "@mantine/core";
 import { useState } from "react";
-import { data, Form, Link } from "react-router";
+import {
+  data,
+  Form,
+  isRouteErrorResponse,
+  Link,
+  useRouteError,
+} from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/_app.estimates_.$id.procurement";
 import { Notification } from "../components/Notification";
+import { gateFeature } from "../lib/billing/entitlement.server";
+import { FEATURE_GATE_COPY } from "../lib/billing/feature-copy";
 import { requireUser } from "../lib/auth/session.server";
 import { getEstimateForUser } from "../lib/estimates/estimates.server";
 import { budgetVariantLabel } from "../lib/estimates/variants";
@@ -111,6 +119,15 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const estimate = await getEstimateForUser(user.id, params.id);
 
   if (!estimate) notFound();
+
+  const gate = await gateFeature(user.id, "materials");
+
+  if (gate.kind === "not_entitled") {
+    throw new Response(FEATURE_GATE_COPY.materials.hint, {
+      status: 403,
+      statusText: "Forbidden",
+    });
+  }
 
   const allMaterialIds = new Set(
     estimate.sections.flatMap((section) =>
@@ -252,6 +269,15 @@ function requiredId(formData: FormData, name: string): string {
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   const user = requireUser(context);
+  const gate = await gateFeature(user.id, "materials");
+
+  if (gate.kind === "not_entitled") {
+    return data(
+      { error: FEATURE_GATE_COPY.materials.hint, feature: "materials" },
+      { status: 402 },
+    );
+  }
+
   const formData = await request.formData();
   const intent = intentSchema.safeParse(formData.get("intent"));
 
@@ -842,6 +868,42 @@ export default function ProcurementPage({
           </Stack>
         ) : null}
       </Stack>
+    </Container>
+  );
+}
+
+/**
+ * A direct visit keeps the server's 403 but still explains it: the purchase
+ * list is part of the Про catalogue, and a downgraded account keeps its marks
+ * without gaining the page.
+ */
+export function ErrorBoundary() {
+  const error = useRouteError();
+  const forbidden = isRouteErrorResponse(error) && error.status === 403;
+
+  return (
+    <Container size="sm" py={{ base: "xl", sm: 80 }}>
+      <Alert
+        color={forbidden ? "blue" : "red"}
+        title={forbidden ? "Закупки" : "Не удалось открыть закупки"}
+        data-testid={forbidden ? "procurement-forbidden" : undefined}
+      >
+        <Stack gap="sm">
+          <Text size="sm">
+            {forbidden
+              ? FEATURE_GATE_COPY.materials.hint
+              : "Обновите страницу или вернитесь к смете."}
+          </Text>
+          <Button
+            component={Link}
+            to="/estimates"
+            variant="light"
+            style={{ alignSelf: "flex-start", minHeight: 44 }}
+          >
+            К сметам
+          </Button>
+        </Stack>
+      </Alert>
     </Container>
   );
 }

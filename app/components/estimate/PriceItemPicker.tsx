@@ -105,6 +105,7 @@ export function PriceItemPicker({
                     />
                     <input type="hidden" name="sectionId" value={sectionId} />
                     <input type="hidden" name="priceItemId" value={item.id} />
+                    <input type="hidden" name="kind" value={item.kind} />
                     <Button
                       type="submit"
                       variant="light"

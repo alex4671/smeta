@@ -25,6 +25,8 @@ export type LandingPlanCard = {
   annualSavingPercent: number | null;
   highlights: readonly string[];
   aiDraftsPerMonth: number;
+  /** False when a highlight already names the monthly AI limit. */
+  showAiDraftsLine: boolean;
   featured: boolean;
 };
 
@@ -63,6 +65,7 @@ const FREE_CARD: LandingPlanCard = {
     "Ссылка заказчику",
   ],
   aiDraftsPerMonth: aiDrafts(freeEntitlements()),
+  showAiDraftsLine: true,
   featured: false,
 };
 
@@ -86,6 +89,11 @@ export function buildLandingPricing(
         : null,
       highlights: tier.highlights,
       aiDraftsPerMonth: aiDrafts(entitlements),
+      // Start, Pro and Team already list the limit in their highlights; the
+      // business tier does not, so only it gets the generated line.
+      showAiDraftsLine: !tier.highlights.some((highlight) =>
+        highlight.includes("ИИ-чернов"),
+      ),
       featured: tier.tier === "pro",
     });
   }

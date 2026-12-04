@@ -22,6 +22,7 @@ import {
   canTerminateContract,
   type ContractStatus,
 } from "../../lib/contracts/contract-status";
+import { PlanFeatureNotice } from "../PlanFeatureNotice";
 
 export type EditorContractSignature = {
   name: string;
@@ -57,6 +58,8 @@ type ContractActionData = {
 
 type EstimateContractsPanelProps = {
   action: string;
+  /** False on a plan without approval; signed contracts stay downloadable. */
+  allowed: boolean;
   contracts: EditorContract[];
   /** True while an editor write is in flight; forming reads the saved rows. */
   saving: boolean;
@@ -76,6 +79,7 @@ function statusColor(status: ContractStatus): string {
  */
 export function EstimateContractsPanel({
   action,
+  allowed,
   contracts,
   saving,
 }: EstimateContractsPanelProps) {
@@ -114,6 +118,8 @@ export function EstimateContractsPanel({
           </Text>
         </Stack>
 
+        {allowed ? null : <PlanFeatureNotice feature="approval" />}
+
         {result?.ok ? (
           <Alert color="green" title="Готово">
             {result.ok}
@@ -126,21 +132,23 @@ export function EstimateContractsPanel({
             ? "Договора ещё нет. Будет использована согласованная версия сметы, иначе последняя сохранённая, иначе будет создана новая версия. В смете должны быть заполнены имя и телефон заказчика, а в профиле — название исполнителя."
             : "Договор привязан к версии сметы. Если сохранить новую версию и сформировать договор ещё раз, появится новый документ, а старый останется со своей подписью."}
         </Text>
-        <createFetcher.Form method="post" action={action}>
-          <Button
-            type="submit"
-            name="intent"
-            value="create-contract"
-            loading={busy}
-            disabled={saving || busy}
-            leftSection={<IconFileText size={18} stroke={2} />}
-            style={{ minHeight: 44 }}
-          >
-            {contracts.length === 0
-              ? "Сформировать договор"
-              : "Сформировать по последней версии"}
-          </Button>
-        </createFetcher.Form>
+        {allowed ? (
+          <createFetcher.Form method="post" action={action}>
+            <Button
+              type="submit"
+              name="intent"
+              value="create-contract"
+              loading={busy}
+              disabled={saving || busy}
+              leftSection={<IconFileText size={18} stroke={2} />}
+              style={{ minHeight: 44 }}
+            >
+              {contracts.length === 0
+                ? "Сформировать договор"
+                : "Сформировать по последней версии"}
+            </Button>
+          </createFetcher.Form>
+        ) : null}
 
         {contracts.length === 0 ? null : (
           <Stack gap="md">
@@ -184,7 +192,7 @@ export function EstimateContractsPanel({
                     >
                       Скачать PDF
                     </Anchor>
-                    {canTerminateContract(contract.status) ? (
+                    {allowed && canTerminateContract(contract.status) ? (
                       <Button
                         variant="subtle"
                         color="red"
@@ -235,13 +243,16 @@ export function EstimateContractsPanel({
                         ? " · " + contract.signature.email
                         : ""}
                     </Text>
-                    <Text
-                      size="xs"
-                      c="dimmed"
-                      style={{ overflowWrap: "anywhere" }}
-                    >
-                      IP: {contract.signature.ipAddress ?? "не определён"}
-                    </Text>
+                    {contract.signature.ipAddress &&
+                    contract.signature.ipAddress !== "unknown" ? (
+                      <Text
+                        size="xs"
+                        c="dimmed"
+                        style={{ overflowWrap: "anywhere" }}
+                      >
+                        IP: {contract.signature.ipAddress}
+                      </Text>
+                    ) : null}
                     <Text
                       size="xs"
                       c="dimmed"
@@ -276,7 +287,7 @@ export function EstimateContractsPanel({
         )}
 
         <Modal
-          opened={terminateOpened}
+          opened={allowed && terminateOpened}
           onClose={() => setTerminateId(null)}
           title="Расторгнуть договор"
           centered

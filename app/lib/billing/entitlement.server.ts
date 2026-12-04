@@ -7,6 +7,7 @@ import { billingConfig } from "./config.server";
 import {
   entitlementsForTier,
   freeEntitlements,
+  type EntitlementFeature,
   type Entitlements,
 } from "./entitlements";
 import { planTier } from "./plans.server";
@@ -206,6 +207,44 @@ export async function getEntitlements(
   logEntitlementDecision(row?.status ?? "none", phase);
 
   return entitlementsForAccess(row?.planId ?? null, phase);
+}
+
+/**
+ * A route's gate decision. The three answers stay distinct on purpose: an
+ * anonymous caller is a 401/redirect, a signed-in free account is a 402 with
+ * the feature name, and a paid account is allowed without a second lookup.
+ */
+export type FeatureGate =
+  | { kind: "allowed"; entitlements: Entitlements }
+  | { kind: "unauthenticated" }
+  | {
+      kind: "not_entitled";
+      entitlements: Entitlements;
+      feature: EntitlementFeature;
+    };
+
+/** The pure half: decide from a map that was already read. */
+export function featureGate(
+  entitlements: Entitlements,
+  feature: EntitlementFeature,
+): FeatureGate {
+  return entitlements.features[feature]
+    ? { kind: "allowed", entitlements }
+    : { kind: "not_entitled", entitlements, feature };
+}
+
+/**
+ * The route-facing gate. It never trusts a loader's snapshot: every write
+ * re-reads the map, so a plan change takes effect on the next request.
+ */
+export async function gateFeature(
+  userId: string | null,
+  feature: EntitlementFeature,
+  now: Date = new Date(),
+): Promise<FeatureGate> {
+  if (userId === null) return { kind: "unauthenticated" };
+
+  return featureGate(await getEntitlements(userId, now), feature);
 }
 
 /**

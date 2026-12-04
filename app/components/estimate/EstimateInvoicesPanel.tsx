@@ -16,6 +16,7 @@ import { useFetcher } from "react-router";
 
 import type { EditorActionData } from "../../lib/estimates/editor-types";
 import { Notification } from "../Notification";
+import { PlanFeatureNotice } from "../PlanFeatureNotice";
 
 const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
 
@@ -40,6 +41,8 @@ type RevisionOption = {
 
 type Props = {
   action: string;
+  /** False on a plan without the money cycle; issued invoices stay readable. */
+  allowed: boolean;
   invoices: InvoiceListItem[];
   revisions: RevisionOption[];
   todayInput: string;
@@ -65,6 +68,7 @@ function revisionLabel(revision: RevisionOption): string {
 
 export function EstimateInvoicesPanel({
   action,
+  allowed,
   invoices,
   revisions,
   todayInput,
@@ -82,10 +86,13 @@ export function EstimateInvoicesPanel({
           </Title>
           <Text size="sm" c="dimmed">
             Счёт берёт сумму из сметы или выбранной версии и печатает реквизиты
-            исполнителя. QR ведёт на страницу сметы; оплата — переводом по
-            реквизитам, онлайн-оплата пока не подключена.
+            исполнителя. QR ведёт на страницу сметы: там заказчик может
+            проверить документ и оплатить этап онлайн, если настроен график
+            платежей.
           </Text>
         </Stack>
+
+        {allowed ? null : <PlanFeatureNotice feature="payments" />}
 
         {error ? (
           <Notification
@@ -96,53 +103,55 @@ export function EstimateInvoicesPanel({
           />
         ) : null}
 
-        <fetcher.Form method="post" action={action}>
-          <input type="hidden" name="intent" value="issue-invoice" />
-          <Stack gap="sm">
-            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-              <TextInput
-                label="Дата счёта"
-                name="documentDate"
-                type="date"
-                defaultValue={todayInput}
-                required
+        {allowed ? (
+          <fetcher.Form method="post" action={action}>
+            <input type="hidden" name="intent" value="issue-invoice" />
+            <Stack gap="sm">
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                <TextInput
+                  label="Дата счёта"
+                  name="documentDate"
+                  type="date"
+                  defaultValue={todayInput}
+                  required
+                  styles={TOUCH_INPUT}
+                />
+                <NativeSelect
+                  label="Источник"
+                  name="revisionId"
+                  defaultValue=""
+                  data={[
+                    { value: "", label: "Текущая смета" },
+                    ...revisions.map((revision) => ({
+                      value: revision.id,
+                      label: revisionLabel(revision),
+                    })),
+                  ]}
+                  styles={TOUCH_INPUT}
+                />
+              </SimpleGrid>
+              <Textarea
+                label="Назначение платежа"
+                name="purpose"
+                defaultValue={defaultPurpose}
+                autosize
+                minRows={2}
+                maxRows={4}
+                maxLength={500}
                 styles={TOUCH_INPUT}
               />
-              <NativeSelect
-                label="Источник"
-                name="revisionId"
-                defaultValue=""
-                data={[
-                  { value: "", label: "Текущая смета" },
-                  ...revisions.map((revision) => ({
-                    value: revision.id,
-                    label: revisionLabel(revision),
-                  })),
-                ]}
-                styles={TOUCH_INPUT}
-              />
-            </SimpleGrid>
-            <Textarea
-              label="Назначение платежа"
-              name="purpose"
-              defaultValue={defaultPurpose}
-              autosize
-              minRows={2}
-              maxRows={4}
-              maxLength={500}
-              styles={TOUCH_INPUT}
-            />
-            <Group>
-              <Button
-                type="submit"
-                loading={fetcher.state !== "idle"}
-                style={{ minHeight: 44 }}
-              >
-                Выставить счёт
-              </Button>
-            </Group>
-          </Stack>
-        </fetcher.Form>
+              <Group>
+                <Button
+                  type="submit"
+                  loading={fetcher.state !== "idle"}
+                  style={{ minHeight: 44 }}
+                >
+                  Выставить счёт
+                </Button>
+              </Group>
+            </Stack>
+          </fetcher.Form>
+        ) : null}
 
         <Divider />
 
@@ -202,7 +211,7 @@ export function EstimateInvoicesPanel({
                   >
                     Скачать счёт
                   </Button>
-                  {invoice.canCancel ? (
+                  {allowed && invoice.canCancel ? (
                     <fetcher.Form method="post" action={action}>
                       <input
                         type="hidden"

@@ -103,6 +103,10 @@ type ItemRowProps = {
   priceItems: readonly PriceItemPickerEntry[];
   /** False for a role that may not see cost or margin. */
   showCost?: boolean;
+  /** False when the plan has no budget variants. */
+  showVariant?: boolean;
+  /** False when the plan has no material library. */
+  showMaterials?: boolean;
   action: string;
   totalLabel: string;
   quantityInput: string;
@@ -134,6 +138,8 @@ export function EstimateItemRow({
   suggestions,
   priceItems,
   showCost = true,
+  showVariant = true,
+  showMaterials = true,
   action,
   totalLabel,
   quantityInput,
@@ -502,7 +508,7 @@ export function EstimateItemRow({
                 </Grid.Col>
               </>
             ) : null}
-            {canHide ? (
+            {canHide && showVariant ? (
               <Grid.Col span={{ base: 12, sm: 3 }}>
                 <NativeSelect
                   label="Вариант бюджета"
@@ -556,7 +562,7 @@ export function EstimateItemRow({
           />
         ) : null}
 
-        {!isMaterial && materialOptions.length > 0 ? (
+        {!isMaterial && showMaterials && materialOptions.length > 0 ? (
           <details>
             <summary
               style={{

@@ -2,6 +2,8 @@ process.env.DATABASE_URL = ":memory:";
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { seedProPlan } from "./plan-fixture";
+
 vi.mock("../../app/lib/auth/session.server", () => ({
   requireUser: () => ({ id: "user-a" }),
 }));
@@ -163,6 +165,7 @@ beforeEach(async () => {
   await db.delete(estimatesSchema.contractorProfile);
   await db.delete(authSchema.user);
   await seedUser("user-a");
+  await seedProPlan(db, "user-a");
   await seedUser("user-b");
 
   await profile.saveProfile("user-a", {
@@ -237,7 +240,8 @@ describe("invoice editor route", () => {
     expect(text).toContain("7701234567");
     expect(text).toContain("40802810000000000001");
     expect(text).toContain("Оплата переводом");
-    expect(text).toContain("Онлайн-оплата пока не подключена");
+    expect(text).toContain("QR ведёт на страницу сметы");
+    expect(text).toContain("оплатить этап картой или через СБП");
     expect(text).toContain("Иван Петров");
 
     const active = await share.getActiveShareLink(estimateId);

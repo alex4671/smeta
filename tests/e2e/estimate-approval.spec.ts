@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { signUpOnPlan } from "./plan-helpers";
 import { pdfText } from "./pdf-text";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
@@ -68,7 +68,7 @@ test("a customer approves without an account and the owner sees the status and p
   page,
   browser,
 }) => {
-  await signUp(page);
+  await signUpOnPlan(page, "pro-monthly");
   await createEstimateWithContent(page);
 
   await page.getByRole("button", { name: "Создать ссылку" }).click();

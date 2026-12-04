@@ -19,6 +19,7 @@ import {
   type PhotoKind,
   photoKindLabel,
 } from "../../lib/photos/photo-kind";
+import { PlanFeatureNotice } from "../PlanFeatureNotice";
 
 /**
  * The owner's photo report. Uploads go through the editor action as one
@@ -47,7 +48,15 @@ export type PhotoTargetSection = {
 
 type UploadResult = { ok?: string; error?: string };
 
-function PhotoCard({ photo, action }: { photo: EditorPhoto; action: string }) {
+function PhotoCard({
+  photo,
+  action,
+  allowed,
+}: {
+  photo: EditorPhoto;
+  action: string;
+  allowed: boolean;
+}) {
   const visibility = useFetcher();
   const deletion = useFetcher();
 
@@ -76,42 +85,44 @@ function PhotoCard({ photo, action }: { photo: EditorPhoto; action: string }) {
             {photo.clientVisible ? "Видно клиенту" : "Скрыто от клиента"}
           </Text>
         </Group>
-        <Group gap="xs" wrap="wrap">
-          <visibility.Form method="post" action={action}>
-            <input type="hidden" name="intent" value="set-photo-visibility" />
-            <input type="hidden" name="photoId" value={photo.id} />
-            <input
-              type="hidden"
-              name="visible"
-              value={photo.clientVisible ? "0" : "1"}
-            />
-            <Button
-              type="submit"
-              size="compact-xs"
-              variant="default"
-              loading={visibility.state !== "idle"}
-              data-testid="photo-toggle"
-              style={{ minHeight: 44 }}
-            >
-              {photo.clientVisible ? "Скрыть от клиента" : "Показать клиенту"}
-            </Button>
-          </visibility.Form>
-          <deletion.Form method="post" action={action}>
-            <input type="hidden" name="intent" value="delete-photo" />
-            <input type="hidden" name="photoId" value={photo.id} />
-            <Button
-              type="submit"
-              size="compact-xs"
-              color="red"
-              variant="subtle"
-              loading={deletion.state !== "idle"}
-              data-testid="photo-delete"
-              style={{ minHeight: 44 }}
-            >
-              Удалить
-            </Button>
-          </deletion.Form>
-        </Group>
+        {allowed ? (
+          <Group gap="xs" wrap="wrap">
+            <visibility.Form method="post" action={action}>
+              <input type="hidden" name="intent" value="set-photo-visibility" />
+              <input type="hidden" name="photoId" value={photo.id} />
+              <input
+                type="hidden"
+                name="visible"
+                value={photo.clientVisible ? "0" : "1"}
+              />
+              <Button
+                type="submit"
+                size="compact-xs"
+                variant="default"
+                loading={visibility.state !== "idle"}
+                data-testid="photo-toggle"
+                style={{ minHeight: 44 }}
+              >
+                {photo.clientVisible ? "Скрыть от клиента" : "Показать клиенту"}
+              </Button>
+            </visibility.Form>
+            <deletion.Form method="post" action={action}>
+              <input type="hidden" name="intent" value="delete-photo" />
+              <input type="hidden" name="photoId" value={photo.id} />
+              <Button
+                type="submit"
+                size="compact-xs"
+                color="red"
+                variant="subtle"
+                loading={deletion.state !== "idle"}
+                data-testid="photo-delete"
+                style={{ minHeight: 44 }}
+              >
+                Удалить
+              </Button>
+            </deletion.Form>
+          </Group>
+        ) : null}
       </Stack>
     </Paper>
   );
@@ -119,10 +130,13 @@ function PhotoCard({ photo, action }: { photo: EditorPhoto; action: string }) {
 
 export function EstimatePhotosPanel({
   action,
+  allowed,
   photos,
   sections,
 }: {
   action: string;
+  /** False on a plan without the photo report; uploaded photos stay visible. */
+  allowed: boolean;
   photos: readonly EditorPhoto[];
   sections: readonly PhotoTargetSection[];
 }) {
@@ -156,66 +170,70 @@ export function EstimatePhotosPanel({
           </Text>
         </Stack>
 
-        <uploader.Form
-          method="post"
-          action={action}
-          encType="multipart/form-data"
-          data-testid="photo-upload"
-        >
-          <Stack gap="sm">
-            <input type="hidden" name="intent" value="upload-photo" />
-            <FileInput
-              name="file"
-              label="Фото"
-              placeholder="JPEG, PNG или WEBP до 8 МБ"
-              accept="image/jpeg,image/png,image/webp"
-              // The input root is the button the audit measures at 360 px.
-              styles={{ input: { minHeight: 44 } }}
-              required
-            />
-            <Group align="flex-end" gap="sm" wrap="wrap">
-              <Select
-                name="kind"
-                label="Тип фото"
-                defaultValue="before"
-                data={PHOTO_KINDS.map((kind) => ({
-                  value: kind,
-                  label: photoKindLabel(kind),
-                }))}
-                allowDeselect={false}
-                style={{ flex: 1, minWidth: 180 }}
+        {allowed ? null : <PlanFeatureNotice feature="photos" />}
+
+        {allowed ? (
+          <uploader.Form
+            method="post"
+            action={action}
+            encType="multipart/form-data"
+            data-testid="photo-upload"
+          >
+            <Stack gap="sm">
+              <input type="hidden" name="intent" value="upload-photo" />
+              <FileInput
+                name="file"
+                label="Фото"
+                placeholder="JPEG, PNG или WEBP до 8 МБ"
+                accept="image/jpeg,image/png,image/webp"
+                // The input root is the button the audit measures at 360 px.
+                styles={{ input: { minHeight: 44 } }}
+                required
               />
-              <Select
-                name="target"
-                label="Куда прикрепить"
-                defaultValue="estimate"
-                data={targetOptions}
-                allowDeselect={false}
-                style={{ flex: 2, minWidth: 220 }}
-              />
-            </Group>
-            {/* A switch keeps the label but stays out of the item-level
+              <Group align="flex-end" gap="sm" wrap="wrap">
+                <Select
+                  name="kind"
+                  label="Тип фото"
+                  defaultValue="before"
+                  data={PHOTO_KINDS.map((kind) => ({
+                    value: kind,
+                    label: photoKindLabel(kind),
+                  }))}
+                  allowDeselect={false}
+                  style={{ flex: 1, minWidth: 180 }}
+                />
+                <Select
+                  name="target"
+                  label="Куда прикрепить"
+                  defaultValue="estimate"
+                  data={targetOptions}
+                  allowDeselect={false}
+                  style={{ flex: 2, minWidth: 220 }}
+                />
+              </Group>
+              {/* A switch keeps the label but stays out of the item-level
                 "Видно клиенту" checkbox role query. */}
-            <Switch
-              name="clientVisible"
-              value="1"
-              defaultChecked
-              label="Видно клиенту"
-            />
-            {uploader.data?.error ? (
-              <Text size="sm" c="red">
-                {uploader.data.error}
-              </Text>
-            ) : null}
-            <Button
-              type="submit"
-              loading={uploader.state !== "idle"}
-              style={{ minHeight: 44, alignSelf: "flex-start" }}
-            >
-              Загрузить фото
-            </Button>
-          </Stack>
-        </uploader.Form>
+              <Switch
+                name="clientVisible"
+                value="1"
+                defaultChecked
+                label="Видно клиенту"
+              />
+              {uploader.data?.error ? (
+                <Text size="sm" c="red">
+                  {uploader.data.error}
+                </Text>
+              ) : null}
+              <Button
+                type="submit"
+                loading={uploader.state !== "idle"}
+                style={{ minHeight: 44, alignSelf: "flex-start" }}
+              >
+                Загрузить фото
+              </Button>
+            </Stack>
+          </uploader.Form>
+        ) : null}
 
         {groups.length === 0 ? (
           <Text size="sm" c="dimmed">
@@ -229,7 +247,12 @@ export function EstimatePhotosPanel({
               </Text>
               <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
                 {group.photos.map((photo) => (
-                  <PhotoCard key={photo.id} photo={photo} action={action} />
+                  <PhotoCard
+                    key={photo.id}
+                    photo={photo}
+                    action={action}
+                    allowed={allowed}
+                  />
                 ))}
               </SimpleGrid>
             </Stack>

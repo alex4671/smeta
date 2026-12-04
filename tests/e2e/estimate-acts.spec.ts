@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { signUpOnPlan } from "./plan-helpers";
 import { pdfText } from "./pdf-text";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
@@ -61,7 +61,7 @@ function hasHorizontalOverflow(page: Page) {
 test("issue acts, warn about a duplicate period and show progress publicly", async ({
   page,
 }) => {
-  await signUp(page);
+  await signUpOnPlan(page, "pro-monthly");
   const estimateUrl = await createEstimateWithLine(page);
   const factInput = page.getByLabel("Факт: Поклейка обоев");
 

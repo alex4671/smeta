@@ -123,6 +123,35 @@ export function shouldCompress(request, response) {
 }
 
 /**
+ * Append one token to a Vary header without duplicating it or dropping the
+ * existing tokens. Clients and shared caches key on the whole list, so
+ * "Origin" and "Accept-Encoding" must survive when a cookie is added.
+ *
+ * @param {Headers} headers
+ * @param {string} token
+ * @returns {Headers}
+ */
+export function appendVary(headers, token) {
+  const vary = headers.get("vary");
+
+  if (vary === null) {
+    headers.set("vary", token);
+    return headers;
+  }
+
+  // RFC 9110: Vary: * cannot be combined with a field name.
+  if (vary.trim() === "*") return headers;
+
+  const present = vary
+    .split(",")
+    .some((entry) => entry.trim().toLowerCase() === token.toLowerCase());
+
+  if (!present) headers.set("vary", `${vary}, ${token}`);
+
+  return headers;
+}
+
+/**
  * Gzip a response when {@link shouldCompress} says so; otherwise return it
  * unchanged, so pass-through responses keep their identity.
  *
@@ -137,13 +166,58 @@ export function compressResponse(request, response) {
   const headers = new Headers(response.headers);
   headers.set("content-encoding", "gzip");
   headers.delete("content-length");
-  const vary = headers.get("vary");
-  if (vary === null) headers.set("vary", "Accept-Encoding");
-  else if (!/\baccept-encoding\b/i.test(vary)) {
-    headers.set("vary", `${vary}, Accept-Encoding`);
-  }
+  appendVary(headers, "Accept-Encoding");
 
   return new Response(body.pipeThrough(new CompressionStream("gzip")), {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+/**
+ * HTML documents and React Router single-fetch payloads are the only dynamic
+ * responses whose bytes can differ by session.
+ */
+const DOCUMENT_TYPE = /^text\/html\b/i;
+
+/**
+ * Whether a dynamic response is a document or a single-fetch payload. Static
+ * files never reach the middleware that calls this, so they keep their
+ * existing caching.
+ *
+ * @param {Request} request
+ * @param {Response} response
+ * @returns {boolean}
+ */
+export function isSessionDocument(request, response) {
+  if (DOCUMENT_TYPE.test(response.headers.get("content-type") ?? "")) {
+    return true;
+  }
+
+  return new URL(request.url).pathname.endsWith(".data");
+}
+
+/**
+ * Mark a document response as session-specific: any shared cache must key on
+ * the session cookie, and a response rendered for a signed-in visitor must
+ * never be stored. Anonymous documents keep whatever caching they had.
+ *
+ * @param {Request} request
+ * @param {Response} response
+ * @returns {Response}
+ */
+export function applyDynamicCacheHeaders(request, response) {
+  if (!isSessionDocument(request, response)) return response;
+  if (response.status === 204 || response.status === 304) return response;
+
+  const headers = new Headers(response.headers);
+  appendVary(headers, "Cookie");
+
+  const cookie = request.headers.get("cookie");
+  if (cookie) headers.set("cache-control", "private, no-store");
+
+  return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
     headers,
@@ -209,6 +283,10 @@ export function bootBuild(build) {
 }
 
 /** @type {ServerMiddleware} */
+const cacheDynamicResponses = async (request, next) =>
+  applyDynamicCacheHeaders(request, await next());
+
+/** @type {ServerMiddleware} */
 const compressResponses = async (request, next) =>
   compressResponse(request, await next());
 
@@ -250,6 +328,7 @@ export function createServer({ build, env = process.env }) {
       assetsUnderBase(hashedAssets, assetsBase),
       otherFiles,
       logRouteRequests(loggerMiddleware()),
+      cacheDynamicResponses,
       compressResponses,
     ],
   };

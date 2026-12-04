@@ -2,6 +2,8 @@ process.env.DATABASE_URL = ":memory:";
 
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { seedProPlan } from "./plan-fixture";
+
 import {
   action as shareAction,
   loader as shareLoader,
@@ -166,6 +168,7 @@ beforeEach(async () => {
   await db.delete(estimatesSchema.estimate);
   await db.delete(authSchema.user);
   await seedUser("user-a");
+  await seedProPlan(db, "user-a");
 });
 
 describe("public approval action", () => {

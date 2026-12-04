@@ -280,7 +280,13 @@ describe("PDF 2.0 route", () => {
 
     const text = await pdfText(await pdfBody(await ownerPdf(estimateId)));
 
-    expect(text).toContain("Согласовано 03.12.2026");
+    const approvedAt = new Date();
+    const expectedDate = [approvedAt.getUTCDate(), approvedAt.getUTCMonth() + 1]
+      .map((part) => String(part).padStart(2, "0"))
+      .concat(String(approvedAt.getUTCFullYear()))
+      .join(".");
+
+    expect(text).toContain("Согласовано " + expectedDate);
   });
 
   it("renders terms from the chosen revision, not the live overrides", async () => {

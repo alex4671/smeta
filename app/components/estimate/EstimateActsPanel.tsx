@@ -16,6 +16,7 @@ import { useFetcher } from "react-router";
 import type { EditorActionData } from "../../lib/estimates/editor-types";
 import { formatQuantityMilli } from "../../lib/utils/quantity";
 import { Notification } from "../Notification";
+import { PlanFeatureNotice } from "../PlanFeatureNotice";
 
 const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
 
@@ -40,6 +41,8 @@ export type ActListItem = {
 
 type Props = {
   action: string;
+  /** False on a plan without acts; progress and issued acts stay readable. */
+  allowed: boolean;
   periodStartInput: string;
   periodEndInput: string;
   revisionNumber: number | null;
@@ -63,6 +66,7 @@ type Props = {
  */
 export function EstimateActsPanel({
   action,
+  allowed,
   periodStartInput,
   periodEndInput,
   revisionNumber,
@@ -74,6 +78,7 @@ export function EstimateActsPanel({
   const duplicate = fetcher.data?.actDuplicate;
   const error = fetcher.data?.error;
   const openLines = lines.filter((line) => line.remainingQuantityMilli > 0);
+  const hasLines = lines.length > 0;
 
   return (
     <Paper withBorder p="md" radius="md" data-testid="acts-panel">
@@ -89,27 +94,36 @@ export function EstimateActsPanel({
           </Text>
         </Stack>
 
-        <Paper withBorder p="sm" radius="sm">
-          <Stack gap={4}>
-            <Group justify="space-between" gap="md" wrap="wrap">
-              <Text size="sm" fw={500}>
-                Выполнено по актам
+        {allowed ? null : <PlanFeatureNotice feature="act" />}
+
+        {hasLines ? (
+          <Paper withBorder p="sm" radius="sm">
+            <Stack gap={4}>
+              <Group justify="space-between" gap="md" wrap="wrap">
+                <Text size="sm" fw={500}>
+                  Выполнено по актам
+                </Text>
+                <Text size="sm" fw={700} data-testid="act-progress">
+                  {progress.percentLabel}
+                </Text>
+              </Group>
+              <Progress
+                value={progress.percentBasisPoints / 100}
+                color={progress.complete ? "green" : "blue"}
+                aria-hidden
+              />
+              <Text size="xs" c="dimmed">
+                Закрыто {progress.closedLabel} из {progress.totalLabel}
+                {progress.complete ? " · смета закрыта полностью" : ""}.
               </Text>
-              <Text size="sm" fw={700} data-testid="act-progress">
-                {progress.percentLabel}
-              </Text>
-            </Group>
-            <Progress
-              value={progress.percentBasisPoints / 100}
-              color={progress.complete ? "green" : "blue"}
-              aria-hidden
-            />
-            <Text size="xs" c="dimmed">
-              Закрыто {progress.closedLabel} из {progress.totalLabel}
-              {progress.complete ? " · смета закрыта полностью" : ""}.
-            </Text>
-          </Stack>
-        </Paper>
+            </Stack>
+          </Paper>
+        ) : (
+          <Text size="sm" c="dimmed">
+            В смете пока нет позиций. Акт закрывает объёмы работ, поэтому
+            сначала добавьте работы или материалы в редакторе.
+          </Text>
+        )}
 
         {error ? (
           <Notification
@@ -120,7 +134,7 @@ export function EstimateActsPanel({
           />
         ) : null}
 
-        {openLines.length === 0 ? (
+        {!allowed ? null : !hasLines ? null : openLines.length === 0 ? (
           <Text size="sm" c="dimmed">
             Все позиции этой версии закрыты актами. Чтобы выставить новые
             объёмы, сохраните новую версию сметы.

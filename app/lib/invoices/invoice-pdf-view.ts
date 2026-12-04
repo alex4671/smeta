@@ -45,6 +45,7 @@ export type InvoicePdfView = {
   canceled: boolean;
   seller: {
     name: string | null;
+    address: string | null;
     requisites: InvoicePdfRequisite[];
   };
   buyer: {
@@ -104,6 +105,7 @@ export function buildInvoicePdfView(
     canceled: source.status === "canceled",
     seller: {
       name: optional(snapshot.seller.name),
+      address: optional(snapshot.seller.address),
       requisites: localizedRequisiteFields(
         locale,
         snapshot.seller.requisites,
