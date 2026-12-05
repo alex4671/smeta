@@ -1,4 +1,4 @@
-import type { Route } from "./+types/shablony.dogovor-podryada";
+import type { Route } from "./+types/_marketing.shablony.dogovor-podryada";
 import { GuidePage } from "../components/content/GuidePage";
 import { TemplateDownload } from "../components/content/TemplateDownload";
 import { dogovorPodryada } from "../content/guides/dogovor-podryada";

@@ -10,7 +10,7 @@ import {
 } from "@mantine/core";
 import { Link } from "react-router";
 
-import type { Route } from "./+types/shablony._index";
+import type { Route } from "./+types/_marketing.shablony._index";
 import { GuidePage } from "../components/content/GuidePage";
 import { shablony } from "../content/guides/shablony";
 import { contentJsonLd, contentMeta } from "../lib/seo/content";

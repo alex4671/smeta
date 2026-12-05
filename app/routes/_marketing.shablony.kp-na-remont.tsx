@@ -1,4 +1,4 @@
-import type { Route } from "./+types/shablony.kp-na-remont";
+import type { Route } from "./+types/_marketing.shablony.kp-na-remont";
 import { GuidePage } from "../components/content/GuidePage";
 import { TemplateDownload } from "../components/content/TemplateDownload";
 import { kpNaRemont } from "../content/guides/kp-na-remont";

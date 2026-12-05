@@ -1,4 +1,4 @@
-import type { Route } from "./+types/smeta-na-fundament";
+import type { Route } from "./+types/_marketing.smeta-na-fundament";
 import { GuidePage } from "../components/content/GuidePage";
 import { WorkGuideLinks } from "../components/content/WorkGuideLinks";
 import { smetaNaFundament } from "../content/guides/smeta-na-fundament";

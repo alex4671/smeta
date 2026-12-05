@@ -1,7 +1,7 @@
 import { Box, Button, Group, Paper, Stack, Text, Title } from "@mantine/core";
 import { Link } from "react-router";
 
-import type { Route } from "./+types/shablony.smeta-pdf";
+import type { Route } from "./+types/_marketing.shablony.smeta-pdf";
 import { GuidePage } from "../components/content/GuidePage";
 import { smetaPdf } from "../content/guides/smeta-pdf";
 import { contentJsonLd, contentMeta } from "../lib/seo/content";

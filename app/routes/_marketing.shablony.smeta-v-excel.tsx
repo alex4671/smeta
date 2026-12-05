@@ -1,7 +1,7 @@
 import { Badge, Button, Group, Paper, Stack, Text, Title } from "@mantine/core";
 import { Link } from "react-router";
 
-import type { Route } from "./+types/shablony.smeta-v-excel";
+import type { Route } from "./+types/_marketing.shablony.smeta-v-excel";
 import { GuidePage } from "../components/content/GuidePage";
 import { smetaVExcel } from "../content/guides/smeta-v-excel";
 import { contentJsonLd, contentMeta } from "../lib/seo/content";

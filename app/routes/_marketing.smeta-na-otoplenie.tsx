@@ -1,29 +1,29 @@
-import type { Route } from "./+types/smeta-na-vannuyu";
+import type { Route } from "./+types/_marketing.smeta-na-otoplenie";
 import { GuidePage } from "../components/content/GuidePage";
 import { WorkGuideLinks } from "../components/content/WorkGuideLinks";
-import { smetaNaVannuyu } from "../content/guides/smeta-na-vannuyu";
+import { smetaNaOtoplenie } from "../content/guides/smeta-na-otoplenie";
 import { contentJsonLd, contentMeta } from "../lib/seo/content";
 import { canonicalUrl } from "../lib/seo/origin.server";
 
 export function loader({ request }: Route.LoaderArgs) {
-  return { url: canonicalUrl(request, "/smeta-na-vannuyu") };
+  return { url: canonicalUrl(request, "/smeta-na-otoplenie") };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return [
-    ...contentMeta({ url: loaderData.url, guide: smetaNaVannuyu }),
+    ...contentMeta({ url: loaderData.url, guide: smetaNaOtoplenie }),
     {
       "script:ld+json": contentJsonLd({
         url: loaderData.url,
-        guide: smetaNaVannuyu,
+        guide: smetaNaOtoplenie,
       }),
     },
   ];
 }
 
-export default function SmetaNaVannuyuPage() {
+export default function SmetaNaOtopleniePage() {
   return (
-    <GuidePage guide={smetaNaVannuyu}>
+    <GuidePage guide={smetaNaOtoplenie}>
       <WorkGuideLinks />
     </GuidePage>
   );

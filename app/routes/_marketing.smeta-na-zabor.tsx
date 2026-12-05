@@ -1,4 +1,4 @@
-import type { Route } from "./+types/smeta-na-zabor";
+import type { Route } from "./+types/_marketing.smeta-na-zabor";
 import { GuidePage } from "../components/content/GuidePage";
 import { WorkGuideLinks } from "../components/content/WorkGuideLinks";
 import { smetaNaZabor } from "../content/guides/smeta-na-zabor";

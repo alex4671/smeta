@@ -1,7 +1,7 @@
 import { Button, Card, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import { Link } from "react-router";
 
-import type { Route } from "./+types/dlya-brigad";
+import type { Route } from "./+types/_marketing.dlya-brigad";
 import { GuidePage } from "../components/content/GuidePage";
 import { dlyaBrigad } from "../content/guides/dlya-brigad";
 import { billingConfig } from "../lib/billing/config.server";

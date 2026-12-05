@@ -1,4 +1,4 @@
-import type { Route } from "./+types/shablony.akt-vypolnennyh-rabot";
+import type { Route } from "./+types/_marketing.shablony.akt-vypolnennyh-rabot";
 import { GuidePage } from "../components/content/GuidePage";
 import { TemplateDownload } from "../components/content/TemplateDownload";
 import { aktVypolnennyhRabot } from "../content/guides/akt-vypolnennyh-rabot";

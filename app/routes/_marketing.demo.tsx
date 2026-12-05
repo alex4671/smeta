@@ -1,7 +1,7 @@
 import { Stack } from "@mantine/core";
 import { data, redirect } from "react-router";
 
-import type { Route } from "./+types/demo";
+import type { Route } from "./+types/_marketing.demo";
 import { DemoEditor } from "../components/demo/DemoEditor";
 import { SiteFooter } from "../components/SiteFooter";
 import { optionalSession } from "../lib/auth/session.server";

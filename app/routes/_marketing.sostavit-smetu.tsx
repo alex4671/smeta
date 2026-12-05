@@ -10,7 +10,7 @@ import {
 } from "@mantine/core";
 import { Link } from "react-router";
 
-import type { Route } from "./+types/sostavit-smetu";
+import type { Route } from "./+types/_marketing.sostavit-smetu";
 import { GuidePage } from "../components/content/GuidePage";
 import { sostavitSmetu } from "../content/guides/sostavit-smetu";
 import { billingConfig } from "../lib/billing/config.server";

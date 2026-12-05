@@ -1,4 +1,4 @@
-import type { Route } from "./+types/sravnenie-programm-dlya-smet";
+import type { Route } from "./+types/_marketing.sravnenie-programm-dlya-smet";
 import { GuidePage } from "../components/content/GuidePage";
 import { sravnenieProgramm } from "../content/guides/sravnenie-programm-dlya-smet";
 import { contentJsonLd, contentMeta } from "../lib/seo/content";

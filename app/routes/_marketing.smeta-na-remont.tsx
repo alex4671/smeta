@@ -1,7 +1,7 @@
 import { Anchor, Card, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import { Link } from "react-router";
 
-import type { Route } from "./+types/smeta-na-remont";
+import type { Route } from "./+types/_marketing.smeta-na-remont";
 import { GuidePage } from "../components/content/GuidePage";
 import { WorkGuideLinks } from "../components/content/WorkGuideLinks";
 import { smetaNaRemont } from "../content/guides/smeta-na-remont";
