@@ -29,6 +29,11 @@ export default defineConfig({
     // file: 76 files x ~0.6s of process + environment startup dominated the
     // run (~106s). `threads` keeps per-file isolation but reuses a pool of
     // worker threads, which measured ~32s for the same suite on 12 cores.
+    // `vmThreads` reuses one import graph across files and measured ~2x
+    // faster, but this suite writes `process.env` directly; files sharing a
+    // worker then see each other's values and the suite becomes
+    // order-dependent (shuffling it fails billing and price-list suites).
+    // Keep one worker per file until those tests restore their environment.
     pool: "threads",
     // Each billing suite migrates a throwaway database in `beforeAll`. At the
     // default 10s, a loaded machine times out the hook and turns a green suite

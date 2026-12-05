@@ -7,13 +7,16 @@ the change they judge.
 ## The loop
 
 1. Make the change on the smallest surface that proves it works.
-2. Run `npm run verify:fast` while iterating: typegen, `tsc`, oxlint, the
-   oxfmt check, Vitest and fast-check. It takes under a minute and catches most
-   mistakes. A passing run writes `.verify/fast.json`, so the pre-commit hook
-   does not repeat the same four checks.
+2. In the edit loop, run the one test file you touched:
+   `npm run test -- tests/unit/<file>.test.ts`. Then run `npm run verify:fast`
+   before committing: typegen, `tsc`, oxlint, the oxfmt check, Vitest and
+   fast-check. A passing run writes `.verify/fast.json`, so the pre-commit
+   hook does not repeat the same four checks.
 3. Run `npm run verify` **once, at the end of the task**, before committing:
    the same checks plus Playwright against the production build on a real
-   server. Don't re-run it after every edit — use `verify:fast` for that.
+   server. The checks run concurrently, so this is roughly the slowest check
+   rather than the sum of the five. Don't re-run it after every edit — use
+   `verify:fast` for that.
 4. Fix failures. A failing check gets **three rounds**. If it is still failing,
    stop and bring in a human with the command, the output, and what was tried.
 5. The gate stamps the commit with
@@ -46,9 +49,9 @@ from the diff.
 
 | Trigger                       | What runs                                                              | Cost    |
 | ----------------------------- | ---------------------------------------------------------------------- | ------- |
-| `git commit` (local)          | `.githooks/pre-commit` → full/fast stamp skip or `npm run verify:fast` | 0–40s   |
+| `git commit` (local)          | `.githooks/pre-commit` → full/fast stamp skip or `npm run verify:fast` | 0–75s   |
 | `git commit` (local)          | `.githooks/commit-msg` → stamp / gate                                  | instant |
-| `npm run verify`              | fast checks + one build + 3 isolated E2E shards                        | ~4 min  |
+| `npm run verify`              | all five checks concurrently; E2E builds once + 3 isolated shards      | ~6 min  |
 | push to `main` / pull request | `.github/workflows/verify.yml` → `npm run verify`                      | CI      |
 | save a file                   | nothing                                                                | —       |
 
@@ -65,6 +68,30 @@ If the full stamp is stale, the hook asks `fast-valid`: a passing
 `npm run verify:fast` on this exact tree already ran every fast check, so
 repeating it buys nothing. This skips duplicate work, not the full gate: the
 commit trailer stays `Verified: none` until `npm run verify` covers the tree.
+
+## Keeping the loop fast
+
+The gate is also the loop for an agent, so its fixed costs are measured and
+kept down deliberately:
+
+- `scripts/typecheck.mjs` skips `react-router typegen` when the route files
+  and route config are unchanged, and `tsc` is incremental (build info under
+  `node_modules/.cache`). A warm typecheck is ~4s instead of ~20s.
+- `scripts/verify.mjs` starts typecheck, lint, format, unit and E2E together.
+  The checks do not read each other's output, so the gate waits for the
+  slowest one instead of summing them. Output is buffered per check and
+  replayed only on failure, so a green run stays one line per check.
+- `pretypecheck` removes `build/` so TypeScript never reads a previous run's
+  emitted `.js`. The full gate removes it once before the checks start and
+  sets `VERIFY_KEEP_BUILD=1`, so the pre-step does not delete the build E2E
+  writes beside it.
+- Vitest keeps one worker per file (`threads`). `vmThreads` reuses one import
+  graph across files and measured ~2x faster, but this suite writes
+  `process.env` directly; files sharing a worker then see each other's values
+  and the suite becomes order-dependent.
+
+If a change makes one of these slower, fix it or explain why in the PR: the
+next agent pays for it on every task.
 
 ## E2E isolation
 

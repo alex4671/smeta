@@ -14,21 +14,26 @@ Router APIs; it identifies the mode and points at the matching reference.
 
 ## Verify
 
-Verification is the gate. Run the cheapest checks first:
+Verification is the gate. Run the cheapest check that can fail first, not the
+whole gate after every edit:
 
 - Batch independent work: put several shell commands in one `execute` call
   instead of one call per command, and don't re-run a check after every edit.
   Finish a coherent slice, then run the narrowest check that covers it.
+- In the edit loop, run the one test file you touched:
+  `npm run test -- tests/unit/<file>.test.ts`. Then run `verify:fast` once
+  before the commit.
 - `npm run verify:fast` — typegen, `tsc`, oxlint, the oxfmt check, Vitest and
-  fast-check unit/property tests. Run it once per coherent change, not after
-  every edit; for the tight loop use `npm run test -- tests/unit/<file>.test.ts`
-  or `npm run typecheck`.
-- `npm run verify` — the same plus Playwright against the production build and
-  a real SSR server. Run it **once, at the end of the task** (before the commit),
-  not after each edit — it is the slowest check and also writes the commit
-  stamp. E2E runs as isolated shards (`E2E_SHARDS`, default 3 locally and 2 in
-  CI; each shard gets its own port, SQLite file and artifacts), so the gate
-  finishes in minutes, not tens of minutes.
+  fast-check unit/property tests. The unit suite dominates (~70s); `tsc` is
+  incremental and route types are regenerated only when a route file or the
+  route config changes, so typecheck is ~5s on a warm tree.
+- `npm run verify` — the same checks plus Playwright against the production
+  build and a real SSR server. The five checks run **concurrently**, so the
+  gate waits for the slowest one instead of summing them. E2E builds once and
+  runs as isolated shards (`E2E_SHARDS`, default 3 locally and 2 in CI; each
+  shard gets its own port, SQLite file and artifacts). Run it **once, at the
+  end of the task** (before the commit), not after each edit — it is the
+  slowest check and also writes the commit stamp.
 - `npm run test:e2e -- tests/e2e/<file>.spec.ts` — one flow while debugging.
   `npm run test:e2e:sharded` runs the whole suite the same way `verify` does.
 - `npm run lint:fix` and `npm run format` — mechanical fixes. Config lives in
