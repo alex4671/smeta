@@ -1,3 +1,5 @@
+import { availableParallelism } from "node:os";
+
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
@@ -14,11 +16,13 @@ export default defineConfig({
     // database at import time would otherwise read the developer's
     // ./data/app.db and race the other files against it.
     env: { DATABASE_URL: ":memory:" },
-    // `vitest run` defaults to `availableParallelism() - 1` (11 on this
-    // 12-thread machine) and watch mode to half (6). Pin all 12 logical
-    // processors so the gate uses the whole machine; keep isolation on —
-    // `isolate: false` is quicker but leaks state (11 suites fail).
-    maxWorkers: 12,
+    // Use the machine's own parallelism, capped so a large dev box does not
+    // spawn more workers than the suite can feed. A hard-coded 12 was three
+    // times the cores on the 4-vCPU CI runner; the unit run then competed
+    // with the typecheck `verify:fast` starts beside it and was killed before
+    // it could print a summary. Keep isolation on — `isolate: false` is
+    // quicker but leaks state (11 suites fail).
+    maxWorkers: Math.min(12, availableParallelism()),
     // A flaky test trains the agent to retry instead of fix, so fail loudly.
     retry: 0,
     // Vitest's default `forks` pool spawns a fresh Node process for every test
