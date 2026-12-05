@@ -4,6 +4,7 @@ import { smetaNaRemont } from "./smeta-na-remont";
 import { smetaPdf } from "./smeta-pdf";
 import { smetaVExcel } from "./smeta-v-excel";
 import { sostavitSmetu } from "./sostavit-smetu";
+import { sravnenieProgramm } from "./sravnenie-programm-dlya-smet";
 import type { Guide } from "./types";
 
 /**
@@ -18,6 +19,7 @@ export const GUIDES: readonly Guide[] = [
   smetaNaRemont,
   dlyaBrigad,
   sostavitSmetu,
+  sravnenieProgramm,
 ];
 
 export function guideBySlug(slug: string): Guide | undefined {

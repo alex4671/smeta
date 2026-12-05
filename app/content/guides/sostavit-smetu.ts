@@ -140,9 +140,9 @@ export const sostavitSmetu: Guide = {
       description: "Цикл «смета → согласование → акт → оплата».",
     },
     {
-      href: "/shablony/smeta-v-excel",
-      label: "Шаблон сметы в Excel",
-      description: "Формулы, разделы и пример заполнения.",
+      href: "/sravnenie-programm-dlya-smet",
+      label: "Сравнение программ для смет",
+      description: "Чем мы отличаемся от Excel, Гранд-Сметы и Constract.",
     },
   ],
   breadcrumbs: [
