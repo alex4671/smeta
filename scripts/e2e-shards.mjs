@@ -4,6 +4,10 @@
  * SQLite file and artifact folder, so the machines' cores are used without the
  * single-server contention that made extra workers flaky.
  *
+ * State is also scoped by the base port: the database, traces and reports carry
+ * `E2E_PORT`, so two gates on the same checkout (or a leftover server from a
+ * previous run) never reset, lock or overwrite each other's files.
+ *
  * Sharding is by spec file, not by test: tests inside one file keep their
  * order and database. Files are distributed greedily by test count.
  */
@@ -119,11 +123,19 @@ const running = groups.map((group, index) => {
       env: {
         ...process.env,
         E2E_PORT: String(port),
-        E2E_DATABASE_URL: `./data/e2e-shard-${shard}.db`,
+        E2E_DATABASE_URL: `./data/e2e-${port}-shard-${shard}.db`,
         SKIP_E2E_BUILD: "1",
         E2E_FORCE_NEW_SERVER: "1",
-        PLAYWRIGHT_OUTPUT_DIR: join("test-results", `shard-${shard}`),
-        PLAYWRIGHT_HTML_OUTPUT_DIR: join("playwright-report", `shard-${shard}`),
+        PLAYWRIGHT_OUTPUT_DIR: join(
+          "test-results",
+          `port-${basePort}`,
+          `shard-${shard}`,
+        ),
+        PLAYWRIGHT_HTML_OUTPUT_DIR: join(
+          "playwright-report",
+          `port-${basePort}`,
+          `shard-${shard}`,
+        ),
       },
     },
   );
