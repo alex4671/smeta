@@ -2,6 +2,8 @@
 
 Дата первой записи: 2026-12-05.
 
+Продолжение и открытые задачи: [launch-checklist.md](launch-checklist.md).
+
 ## Что где работает
 
 - Панель: <https://panel.kulchenko.space> (Dokploy).
