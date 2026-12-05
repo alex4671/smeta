@@ -22,6 +22,9 @@ const styles = StyleSheet.create({
     fontFamily: PDF_FONT_FAMILY,
     fontSize: 9,
     color: "#1f2328",
+    // @react-pdf inherits lineHeight as resolved points, not as a ratio: this
+    // value is computed against fontSize 9 for every descendant, so styles
+    // that raise fontSize must set their own lineHeight or they overlap.
     lineHeight: 1.45,
     paddingTop: 42,
     paddingHorizontal: 48,
@@ -29,9 +32,10 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 15,
+    lineHeight: 1.25,
     fontWeight: 700,
     textAlign: "center",
-    marginBottom: 4,
+    marginBottom: 5,
   },
   subtitle: {
     fontSize: 9,
@@ -56,6 +60,7 @@ const styles = StyleSheet.create({
   partyValue: { flexGrow: 1 },
   sectionTitle: {
     fontSize: 10,
+    lineHeight: 1.35,
     fontWeight: 700,
     marginTop: 10,
     marginBottom: 4,

@@ -19,6 +19,9 @@ const styles = StyleSheet.create({
     fontFamily: PDF_FONT_FAMILY,
     fontSize: 9,
     color: "#1f2328",
+    // @react-pdf inherits lineHeight as resolved points, not as a ratio: this
+    // value is computed against fontSize 9 for every descendant, so styles
+    // that raise fontSize must set their own lineHeight or they overlap.
     lineHeight: 1.35,
     paddingTop: 36,
     paddingHorizontal: 40,
@@ -32,10 +35,10 @@ const styles = StyleSheet.create({
   },
   seller: { flexGrow: 1, paddingRight: 12 },
   logo: { width: 110, height: 46, objectFit: "contain", marginBottom: 4 },
-  sellerName: { fontSize: 12, fontWeight: 700 },
+  sellerName: { fontSize: 12, lineHeight: 1.3, fontWeight: 700 },
   sellerLine: { fontSize: 8, color: "#4a5058", marginTop: 2 },
   titleBlock: { marginBottom: 14 },
-  title: { fontSize: 18, fontWeight: 700, marginBottom: 3 },
+  title: { fontSize: 18, lineHeight: 1.25, fontWeight: 700, marginBottom: 4 },
   subtitle: { fontSize: 9, color: "#4a5058" },
   infoGrid: { flexDirection: "row", marginBottom: 12 },
   infoColumn: { width: "50%", paddingRight: 12 },
@@ -80,8 +83,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: "#1f2328",
   },
-  grandLabel: { fontSize: 11, fontWeight: 700 },
-  grandValue: { fontSize: 11, fontWeight: 700 },
+  grandLabel: { fontSize: 11, lineHeight: 1.3, fontWeight: 700 },
+  grandValue: { fontSize: 11, lineHeight: 1.3, fontWeight: 700 },
   progressBlock: {
     marginTop: 12,
     padding: 9,
@@ -93,6 +96,7 @@ const styles = StyleSheet.create({
   progressText: { color: "#4a5058" },
   blockTitle: {
     fontSize: 11,
+    lineHeight: 1.3,
     fontWeight: 700,
     marginTop: 14,
     marginBottom: 6,
@@ -138,7 +142,7 @@ const styles = StyleSheet.create({
     borderTopColor: "#dde1e6",
   },
   qrInfo: { flexGrow: 1, paddingRight: 12 },
-  qrTitle: { fontSize: 10, fontWeight: 700, marginBottom: 3 },
+  qrTitle: { fontSize: 10, lineHeight: 1.35, fontWeight: 700, marginBottom: 3 },
   qrUrl: { fontSize: 6, color: "#4a5058", marginTop: 2 },
   qrHint: { fontSize: 8, color: "#4a5058", marginTop: 4 },
   qrMissing: { fontSize: 8, color: "#6b7280" },
