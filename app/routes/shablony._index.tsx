@@ -16,40 +16,48 @@ import { shablony } from "../content/guides/shablony";
 import { contentJsonLd, contentMeta } from "../lib/seo/content";
 import { canonicalUrl } from "../lib/seo/origin.server";
 
-const READY = [
+const TEMPLATES = [
   {
     title: "Смета в Excel",
     text: "Три раздела, формулы, скидка и наценка, инструкция на втором листе.",
     href: "/shablony/smeta-v-excel",
     label: "Открыть шаблон",
+    extension: ".xlsx",
   },
   {
     title: "Смета в PDF",
     text: "Готовый образец: шапка, работы, итог, условия и QR для заказчика.",
     href: "/shablony/smeta-pdf",
     label: "Посмотреть образец",
+    extension: ".pdf",
   },
-] as const;
-
-const SOON = [
   {
     title: "КП на ремонт",
-    text: "Предложение заказчику: объём, срок, цена и условия.",
+    text: "Предложение заказчику: работы, цена, срок и условия оплаты.",
+    href: "/shablony/kp-na-remont",
+    label: "Открыть шаблон",
+    extension: ".xlsx",
   },
   {
     title: "Акт выполненных работ",
-    text: "Закрытие этапа из выбранных позиций сметы.",
+    text: "Закрытие этапа: объёмы по смете, выполнено, аванс и остаток.",
+    href: "/shablony/akt-vypolnennyh-rabot",
+    label: "Открыть шаблон",
+    extension: ".xlsx",
   },
   {
     title: "Договор подряда",
-    text: "Простой договор для бригады с этапами и оплатой.",
+    text: "Простой договор для бригады: стороны, сроки, оплата и приёмка.",
+    href: "/shablony/dogovor-podryada",
+    label: "Посмотреть шаблон",
+    extension: ".pdf",
   },
 ] as const;
 
 function TemplateCards() {
   return (
     <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-      {READY.map((card) => (
+      {TEMPLATES.map((card) => (
         <Card key={card.href} withBorder radius="md" p="lg">
           <Stack gap="sm" h="100%">
             <Group justify="space-between" align="flex-start" wrap="nowrap">
@@ -57,7 +65,7 @@ function TemplateCards() {
                 {card.title}
               </Title>
               <Badge variant="light" color="green" style={{ flex: "0 0 auto" }}>
-                Готово
+                {card.extension}
               </Badge>
             </Group>
             <Text size="sm" c="dimmed">
@@ -66,47 +74,6 @@ function TemplateCards() {
             <Button component={Link} to={card.href} variant="light" mt="auto">
               {card.label}
             </Button>
-          </Stack>
-        </Card>
-      ))}
-    </SimpleGrid>
-  );
-}
-
-function HubCards() {
-  return (
-    <Stack gap="lg">
-      <TemplateCards />
-      <Stack gap="md">
-        <Title order={2} size="h4">
-          Скоро
-        </Title>
-        <SoonCards />
-      </Stack>
-    </Stack>
-  );
-}
-
-function SoonCards() {
-  return (
-    <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
-      {SOON.map((card) => (
-        <Card key={card.title} withBorder radius="md" p="lg">
-          <Stack gap="sm" h="100%">
-            <Group justify="space-between" align="flex-start" wrap="nowrap">
-              <Title order={3} size="h5">
-                {card.title}
-              </Title>
-              <Badge variant="light" color="gray" style={{ flex: "0 0 auto" }}>
-                Скоро
-              </Badge>
-            </Group>
-            <Text size="sm" c="dimmed">
-              {card.text}
-            </Text>
-            <Text size="xs" c="dimmed" mt="auto">
-              Без ссылки, пока файла нет.
-            </Text>
           </Stack>
         </Card>
       ))}
@@ -131,5 +98,5 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function ShablonyHub() {
-  return <GuidePage guide={shablony} intro={<HubCards />} />;
+  return <GuidePage guide={shablony} intro={<TemplateCards />} />;
 }

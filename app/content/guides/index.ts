@@ -1,4 +1,7 @@
+import { aktVypolnennyhRabot } from "./akt-vypolnennyh-rabot";
 import { dlyaBrigad } from "./dlya-brigad";
+import { dogovorPodryada } from "./dogovor-podryada";
+import { kpNaRemont } from "./kp-na-remont";
 import { shablony } from "./shablony";
 import { smetaNaRemont } from "./smeta-na-remont";
 import { smetaPdf } from "./smeta-pdf";
@@ -16,6 +19,9 @@ export const GUIDES: readonly Guide[] = [
   shablony,
   smetaVExcel,
   smetaPdf,
+  kpNaRemont,
+  aktVypolnennyhRabot,
+  dogovorPodryada,
   smetaNaRemont,
   dlyaBrigad,
   sostavitSmetu,

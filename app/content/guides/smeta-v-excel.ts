@@ -110,7 +110,7 @@ export const smetaVExcel: Guide = {
     {
       href: "/shablony",
       label: "Все шаблоны",
-      description: "Excel, PDF и документы, которые появятся дальше.",
+      description: "Excel, PDF, КП, акт и договор подряда.",
     },
     {
       href: "/shablony/smeta-pdf",

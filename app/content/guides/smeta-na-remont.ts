@@ -139,7 +139,7 @@ export const smetaNaRemont: Guide = {
     {
       href: "/shablony",
       label: "Все шаблоны",
-      description: "Excel, PDF и документы, которые появятся дальше.",
+      description: "Excel, PDF, КП, акт и договор подряда.",
     },
   ],
   breadcrumbs: [

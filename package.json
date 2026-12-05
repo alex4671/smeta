@@ -32,7 +32,10 @@
     "auth:secret": "auth secret",
     "auth:backfill-verified": "node scripts/backfill-verified.mjs",
     "sample:pdf": "node scripts/generate-sample-pdf.mjs",
+    "template:akt": "node scripts/generate-akt-template.mjs",
+    "template:dogovor": "node scripts/generate-dogovor-template.mjs",
     "template:excel": "node scripts/generate-smeta-template.mjs",
+    "template:kp": "node scripts/generate-kp-template.mjs",
     "mobile:icons": "node scripts/sync-mobile-icons.mjs"
   },
   "dependencies": {
