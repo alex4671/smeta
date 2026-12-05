@@ -86,6 +86,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   sectionTitle: { fontWeight: 700 },
+  sectionTotalLabel: { flexGrow: 1 },
   emptySection: {
     paddingVertical: 5,
     paddingHorizontal: 4,
@@ -463,7 +464,13 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
                   ))
                 )}
                 <View style={styles.row}>
-                  <Text style={[styles.cell, styles.cellName, styles.headText]}>
+                  <Text
+                    style={[
+                      styles.cell,
+                      styles.sectionTotalLabel,
+                      styles.headText,
+                    ]}
+                  >
                     {t(locale, "pdf.sectionTotal")}
                   </Text>
                   <Text style={[styles.cell, styles.cellSum, styles.headText]}>
