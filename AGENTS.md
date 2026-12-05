@@ -9,6 +9,7 @@ Router APIs; it identifies the mode and points at the matching reference.
 - A route is a file: add `app/routes/<name>.tsx`. `app/routes.ts` is just
   `flatRoutes()`, so don't register routes by hand.
 - Route types come from generated `./+types/<name>` modules.
+- Content pages: docs/wiki/codebase/content.md.
 - Load in `loader`, mutate in `action`. The app is server-rendered, so data
   fetching doesn't belong in `useEffect`.
 

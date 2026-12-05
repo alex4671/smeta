@@ -104,6 +104,9 @@
   нужны только для рендера — loader; mutation — action; 404 — `data(null,{status:404})`.
 - `_app.billing.tsx` — пример layout'а, который существует только чтобы
   `/billing/return` не наследовал оффер `/billing`.
+- **Контентные страницы** (`/smeta-na-*`, `/shablony/*`, `/dlya-brigad`) —
+  отдельный слой: модуль `Guide` в `app/content/guides/`, общий `GuidePage`,
+  sitemap и JSON-LD из данных. Как добавить — [content.md](content.md).
 
 ## 3. Биллинг и entitlement
 
