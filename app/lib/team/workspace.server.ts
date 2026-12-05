@@ -30,6 +30,9 @@ const OWNER_ONLY_PREFIXES = [
   "/analytics",
   "/sales",
   "/integrations",
+  "/branding",
+  "/floor-plans",
+  "/audit",
 ] as const;
 
 /** Route words under a collection that are pages, not row ids. */
@@ -42,6 +45,13 @@ function notFound(): never {
   });
 }
 
+/** Single-fetch appends `.data` to the last segment; the route is the same. */
+function routePathname(pathname: string): string {
+  return pathname.endsWith(".data")
+    ? pathname.slice(0, -".data".length)
+    : pathname;
+}
+
 function segmentsOf(pathname: string): string[] {
   return pathname.split("/").filter(Boolean);
 }
@@ -50,8 +60,10 @@ function startsWithPath(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(prefix + "/");
 }
 
-async function enforcePath(workspace: Workspace, pathname: string) {
+export async function enforcePath(workspace: Workspace, rawPathname: string) {
   if (workspace.role === "owner") return;
+
+  const pathname = routePathname(rawPathname);
 
   if (OWNER_ONLY_PREFIXES.some((prefix) => startsWithPath(pathname, prefix))) {
     notFound();

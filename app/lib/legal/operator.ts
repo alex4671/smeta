@@ -10,7 +10,7 @@ export const LEGAL_OPERATOR = {
   address: "[адрес регистрации]",
   bank: "[наименование банка]",
   account: "[расчётный счёт]",
-  supportEmail: "[email поддержки]",
+  supportEmail: "al.kulchenko@gmail.com",
 } as const;
 
 export const LEGAL_DRAFT_NOTE =

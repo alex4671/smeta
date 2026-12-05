@@ -5,12 +5,15 @@ import { z } from "zod";
 import { runBillingAction } from "../billing/checkout.server";
 import { prepareAccountDeletion } from "../billing/subscription.server";
 import { db } from "../db/db.server";
+import { estimateAttachment } from "../db/estimates-schema";
+import { floorPlan } from "../db/floor-plan-schema";
 import {
   getNotificationPreferences,
   saveNotificationPreferences,
 } from "../notifications/preferences.server";
 import { telegramConfig } from "../telegram/config.server";
 import { issueTelegramLinkCode, unlinkTelegram } from "../telegram/link.server";
+import { deleteUploadBytes } from "../photos/storage.server";
 import * as schema from "../db/schema";
 import { auth, type Session } from "./auth.server";
 import { callAuthApi, type AuthFailure } from "./auth-error.server";
@@ -545,6 +548,11 @@ export async function runAccountAction(
       // method. The helper refuses while access is granted, and otherwise
       // clears the method, cancels the row and revokes the consent before
       // Better Auth removes the user.
+      // Collect the file keys before the cascade removes the rows that name
+      // them. Deleting files first would leave rows pointing at missing files
+      // if Better Auth then refused the deletion.
+      const uploadKeys = await ownedUploadKeys(userId);
+
       const deletion = await prepareAccountDeletion(userId);
 
       if (!deletion.allowed) {
@@ -568,7 +576,14 @@ export async function runAccountAction(
         );
       }
 
-      audit("account.deleted", { userId, ip, email: session.user.email });
+      await deleteOwnedUploads(uploadKeys);
+
+      audit("account.deleted", {
+        userId,
+        ip,
+        email: session.user.email,
+        uploads: uploadKeys.length,
+      });
 
       return {
         type: "redirect",
@@ -577,6 +592,52 @@ export async function runAccountAction(
         }),
       };
     }
+  }
+}
+
+/**
+ * Every upload file the account owns. Photo rows and floor plans keep only a
+ * storage key; the rows go with the user cascade, so the keys are read first.
+ */
+async function ownedUploadKeys(userId: string): Promise<string[]> {
+  const [photos, plans] = await Promise.all([
+    db
+      .select({ storageKey: estimateAttachment.storageKey })
+      .from(estimateAttachment)
+      .where(eq(estimateAttachment.userId, userId)),
+    db
+      .select({ storageKey: floorPlan.storageKey })
+      .from(floorPlan)
+      .where(
+        and(eq(floorPlan.userId, userId), isNotNull(floorPlan.storageKey)),
+      ),
+  ]);
+
+  return [
+    ...new Set(
+      [...photos, ...plans]
+        .map((row) => row.storageKey)
+        .filter((key): key is string => Boolean(key)),
+    ),
+  ];
+}
+
+/**
+ * Remove the account's files after the database rows are gone. One failed
+ * unlink must not turn a completed account deletion into an error page, so
+ * each failure is logged and the rest still run.
+ */
+async function deleteOwnedUploads(keys: string[]): Promise<void> {
+  const outcomes = await Promise.allSettled(
+    keys.map((key) => deleteUploadBytes(key)),
+  );
+  const failed = outcomes.filter((outcome) => outcome.status === "rejected");
+
+  if (failed.length > 0) {
+    console.error(
+      "Account deletion left upload files behind",
+      failed.map((outcome) => (outcome as PromiseRejectedResult).reason),
+    );
   }
 }
 

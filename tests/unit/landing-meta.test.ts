@@ -19,9 +19,13 @@ function contentOf(
 }
 
 describe("landing meta", () => {
-  it("names the product and the money cycle in the title", () => {
+  it("names the product and the document in the title", () => {
     expect(LANDING_TITLE).toContain("Смета");
-    expect(LANDING_TITLE).toContain("согласует и оплатит");
+    expect(LANDING_TITLE).toContain("КП");
+  });
+
+  it("does not promise approval on the free tier", () => {
+    expect(LANDING_DESCRIPTION).toContain("на «Про»");
   });
 
   it("describes the product for search engines", () => {

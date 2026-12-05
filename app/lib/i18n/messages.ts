@@ -212,9 +212,9 @@ const ru = {
   "pdf.tableSum": "Сумма",
   "pdf.sectionTotal": "Итого по разделу",
   "pdf.emptyEstimate": "В смете пока нет разделов и позиций.",
-  "pdf.approvalOnline": "Согласование онлайн",
+  "pdf.approvalOnline": "Смета онлайн",
   "pdf.approvalHint":
-    "Откройте смету по QR или ссылке: там можно согласовать документ с телефона.",
+    "Откройте смету по QR или ссылке: состав, итог и статус на телефоне.",
   "pdf.approvalMissing":
     "Ссылка для согласования не создана — QR появится после её выпуска в редакторе.",
   "pdf.offerValid": "Предложение действует до {date}.",
@@ -516,11 +516,11 @@ const en: Messages = {
   "pdf.tableSum": "Amount",
   "pdf.sectionTotal": "Section total",
   "pdf.emptyEstimate": "The estimate has no sections or items yet.",
-  "pdf.approvalOnline": "Approve online",
+  "pdf.approvalOnline": "Estimate online",
   "pdf.approvalHint":
-    "Open the estimate by QR or link: you can approve the document from your phone.",
+    "Open the estimate by QR or link: line items, total and status on your phone.",
   "pdf.approvalMissing":
-    "No approval link has been created — the QR appears after one is issued in the editor.",
+    "No public link has been created — the QR appears after one is issued in the editor.",
   "pdf.offerValid": "The offer is valid until {date}.",
   "pdf.termsAndRequisites": "Terms and details",
   "pdf.terms": "Terms",
@@ -810,11 +810,11 @@ const tr: Messages = {
   "pdf.tableSum": "Tutar",
   "pdf.sectionTotal": "Bölüm toplamı",
   "pdf.emptyEstimate": "Smetada henüz bölüm ve kalem yok.",
-  "pdf.approvalOnline": "Çevrimiçi onay",
+  "pdf.approvalOnline": "Çevrimiçi smeta",
   "pdf.approvalHint":
-    "Smetayı QR veya bağlantı ile açın: belgeyi telefonunuzdan onaylayabilirsiniz.",
+    "Smetayı QR veya bağlantı ile açın: kalemler, toplam ve durum telefonunuzda.",
   "pdf.approvalMissing":
-    "Onay bağlantısı oluşturulmadı — QR, düzenleyicide bağlantı verildikten sonra görünür.",
+    "Herkese açık bağlantı oluşturulmadı — QR, düzenleyicide bağlantı verildikten sonra görünür.",
   "pdf.offerValid": "Teklif {date} tarihine kadar geçerlidir.",
   "pdf.termsAndRequisites": "Koşullar ve bilgiler",
   "pdf.terms": "Koşullar",
@@ -1109,11 +1109,11 @@ const uz: Messages = {
   "pdf.tableSum": "Summa",
   "pdf.sectionTotal": "Boʻlim jami",
   "pdf.emptyEstimate": "Smetada hali boʻlimlar va pozitsiyalar yoʻq.",
-  "pdf.approvalOnline": "Onlayn tasdiqlash",
+  "pdf.approvalOnline": "Onlayn smeta",
   "pdf.approvalHint":
-    "Smetani QR yoki havola orqali oching: hujjatni telefondan tasdiqlash mumkin.",
+    "Smetani QR yoki havola orqali oching: pozitsiyalar, jami va holat telefoningizda.",
   "pdf.approvalMissing":
-    "Tasdiqlash havolasi yaratilmagan — QR muharrirda havola berilgandan soʻng paydo boʻladi.",
+    "Ommaviy havola yaratilmagan — QR muharrirda havola berilgandan soʻng paydo boʻladi.",
   "pdf.offerValid": "Taklif {date} sanasigacha amal qiladi.",
   "pdf.termsAndRequisites": "Shartlar va rekvizitlar",
   "pdf.terms": "Shartlar",

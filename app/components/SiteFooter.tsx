@@ -54,10 +54,20 @@ export function SiteFooter() {
                 {link.label}
               </Anchor>
             ))}
+            <Anchor
+              href="mailto:al.kulchenko@gmail.com"
+              c="dimmed"
+              size="sm"
+              underline="hover"
+              className={classes.link}
+            >
+              Поддержка: al.kulchenko@gmail.com
+            </Anchor>
           </Group>
           <Group justify="space-between" gap="sm" wrap="wrap">
             <Text size="sm" c="dimmed">
-              Смета — сметы и КП для ремонтных бригад.
+              Смета — сметы и КП для ремонтных бригад. Ответим в течение
+              рабочего дня.
             </Text>
             <Text size="sm" c="dimmed">
               2026

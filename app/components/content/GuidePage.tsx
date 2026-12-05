@@ -275,8 +275,8 @@ export function GuidePage({ guide, intro, children }: GuidePageProps) {
                 </Title>
                 <Text c="dimmed" maw={640}>
                   Демо-редактор открывается без регистрации и карты. Первые три
-                  сметы — бесплатно: можно отправить заказчику ссылку и увидеть
-                  согласование.
+                  сметы — бесплатно: можно отправить заказчику ссылку и PDF.
+                  Согласование и оплата — на «Про».
                 </Text>
                 <Group gap="sm">
                   <Button component={Link} to="/demo" size="md">

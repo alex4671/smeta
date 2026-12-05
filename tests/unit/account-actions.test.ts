@@ -13,7 +13,11 @@ const dbState = vi.hoisted(() => ({
   current: 0,
 }));
 
-interface QueryChain {
+const storage = vi.hoisted(() => ({
+  deleteUploadBytes: vi.fn<(key: string) => Promise<void>>(async () => {}),
+}));
+
+interface QueryChain extends PromiseLike<unknown[]> {
   from(): QueryChain;
   where(): QueryChain;
   orderBy(): QueryChain;
@@ -24,6 +28,7 @@ vi.mock("../../app/lib/auth/auth.server", () => ({ auth: { api } }));
 vi.mock("../../app/lib/auth/email-events.server", () => ({
   deliverPasswordChangedEmail: vi.fn<() => Promise<void>>(async () => {}),
 }));
+vi.mock("../../app/lib/photos/storage.server", () => storage);
 vi.mock("../../app/lib/db/db.server", () => ({
   db: {
     select: () => {
@@ -33,6 +38,9 @@ vi.mock("../../app/lib/db/db.server", () => ({
         where: () => chain,
         orderBy: () => chain,
         limit: async () => rows,
+        // oxlint-disable-next-line unicorn/no-thenable -- the drizzle query is awaitable
+        then: (onFulfilled, onRejected) =>
+          Promise.resolve(rows).then(onFulfilled, onRejected),
       };
       return chain;
     },
@@ -99,6 +107,7 @@ describe("account action validation", () => {
   beforeEach(() => {
     for (const fn of Object.values(api)) fn.mockReset();
     vi.mocked(deliverPasswordChangedEmail).mockReset();
+    storage.deleteUploadBytes.mockReset();
     dbState.results = [];
     dbState.current = 0;
     resetRateLimits();
@@ -317,6 +326,22 @@ describe("account action validation", () => {
     expect(api.deleteUser).toHaveBeenCalledWith(
       expect.objectContaining({ body: { password: PASSWORD } }),
     );
+  });
+
+  it("removes an account's photo and floor-plan files after deletion", async () => {
+    dbState.results = [
+      [{ id: "credential" }],
+      [{ storageKey: "photo-1.jpg" }],
+      [{ storageKey: "plan-1.pdf" }, { storageKey: null }],
+    ];
+    api.deleteUser.mockResolvedValue(new Response(null, { status: 200 }));
+
+    const outcome = await run({ intent: "delete", password: PASSWORD });
+
+    if (outcome.type !== "redirect") throw new Error("expected a redirect");
+    expect(storage.deleteUploadBytes).toHaveBeenCalledTimes(2);
+    expect(storage.deleteUploadBytes).toHaveBeenCalledWith("photo-1.jpg");
+    expect(storage.deleteUploadBytes).toHaveBeenCalledWith("plan-1.pdf");
   });
 
   it("does not resend a verification link for a verified address", async () => {

@@ -11,6 +11,9 @@ import { staticMiddleware } from "srvx/static";
  */
 export const HEALTH_PATH = "/api/health";
 
+/** Documents that carry a one-time bearer token in their URL. */
+const SENSITIVE_DOCUMENT_PATH = /^\/(reset-password|verify-email)(\/|$)/;
+
 /** Hashed build assets never change under the same URL. */
 const HASHED_ASSET_MAX_AGE = 31536000;
 /** Everything else in the build directory (favicon, …) is short-lived. */
@@ -100,22 +103,50 @@ export function isHealthPath(pathname) {
   return pathname === HEALTH_PATH;
 }
 
+/** Query parameters whose values are bearer secrets in a link. */
+const SECRET_QUERY_PARAM = /^(token|code|key|secret)$/i;
+
+/** Paths whose second segment is a bearer token. */
+const SECRET_PATH = /^\/(s|audit|team\/join)\/([^/]+)(.*)$/;
+
 /**
  * The URL to show in the request log. Single-fetch requests
  * (e.g. `POST /_.data?index`) are an implementation detail, so they are logged
- * as the route they belong to. Returns the input untouched when it needs no
- * rewrite, so callers can compare identities.
+ * as the route they belong to. Passwords, verification links and public share
+ * tokens are bearer secrets, so their values never reach the access log.
+ * Returns the input untouched when it needs no rewrite, so callers can compare
+ * identities.
  *
  * @param {URL} url
  * @returns {URL}
  */
 export function displayLogUrl(url) {
-  if (!url.pathname.endsWith(".data")) return url;
-
   const display = new URL(url.href);
-  const pathname = display.pathname.slice(0, -".data".length);
-  display.pathname = pathname === "/_" ? "/" : pathname;
-  return display;
+  let changed = false;
+
+  if (display.pathname.endsWith(".data")) {
+    const pathname = display.pathname.slice(0, -".data".length);
+    display.pathname = pathname === "/_" ? "/" : pathname;
+    changed = true;
+  }
+
+  const maskedPath = display.pathname.replace(
+    SECRET_PATH,
+    (_match, prefix, _token, rest) => `/${prefix}/[redacted]${rest}`,
+  );
+  if (maskedPath !== display.pathname) {
+    display.pathname = maskedPath;
+    changed = true;
+  }
+
+  for (const key of Array.from(display.searchParams.keys())) {
+    if (SECRET_QUERY_PARAM.test(key)) {
+      display.searchParams.set(key, "[redacted]");
+      changed = true;
+    }
+  }
+
+  return changed ? display : url;
 }
 
 /**
@@ -232,11 +263,15 @@ export function applyDynamicCacheHeaders(request, response) {
   if (!isSessionDocument(request, response)) return response;
   if (response.status === 204 || response.status === 304) return response;
 
+  const pathname = new URL(request.url).pathname;
+  const sensitive = SENSITIVE_DOCUMENT_PATH.test(pathname);
+  const cookie = request.headers.get("cookie");
+
   const headers = new Headers(response.headers);
   appendVary(headers, "Cookie");
 
-  const cookie = request.headers.get("cookie");
-  if (cookie) headers.set("cache-control", "private, no-store");
+  if (cookie || sensitive) headers.set("cache-control", "private, no-store");
+  if (sensitive) headers.set("referrer-policy", "no-referrer");
 
   return new Response(response.body, {
     status: response.status,

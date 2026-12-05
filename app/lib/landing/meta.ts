@@ -4,11 +4,10 @@
  */
 export const PRODUCT_NAME = "Смета";
 
-export const LANDING_TITLE =
-  "Смета — смета, которую заказчик согласует и оплатит";
+export const LANDING_TITLE = "Смета — смета и КП для ремонта за пять минут";
 
 export const LANDING_DESCRIPTION =
-  "Соберите смету, отправьте заказчику ссылку и получите согласование. PDF, публичная страница, график платежей и учёт оплат. Демо без регистрации, бесплатно — три сметы.";
+  "Смета и КП для ремонта: PDF, ссылка заказчику и учёт оплат. Согласование — на «Про». Демо без регистрации, три сметы бесплатно.";
 
 /** The square product icon doubles as the social preview while no artwork exists. */
 const OG_IMAGE_PATH = "/icons/icon-512.png";

@@ -114,6 +114,26 @@ describe("applyDynamicCacheHeaders", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
 
+  it("never caches a password reset page even without a cookie", () => {
+    const response = applyDynamicCacheHeaders(
+      new Request("http://localhost/reset-password?token=secret"),
+      html(),
+    );
+
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+  });
+
+  it("never caches an email verification page even without a cookie", () => {
+    const response = applyDynamicCacheHeaders(
+      new Request("http://localhost/verify-email?token=secret"),
+      html(),
+    );
+
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+  });
+
   it("returns non-document responses untouched", () => {
     const response = new Response("{}", {
       headers: { "content-type": "application/json" },

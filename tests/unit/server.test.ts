@@ -138,6 +138,34 @@ describe("displayLogUrl", () => {
     );
   });
 
+  it("redacts one-time tokens from the query string", () => {
+    const display = displayLogUrl(
+      new URL("http://localhost/reset-password?token=secret&email=a@b.c"),
+    );
+
+    expect(display.searchParams.get("token")).toBe("[redacted]");
+    expect(display.searchParams.get("email")).toBe("a@b.c");
+    expect(display.href).not.toContain("secret");
+  });
+
+  it("redacts a public share token from the path", () => {
+    expect(
+      displayLogUrl(new URL("http://localhost/s/abc123/pdf")).pathname,
+    ).toBe("/s/[redacted]/pdf");
+    expect(
+      displayLogUrl(new URL("http://localhost/audit/abc123/full")).pathname,
+    ).toBe("/audit/[redacted]/full");
+    expect(
+      displayLogUrl(new URL("http://localhost/team/join/abc123")).pathname,
+    ).toBe("/team/join/[redacted]");
+  });
+
+  it("redacts a token before stripping the single-fetch suffix", () => {
+    expect(
+      displayLogUrl(new URL("http://localhost/s/abc123.data?index")).pathname,
+    ).toBe("/s/[redacted]");
+  });
+
   it("strips exactly one .data suffix from any route", () => {
     fc.assert(
       fc.property(fc.stringMatching(/^\/[a-z]*\.data$/), (pathname) => {
