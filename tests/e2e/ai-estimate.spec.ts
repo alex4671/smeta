@@ -106,3 +106,73 @@ test("builds an AI draft, edits lines and saves it as a draft estimate", async (
     ),
   ).toBeLessThanOrEqual(1);
 });
+
+/**
+ * The real recognizer needs a microphone and Chrome's speech service, so the
+ * test replaces it with a stub that can succeed or fail on demand. The page
+ * must append a transcript and, when the browser refuses the microphone, say
+ * why instead of resetting the button silently.
+ */
+const FAKE_RECOGNITION = `
+  class FakeRecognition {
+    lang = "";
+    interimResults = false;
+    continuous = false;
+    listeners = {};
+
+    addEventListener(type, listener) {
+      (this.listeners[type] ??= []).push(listener);
+    }
+
+    emit(type, event) {
+      for (const listener of this.listeners[type] ?? []) listener(event);
+    }
+
+    start() {
+      if (window.fakeVoiceMode === "error") {
+        queueMicrotask(() => {
+          this.emit("error", { error: "not-allowed" });
+          this.emit("end", {});
+        });
+        return;
+      }
+
+      queueMicrotask(() => {
+        this.emit("result", {
+          resultIndex: 0,
+          results: [
+            {
+              isFinal: true,
+              0: { transcript: "Ремонт квартиры сорок квадратов" },
+            },
+          ],
+        });
+        this.emit("end", {});
+      });
+    }
+
+    stop() {}
+  }
+
+  window.SpeechRecognition = FakeRecognition;
+  window.webkitSpeechRecognition = FakeRecognition;
+`;
+
+test("voice input appends a transcript and explains a denied microphone", async ({
+  page,
+}) => {
+  await signUp(page);
+  await page.addInitScript(FAKE_RECOGNITION);
+  await page.goto("/estimates/ai");
+
+  const description = page.getByLabel("Опишите объект");
+
+  await page.getByRole("button", { name: "Надиктовать" }).click();
+  await expect(description).toHaveValue("Ремонт квартиры сорок квадратов");
+
+  await page.evaluate(() => {
+    (window as unknown as { fakeVoiceMode?: string }).fakeVoiceMode = "error";
+  });
+  await page.getByRole("button", { name: "Надиктовать" }).click();
+  await expect(page.getByRole("alert")).toContainText("Разрешите микрофон");
+});
