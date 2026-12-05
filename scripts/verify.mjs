@@ -31,7 +31,14 @@ const CHECKS = [
 rmSync("build", { recursive: true, force: true });
 
 const started = Date.now();
-const results = await runChecks(CHECKS, { env: { VERIFY_KEEP_BUILD: "1" } });
+// The full gate runs a single E2E shard by default: extra browsers turn
+// correct actions into timing failures (see playwright.config.ts), and a
+// one-shard run is reproducible where three are not. `npm run
+// test:e2e:sharded` keeps the 3-local/2-CI default for a deliberate parallel
+// run; set E2E_SHARDS to override either.
+const results = await runChecks(CHECKS, {
+  env: { VERIFY_KEEP_BUILD: "1", E2E_SHARDS: process.env.E2E_SHARDS ?? "1" },
+});
 const code = report(results);
 
 if (code === 0) {

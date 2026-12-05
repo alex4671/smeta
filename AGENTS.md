@@ -31,10 +31,12 @@ whole gate after every edit:
 - `npm run verify` — the same checks plus Playwright against the production
   build and a real SSR server. The five checks run **concurrently**, so the
   gate waits for the slowest one instead of summing them. E2E builds once and
-  runs as isolated shards (`E2E_SHARDS`, default 3 locally and 2 in CI; each
-  shard gets its own port, SQLite file and artifacts). Run it **once, at the
-  end of the task** (before the commit), not after each edit — it is the
-  slowest check and also writes the commit stamp.
+  runs **one** isolated shard, because extra browsers turn correct actions into
+  timing failures. Opt into more with `E2E_SHARDS` or
+  `npm run test:e2e:sharded` (default 3 locally and 2 in CI); each shard gets
+  its own port, SQLite file and artifacts. Run the gate **once, at the end of
+  the task** (before the commit), not after each edit — it is the slowest check
+  and also writes the commit stamp.
 - `npm run test:e2e -- tests/e2e/<file>.spec.ts` — one flow while debugging.
   `npm run test:e2e:sharded` runs the whole suite the same way `verify` does.
 - `npm run lint:fix` and `npm run format` — mechanical fixes. Config lives in
@@ -49,9 +51,10 @@ Tests live in `tests/unit` (pure logic and properties) and `tests/e2e` (real
 user flows). Never edit `REVIEW.md`, `tests/`, or the gate to make a change
 pass — they judge the change and are read from the base branch.
 
-Commits carry a `Verified:` trailer (or `Verified: none`). Modes live in
-`.verify-gate.json` (`off` → `observe` → `enforce`); enable the hook with
-`npm run hooks:install`. See `docs/agents/verification.md` and
+The commit hook owns the `Verified:` trailer: don't author or edit it. If a
+commit must skip the gate, put `Verification-Skip: <reason>` in the message.
+Modes live in `.verify-gate.json` (`off` → `observe` → `enforce`); enable the
+hook with `npm run hooks:install`. See `docs/agents/verification.md` and
 `docs/agents/reliability-checklist.md`.
 
 ## Parallel tickets

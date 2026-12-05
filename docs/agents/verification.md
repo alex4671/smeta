@@ -51,7 +51,7 @@ from the diff.
 | ----------------------------- | ---------------------------------------------------------------------- | ------- |
 | `git commit` (local)          | `.githooks/pre-commit` → full/fast stamp skip or `npm run verify:fast` | 0–75s   |
 | `git commit` (local)          | `.githooks/commit-msg` → stamp / gate                                  | instant |
-| `npm run verify`              | all five checks concurrently; E2E builds once + 3 isolated shards      | ~6 min  |
+| `npm run verify`              | all five checks concurrently; E2E builds once + 1 isolated shard       | ~6 min  |
 | push to `main` / pull request | `.github/workflows/verify.yml` → `npm run verify`                      | CI      |
 | save a file                   | nothing                                                                | —       |
 
@@ -95,14 +95,16 @@ next agent pays for it on every task.
 
 ## E2E isolation
 
-`npm run verify` builds once and runs the suite as `E2E_SHARDS` isolated
-shards (default 3 locally, 2 in CI). Every shard gets its own port
-(`E2E_PORT + n`), SQLite file (`data/e2e-shard-<n>.db`) and artifact folder
-(`test-results/shard-<n>`), so the cores are used without the single-server
-contention that made extra workers flaky. Sharding is by spec file, not by
-test, so tests inside one file keep their order and database. Override with
-`E2E_SHARDS=2` or `E2E_SHARDS=1`; `npm run test:e2e:sharded` does the same
-without `verify:fast`.
+`npm run verify` builds once and runs the suite as **one** isolated shard:
+more than one browser turns correct actions into timing failures, so the gate
+defaults to a reproducible run. `npm run test:e2e:sharded` runs `E2E_SHARDS`
+shards (default 3 locally, 2 in CI), and `E2E_SHARDS=2` opts the gate in.
+Every shard gets its own port (`E2E_PORT + n`), SQLite file
+(`data/e2e-shard-<n>.db`) and artifact folder (`test-results/shard-<n>`), so
+the cores are used without the single-server contention that made extra
+workers flaky. Sharding is by spec file, not by test, so tests inside one file
+keep their order and database. `npm run test:e2e:sharded` runs the sharded
+suite without `verify:fast`.
 
 Each run has its own `data/e2e.db` by default; `scripts/reset-e2e-db.mjs`
 deletes it before the server migrates, so a dev server on `data/app.db`
@@ -131,11 +133,11 @@ E2E_PORT=3201 E2E_DATABASE_URL=./data/e2e-3201.db npm run test:e2e
 A sharded run uses `E2E_PORT + 0..N-1`, so give each worktree a spaced base
 port (3201, 3211, 3221) rather than neighbouring ones.
 
-| Variable           | Default         | Used by                                             |
-| ------------------ | --------------- | --------------------------------------------------- |
-| `E2E_PORT`         | `3100`          | Playwright `baseURL`, webServer `PORT` and `url`    |
-| `E2E_DATABASE_URL` | `./data/e2e.db` | migration, server (as `DATABASE_URL`) and SQL seeds |
-| `E2E_SHARDS`       | `3` / `2` CI    | how many isolated E2E processes `verify` starts     |
+| Variable           | Default         | Used by                                                   |
+| ------------------ | --------------- | --------------------------------------------------------- |
+| `E2E_PORT`         | `3100`          | Playwright `baseURL`, webServer `PORT` and `url`          |
+| `E2E_DATABASE_URL` | `./data/e2e.db` | migration, server (as `DATABASE_URL`) and SQL seeds       |
+| `E2E_SHARDS`       | `1`             | E2E processes; `verify` uses 1, `test:e2e:sharded` 3/2 CI |
 
 With no env set the defaults keep a normal run isolated: the test database is
 `./data/e2e.db`, never the dev `./data/app.db`. `DATABASE_URL` is still
@@ -169,7 +171,9 @@ This enables both `.githooks/pre-commit` and `.githooks/commit-msg`.
 A passing run writes `.verify/last-run.json`, fingerprinted against the working
 tree. Code, tests and config count; files under `docs/`, `.scratch/` and
 `*.md` are excluded, so a wiki edit after a green run does not force the
-whole gate to run again.
+whole gate to run again. The fingerprint hashes the contents of the non-docs
+tracked and untracked files, not `HEAD`, so committing the verified tree keeps
+the stamp valid; a deleted file still invalidates it.
 
 Escape hatches, in order: run `npm run verify`; or add
 `Verification-Skip: <reason>` to the commit message; or, after two blocks in a

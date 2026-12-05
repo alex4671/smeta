@@ -11,9 +11,13 @@ import { join } from "node:path";
 const DOCUMENTATION_ONLY = /^(?:docs\/|\.scratch\/)|(?:^|\/)\.md$/i;
 
 /**
- * One fingerprint for the tree a verification run covered: HEAD plus every
- * changed or untracked file. `git add` does not invalidate it, because staging
- * changes the index, not the contents; any later edit does.
+ * One fingerprint for the tree a verification run covered: the contents of
+ * every tracked and untracked file that can affect a check.
+ *
+ * It hashes file contents rather than `git rev-parse HEAD`, so committing the
+ * verified tree does not invalidate the stamp, and a docs-only commit keeps it.
+ * A tracked file deleted from the working tree hashes as a sentinel, so the
+ * deletion still invalidates.
  *
  * Shared by the full-verify stamp and the fast stamp so the two cannot drift.
  */
@@ -21,30 +25,30 @@ export function fingerprint(root) {
   const git = (args) =>
     execFileSync("git", args, { cwd: root, maxBuffer: 50 * 1024 * 1024 });
 
-  const hash = createHash("sha256");
-  hash.update(git(["rev-parse", "HEAD"]));
-
-  const changed = new Set([
-    ...git(["diff", "--name-only", "-z", "HEAD"])
-      .toString("utf8")
-      .split(String.fromCharCode(0))
-      .filter(Boolean),
+  const files = new Set([
+    ...git(["ls-files", "-z"]).toString("utf8").split("\0"),
     ...git(["ls-files", "--others", "--exclude-standard", "-z"])
       .toString("utf8")
-      .split(String.fromCharCode(0))
-      .filter(Boolean),
+      .split("\0"),
   ]);
 
-  for (const file of [...changed]
-    .filter((entry) => !DOCUMENTATION_ONLY.test(entry))
+  const hash = createHash("sha256");
+
+  for (const file of [...files]
+    .filter((entry) => entry && !DOCUMENTATION_ONLY.test(entry))
     .toSorted()) {
     hash.update(file);
+    hash.update(String.fromCharCode(0));
+
     const full = join(root, file);
-    hash.update(
-      existsSync(full)
-        ? readFileSync(full)
-        : String.fromCharCode(0) + "deleted",
-    );
+
+    if (existsSync(full)) {
+      hash.update(readFileSync(full));
+    } else {
+      hash.update(String.fromCharCode(0) + "deleted");
+    }
+
+    hash.update(String.fromCharCode(0));
   }
 
   return hash.digest("hex");
