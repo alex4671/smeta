@@ -9,7 +9,7 @@
 | Слой        | Факт                                                                                                                                                                                  |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Framework   | React Router 8.5.3, framework mode, `ssr: true` (`react-router.config.ts`), файловые маршруты через `flatRoutes()` (`app/routes.ts`)                                                  |
-| UI          | React 19.3.1, Mantine 9.8.2 (`@mantine/core`, `@mantine/notifications`), `@tabler/icons-react` 3.53.0                                                                                 |
+| UI          | React 19.3.1, Mantine 10.0.0-alpha.0 (`@mantine/core`, `@mantine/notifications`), `@tabler/icons-react` 3.53.0                                                                        |
 | Язык        | TypeScript 7.0.2, strict, `verbatimModuleSyntax`, алиасы `~/*` → `./app/*`, `@emails/*` → `./emails/*`                                                                                |
 | Сборка      | Vite 8.4.0 + `@react-router/dev` + React Compiler; `npm run build` → `build/client`, `build/server`                                                                                   |
 | Прод-сервер | `server.js` → `srvx.serve` с `trustProxy: true`; middleware из `server/app.js`: статика `/assets/*` (immutable, 1 год), прочие файлы `build/client` (1 час), лог, gzip для SSR/данных |

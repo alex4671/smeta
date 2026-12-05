@@ -7,7 +7,7 @@ html.js .no-script-fallback {
   --mantine-font-family-headings: "Figtree Variable", sans-serif;
 
   @mixin light-root {
-    --mantine-color-body: oklch(98.7% 0.022 95.277);
+    /* --mantine-color-body: oklch(98.7% 0.022 95.277); */
     --mantine-color-placeholder: var(--mantine-color-dimmed);
     --mantine-color-dimmed: var(--mantine-color-gray-6);
 

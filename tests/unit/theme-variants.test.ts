@@ -24,13 +24,16 @@ describe("theme colors", () => {
     expect(malformed).toEqual([]);
   });
 
-  it("maps the adaptive primary to black in light and white in dark", () => {
-    const adaptive = theme.colors.adaptive;
+  it("maps the brand primary to its light and dark palettes", () => {
+    const brand = theme.colors.brand;
 
-    expect(theme.primaryColor).toBe("adaptive");
-    expect(isVirtualColor(adaptive)).toBe(true);
-    if (!isVirtualColor(adaptive)) return;
-    expect(adaptive.light).toBe("black");
-    expect(adaptive.dark).toBe("white");
+    expect(theme.primaryColor).toBe("brand");
+    expect(theme.primaryShade).toEqual({ light: 8, dark: 7 });
+    expect(isVirtualColor(brand)).toBe(true);
+    if (!isVirtualColor(brand)) return;
+    expect(brand.light).toBe("brand-light");
+    expect(brand.dark).toBe("brand-dark");
+    expect(theme.colors["brand-light"]).toHaveLength(10);
+    expect(theme.colors["brand-dark"]).toHaveLength(10);
   });
 });

@@ -4,7 +4,6 @@ import {
   Button,
   Card,
   Checkbox,
-  colorsTuple,
   createTheme,
   Drawer,
   Input,
@@ -23,7 +22,7 @@ import {
 } from "@mantine/core";
 
 import switchClasses from "./Switch.module.css";
-import { colorOverride } from "./colors";
+import { brandDark, brandLight } from "./colors";
 
 /**
  * `adaptive` is a virtual color: every shade Mantine derives from it is the
@@ -69,9 +68,13 @@ export const theme = createTheme({
   fontFamily: '"Figtree Variable", sans-serif',
   headings: { fontFamily: '"Figtree Variable", sans-serif' },
   colors: {
-    ...colorOverride,
-    white: colorsTuple("#FFFFFF"),
-    black: colorsTuple("#000000"),
+    "brand-light": brandLight,
+    "brand-dark": brandDark,
+    brand: virtualColor({
+      name: "brand",
+      dark: "brand-dark",
+      light: "brand-light",
+    }),
     adaptive: virtualColor({
       name: "adaptive",
       dark: "white",
@@ -83,8 +86,8 @@ export const theme = createTheme({
       light: "white",
     }),
   },
-  primaryShade: { light: 6, dark: 7 },
-  primaryColor: "adaptive",
+  primaryShade: { light: 8, dark: 7 },
+  primaryColor: "brand",
   cursorType: "pointer",
 
   autoContrast: true,

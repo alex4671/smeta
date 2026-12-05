@@ -44,6 +44,12 @@
       "rules": {
         "import/no-named-as-default-member": "off"
       }
+    },
+    {
+      "files": [".agents/skills/**"],
+      "rules": {
+        "unicorn/consistent-function-scoping": "off"
+      }
     }
   ],
   "ignorePatterns": [

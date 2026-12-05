@@ -1,6 +1,6 @@
 # AGENTS.md
 
-React Router **8** framework mode (SSR), file-system routes, Mantine 9, React 19,
+React Router **8** framework mode (SSR), file-system routes, Mantine 10, React 19,
 TypeScript. Load `.agents/skills/react-router/SKILL.md` before writing React
 Router APIs; it identifies the mode and points at the matching reference.
 

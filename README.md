@@ -5,7 +5,7 @@
 без регистрации. Бесплатный тариф — до трёх смет; «Смета» за 1 990 ₽/мес снимает
 лимит, убирает подпись сервиса и включает логотип.
 
-Стек: React Router 8 (framework mode, SSR), React 19, Mantine 9, TypeScript,
+Стек: React Router 8 (framework mode, SSR), React 19, Mantine 10, TypeScript,
 SQLite через Drizzle и Better Auth.
 
 ## Локальный запуск

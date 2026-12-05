@@ -16,7 +16,6 @@ import {
   mantineHtmlProps,
   Text,
   Title,
-  v8CssVariablesResolver,
 } from "@mantine/core";
 import { Notifications } from "@mantine/notifications";
 import {
@@ -182,10 +181,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        <MantineProvider
-          theme={theme}
-          cssVariablesResolver={v8CssVariablesResolver}
-        >
+        <MantineProvider theme={theme}>
           {children}
           <Notifications position="top-center" />
         </MantineProvider>

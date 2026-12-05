@@ -9,7 +9,7 @@
 
 - React Router 8 framework mode с SSR (`react-router.config.ts`, `server.js`),
   файловые маршруты через `flatRoutes()`.
-- Mantine 9, тема и токены в `app/styles/`.
+- Mantine 10, тема и токены в `app/styles/`.
 - Better Auth: email/пароль, Яндекс OAuth, подтверждение почты, сброс пароля,
   сессии, смена почты и пароля, удаление аккаунта.
 - Биллинг ЮKassa: каталог планов, checkout, вебхуки, продления, dunning,
