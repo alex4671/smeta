@@ -271,7 +271,9 @@ export function applyDynamicCacheHeaders(request, response) {
   appendVary(headers, "Cookie");
 
   if (cookie || sensitive) headers.set("cache-control", "private, no-store");
-  if (sensitive) headers.set("referrer-policy", "no-referrer");
+  // Same-origin keeps the token out of cross-origin Referer headers while
+  // preserving the Origin header a plain form POST needs for the CSRF check.
+  if (sensitive) headers.set("referrer-policy", "same-origin");
 
   return new Response(response.body, {
     status: response.status,

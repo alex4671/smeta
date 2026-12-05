@@ -121,7 +121,7 @@ describe("applyDynamicCacheHeaders", () => {
     );
 
     expect(response.headers.get("cache-control")).toBe("private, no-store");
-    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(response.headers.get("referrer-policy")).toBe("same-origin");
   });
 
   it("never caches an email verification page even without a cookie", () => {
@@ -131,7 +131,7 @@ describe("applyDynamicCacheHeaders", () => {
     );
 
     expect(response.headers.get("cache-control")).toBe("private, no-store");
-    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(response.headers.get("referrer-policy")).toBe("same-origin");
   });
 
   it("returns non-document responses untouched", () => {
