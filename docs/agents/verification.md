@@ -100,11 +100,13 @@ more than one browser turns correct actions into timing failures, so the gate
 defaults to a reproducible run. `npm run test:e2e:sharded` runs `E2E_SHARDS`
 shards (default 3 locally, 2 in CI), and `E2E_SHARDS=2` opts the gate in.
 Every shard gets its own port (`E2E_PORT + n`), SQLite file
-(`data/e2e-shard-<n>.db`) and artifact folder (`test-results/shard-<n>`), so
-the cores are used without the single-server contention that made extra
-workers flaky. Sharding is by spec file, not by test, so tests inside one file
-keep their order and database. `npm run test:e2e:sharded` runs the sharded
-suite without `verify:fast`.
+(`data/e2e-<port>-shard-<n>.db`) and artifact folder
+(`test-results/port-<basePort>/shard-<n>`); HTML reports go to
+`playwright-report/port-<basePort>/shard-<n>`. The port in the names keeps two
+gates on one checkout from resetting or locking each other's files; `build/`
+is still shared, so two full gates must not run at once. Sharding is by spec
+file, not by test, so tests inside one file keep their order and database.
+`npm run test:e2e:sharded` runs the sharded suite without `verify:fast`.
 
 Each run has its own `data/e2e.db` by default; `scripts/reset-e2e-db.mjs`
 deletes it before the server migrates, so a dev server on `data/app.db`

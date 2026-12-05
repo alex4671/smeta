@@ -81,6 +81,31 @@ describe("verification fingerprint", () => {
     expect(fingerprint(root)).toBe(before);
   });
 
+  it("ignores a commit-local temporary index", () => {
+    writeFileSync(join(root, "old.ts"), "export const old = true;\n");
+    git("add", ".");
+    commit("Add two files");
+    git("mv", "old.ts", "new.ts");
+
+    const before = fingerprint(root);
+    const temporaryIndex = join(root, ".git", "commit-index");
+
+    // What `git commit -- <paths>` does: build an index from HEAD, which
+    // still carries the pre-rename path and hides the staged rename.
+    execFileSync("git", ["read-tree", "HEAD"], {
+      cwd: root,
+      env: { ...GIT_ENV, GIT_INDEX_FILE: temporaryIndex },
+    });
+
+    process.env.GIT_INDEX_FILE = temporaryIndex;
+
+    try {
+      expect(fingerprint(root)).toBe(before);
+    } finally {
+      delete process.env.GIT_INDEX_FILE;
+    }
+  });
+
   it("changes when a tracked code file is deleted", () => {
     git("add", "app.ts");
     commit("Add code");
