@@ -20,7 +20,7 @@ test("landing sells the money cycle without auth", async ({ page }) => {
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: /согласует и оплатит/i,
+      name: /Смета и КП для ремонта/i,
     }),
   ).toBeVisible();
   await expect(
