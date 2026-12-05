@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Checkbox,
+  colorsTuple,
   createTheme,
   Drawer,
   Input,
@@ -70,6 +71,12 @@ export const theme = createTheme({
   colors: {
     "brand-light": brandLight,
     "brand-dark": brandDark,
+    // `adaptive` and `reverse` below point at these two palettes. Mantine
+    // resolves a virtual color through `theme.colors`, so without an entry
+    // here it generates no `--mantine-color-adaptive-*` variables and every
+    // inverted surface (toasts, checkbox ticks) silently loses its fill.
+    white: colorsTuple("#FFFFFF"),
+    black: colorsTuple("#000000"),
     brand: virtualColor({
       name: "brand",
       dark: "brand-dark",

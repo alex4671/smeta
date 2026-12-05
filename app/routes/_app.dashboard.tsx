@@ -1,5 +1,4 @@
-import { Button, Container, Paper, Stack, Text, Title } from "@mantine/core";
-import { Form, Link, useNavigation } from "react-router";
+import { Container, Stack, Text, Title } from "@mantine/core";
 
 import type { Route } from "./+types/_app.dashboard";
 import { Notification } from "~/components/Notification";
@@ -12,11 +11,9 @@ import { requireUser } from "~/lib/auth/session.server";
 import { workspaceFor } from "~/lib/team/workspace-context.server";
 import { accountVerificationPhase } from "~/lib/auth/verification-phase";
 import { emailVerificationRequired } from "~/lib/auth/verification-policy.server";
-import { getEntitlements } from "~/lib/billing/entitlement.server";
 import { getOnboardingStatus } from "~/lib/onboarding/onboarding.server";
 import { getMoneyOverview } from "~/lib/payments/payments.server";
 import { formatRub } from "~/lib/utils/money";
-import { isSubmittingTo } from "~/lib/utils/forms";
 
 export function meta() {
   return [
@@ -26,17 +23,15 @@ export function meta() {
 }
 
 /**
- * Entitlement is decided on the server, so the Pro link is rendered only when
- * the user is actually entitled. A free user gets the upgrade call to action
- * instead.
+ * The dashboard is a summary: money is gated by the workspace role, and the
+ * verification phase is decided on the server so the notice matches the
+ * account page.
  */
 export async function loader({ context }: Route.LoaderArgs) {
   const user = requireUser(context);
   const workspace = workspaceFor(context, user.id);
   const canViewMoney = workspace.permissions.money;
-  const canManageSettings = workspace.permissions.settings;
-  const [entitlements, onboarding, money] = await Promise.all([
-    getEntitlements(user.id),
+  const [onboarding, money] = await Promise.all([
     getOnboardingStatus(user.id),
     canViewMoney
       ? getMoneyOverview(user.id)
@@ -55,8 +50,6 @@ export async function loader({ context }: Route.LoaderArgs) {
 
   return {
     canViewMoney,
-    canManageSettings,
-    pro: entitlements.features.proWorkspace,
     onboarding,
     money: {
       receivedLabel: formatRub(money.totals.receivedMinor),
@@ -81,97 +74,25 @@ export async function loader({ context }: Route.LoaderArgs) {
 
 export default function Dashboard({ loaderData }: Route.ComponentProps) {
   const user = useUser();
-  const navigation = useNavigation();
-  const isSigningOut = isSubmittingTo(navigation, "/api/logout");
 
   return (
     <Container size="lg" py={{ base: "xl", sm: 80 }}>
       <Stack gap="lg">
-        <Paper p="xl" radius="md" w={420} maw="100%">
-          <Stack gap="md">
-            <Stack gap={4}>
-              <Title order={1} size="h3">
-                Добро пожаловать, {user.name || "Аноним"}
-              </Title>
-              <Text c="dimmed">Вы вошли в панель управления.</Text>
-            </Stack>
+        <Stack gap={2}>
+          <Title order={1} size="h3">
+            Добро пожаловать, {user.name || "Аноним"}
+          </Title>
+          <Text c="dimmed">{user.email}</Text>
+        </Stack>
 
-            {loaderData.verification !== "verified" ? (
-              <Notification
-                type="warning"
-                title="Почта не подтверждена"
-                message="Подтвердите адрес электронной почты, чтобы сохранить возможность восстановления аккаунта."
-                link={{ to: "/account", label: "Подтвердить почту" }}
-              />
-            ) : null}
-
-            <Stack gap={2}>
-              <Text size="sm" c="dimmed">
-                Электронная почта
-              </Text>
-              <Text fw={500}>{user.email}</Text>
-            </Stack>
-
-            <Stack gap="sm">
-              <Button component={Link} to="/estimates" fullWidth>
-                Сметы
-              </Button>
-              {loaderData.canManageSettings ? (
-                <>
-                  <Button
-                    component={Link}
-                    to="/profile"
-                    variant="default"
-                    fullWidth
-                  >
-                    Профиль исполнителя
-                  </Button>
-                  <Button
-                    component={Link}
-                    to="/billing"
-                    variant="default"
-                    fullWidth
-                  >
-                    Оплата
-                  </Button>
-                  {loaderData.pro ? (
-                    <Button
-                      component={Link}
-                      to="/pro"
-                      variant="light"
-                      fullWidth
-                    >
-                      Рабочее пространство Про
-                    </Button>
-                  ) : (
-                    <Button component={Link} to="/billing" fullWidth>
-                      Перейти на Про
-                    </Button>
-                  )}
-                  <Button
-                    component={Link}
-                    to="/account"
-                    variant="default"
-                    fullWidth
-                  >
-                    Настройки аккаунта
-                  </Button>
-                </>
-              ) : null}
-              <Form action="/api/logout" method="post">
-                <Button
-                  type="submit"
-                  variant="light"
-                  color="red"
-                  fullWidth
-                  loading={isSigningOut}
-                >
-                  Выйти
-                </Button>
-              </Form>
-            </Stack>
-          </Stack>
-        </Paper>
+        {loaderData.verification !== "verified" ? (
+          <Notification
+            type="warning"
+            title="Почта не подтверждена"
+            message="Подтвердите адрес электронной почты, чтобы сохранить возможность восстановления аккаунта."
+            link={{ to: "/account", label: "Подтвердить почту" }}
+          />
+        ) : null}
 
         {loaderData.canViewMoney ? (
           <MoneyOverview money={loaderData.money} />

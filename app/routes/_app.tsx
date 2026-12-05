@@ -1,15 +1,24 @@
 import {
+  ActionIcon,
   Anchor,
   Box,
   Button,
   Container,
+  Divider,
   Group,
   Paper,
+  Scroller,
   Stack,
   Text,
   Title,
+  Tooltip,
 } from "@mantine/core";
-import { Link, Outlet } from "react-router";
+import IconCreditCard from "@tabler/icons-react/icons/IconCreditCard";
+import IconLogout from "@tabler/icons-react/icons/IconLogout";
+import IconSettings from "@tabler/icons-react/icons/IconSettings";
+import IconSparkles from "@tabler/icons-react/icons/IconSparkles";
+import IconUser from "@tabler/icons-react/icons/IconUser";
+import { Form, Link, Outlet, useNavigation } from "react-router";
 
 import type { Route } from "./+types/_app";
 import { SiteFooter } from "../components/SiteFooter";
@@ -29,6 +38,7 @@ import { ensureNotificationScheduler } from "../lib/notifications/scheduler.serv
 import { ensurePriceImportScheduler } from "../lib/price-list/import-scheduler.server";
 import { ensurePriceIndexScheduler } from "../lib/price-index/scheduler.server";
 import { getErrorDetails } from "../lib/utils/errors";
+import { isSubmittingTo } from "../lib/utils/forms";
 
 /**
  * Authenticated application shell. Every route nested under `_app` inherits
@@ -75,6 +85,8 @@ export function loader({ context }: Route.LoaderArgs) {
  */
 export default function AppLayout({ loaderData }: Route.ComponentProps) {
   const { workspace } = loaderData;
+  const navigation = useNavigation();
+  const isSigningOut = isSubmittingTo(navigation, "/api/logout");
   const canManageTeam = workspace.permissions.team;
   const canManageSettings = workspace.permissions.settings;
   const seesPriceList = workspace.permissions.priceList !== "none";
@@ -89,7 +101,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         }}
       >
         <Container size="xl">
-          <Group justify="space-between" gap="md" wrap="wrap" py="xs">
+          <Group gap="md" wrap="wrap" py="xs">
             <Anchor
               component={Link}
               to="/dashboard"
@@ -99,141 +111,240 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                 display: "flex",
                 alignItems: "center",
               }}
+              visibleFrom="sm"
             >
               Смета
             </Anchor>
-            <Group gap="md" wrap="wrap">
+            <Anchor
+              component={Link}
+              to="/dashboard"
+              fw={700}
+              style={{
+                minHeight: 44,
+                display: "flex",
+                alignItems: "center",
+              }}
+              hiddenFrom="sm"
+            >
+              С
+            </Anchor>
+            <Divider orientation="vertical" size="md" />
+            <Scroller style={{ flex: 1 }}>
+              <Group gap="md" wrap="nowrap">
+                <Anchor
+                  component={Link}
+                  to="/estimates"
+                  fw={500}
+                  style={{
+                    minHeight: 44,
+                    display: "flex",
+                    alignItems: "center",
+                  }}
+                >
+                  Сметы
+                </Anchor>
+                {canManageSettings ? (
+                  <Anchor
+                    component={Link}
+                    to="/sales"
+                    fw={500}
+                    style={{
+                      minHeight: 44,
+                      display: "flex",
+                      alignItems: "center",
+                    }}
+                  >
+                    Продажи
+                  </Anchor>
+                ) : null}
+                <Anchor
+                  component={Link}
+                  to="/clients"
+                  fw={500}
+                  style={{
+                    minHeight: 44,
+                    display: "flex",
+                    alignItems: "center",
+                  }}
+                >
+                  Клиенты
+                </Anchor>
+                <Anchor
+                  component={Link}
+                  to="/objects"
+                  fw={500}
+                  style={{
+                    minHeight: 44,
+                    display: "flex",
+                    alignItems: "center",
+                  }}
+                >
+                  Объекты
+                </Anchor>
+                {seesPriceList ? (
+                  <Anchor
+                    component={Link}
+                    to="/price-list"
+                    fw={500}
+                    style={{
+                      minHeight: 44,
+                      display: "flex",
+                      alignItems: "center",
+                    }}
+                  >
+                    Прайс-лист
+                  </Anchor>
+                ) : null}
+                <Anchor
+                  component={Link}
+                  to="/audit"
+                  fw={500}
+                  style={{
+                    minHeight: 44,
+                    display: "flex",
+                    alignItems: "center",
+                  }}
+                >
+                  Проверка
+                </Anchor>
+                {canManageTeam ? (
+                  <>
+                    <Anchor
+                      component={Link}
+                      to="/brigade"
+                      fw={500}
+                      style={{
+                        minHeight: 44,
+                        display: "flex",
+                        alignItems: "center",
+                      }}
+                    >
+                      Страница
+                    </Anchor>
+                    <Anchor
+                      component={Link}
+                      to="/team"
+                      fw={500}
+                      style={{
+                        minHeight: 44,
+                        display: "flex",
+                        alignItems: "center",
+                      }}
+                    >
+                      Команда
+                    </Anchor>
+                    <Anchor
+                      component={Link}
+                      to="/invite"
+                      fw={500}
+                      style={{
+                        minHeight: 44,
+                        display: "flex",
+                        alignItems: "center",
+                      }}
+                    >
+                      Пригласить
+                    </Anchor>
+                  </>
+                ) : (
+                  <Text
+                    size="xs"
+                    c="dimmed"
+                    data-testid="workspace-role"
+                    style={{
+                      minHeight: 44,
+                      display: "flex",
+                      alignItems: "center",
+                    }}
+                  >
+                    {workspace.roleLabel}
+                  </Text>
+                )}
+                {canManageSettings ? (
+                  <Anchor
+                    component={Link}
+                    to="/integrations"
+                    fw={500}
+                    style={{
+                      minHeight: 44,
+                      display: "flex",
+                      alignItems: "center",
+                    }}
+                  >
+                    Интеграции
+                  </Anchor>
+                ) : null}
+              </Group>
+            </Scroller>
+            <Group
+              gap={2}
+              wrap="nowrap"
+              justify="flex-end"
+              w={{ base: "100%", sm: "auto" }}
+            >
               {canManageSettings ? (
-                <Anchor
-                  component={Link}
-                  to="/sales"
-                  fw={500}
-                  style={{
-                    minHeight: 44,
-                    display: "flex",
-                    alignItems: "center",
-                  }}
-                >
-                  Продажи
-                </Anchor>
-              ) : null}
-              <Anchor
-                component={Link}
-                to="/clients"
-                fw={500}
-                style={{
-                  minHeight: 44,
-                  display: "flex",
-                  alignItems: "center",
-                }}
-              >
-                Клиенты
-              </Anchor>
-              <Anchor
-                component={Link}
-                to="/objects"
-                fw={500}
-                style={{
-                  minHeight: 44,
-                  display: "flex",
-                  alignItems: "center",
-                }}
-              >
-                Объекты
-              </Anchor>
-              {seesPriceList ? (
-                <Anchor
-                  component={Link}
-                  to="/price-list"
-                  fw={500}
-                  style={{
-                    minHeight: 44,
-                    display: "flex",
-                    alignItems: "center",
-                  }}
-                >
-                  Прайс-лист
-                </Anchor>
-              ) : null}
-              <Anchor
-                component={Link}
-                to="/audit"
-                fw={500}
-                style={{
-                  minHeight: 44,
-                  display: "flex",
-                  alignItems: "center",
-                }}
-              >
-                Проверка
-              </Anchor>
-              {canManageTeam ? (
                 <>
-                  <Anchor
-                    component={Link}
-                    to="/brigade"
-                    fw={500}
-                    style={{
-                      minHeight: 44,
-                      display: "flex",
-                      alignItems: "center",
-                    }}
-                  >
-                    Страница
-                  </Anchor>
-                  <Anchor
-                    component={Link}
-                    to="/team"
-                    fw={500}
-                    style={{
-                      minHeight: 44,
-                      display: "flex",
-                      alignItems: "center",
-                    }}
-                  >
-                    Команда
-                  </Anchor>
-                  <Anchor
-                    component={Link}
-                    to="/invite"
-                    fw={500}
-                    style={{
-                      minHeight: 44,
-                      display: "flex",
-                      alignItems: "center",
-                    }}
-                  >
-                    Пригласить
-                  </Anchor>
+                  <Tooltip label="Профиль исполнителя">
+                    <ActionIcon
+                      component={Link}
+                      to="/profile"
+                      aria-label="Профиль исполнителя"
+                      variant="subtle"
+                      size="lg"
+                    >
+                      <IconUser size={20} stroke={1.75} />
+                    </ActionIcon>
+                  </Tooltip>
+                  <Tooltip label="Оплата">
+                    <ActionIcon
+                      component={Link}
+                      to="/billing"
+                      aria-label="Оплата"
+                      variant="subtle"
+                      size="lg"
+                    >
+                      <IconCreditCard size={20} stroke={1.75} />
+                    </ActionIcon>
+                  </Tooltip>
+                  <Tooltip label="Тариф Про">
+                    <ActionIcon
+                      component={Link}
+                      to="/pro"
+                      aria-label="Тариф Про"
+                      variant="subtle"
+                      size="lg"
+                    >
+                      <IconSparkles size={20} stroke={1.75} />
+                    </ActionIcon>
+                  </Tooltip>
+                  <Tooltip label="Настройки аккаунта">
+                    <ActionIcon
+                      component={Link}
+                      to="/account"
+                      aria-label="Настройки аккаунта"
+                      variant="subtle"
+                      size="lg"
+                    >
+                      <IconSettings size={20} stroke={1.75} />
+                    </ActionIcon>
+                  </Tooltip>
+                  <Divider orientation="vertical" my={8} />
                 </>
-              ) : (
-                <Text
-                  size="xs"
-                  c="dimmed"
-                  data-testid="workspace-role"
-                  style={{
-                    minHeight: 44,
-                    display: "flex",
-                    alignItems: "center",
-                  }}
-                >
-                  {workspace.roleLabel}
-                </Text>
-              )}
-              {canManageSettings ? (
-                <Anchor
-                  component={Link}
-                  to="/integrations"
-                  fw={500}
-                  style={{
-                    minHeight: 44,
-                    display: "flex",
-                    alignItems: "center",
-                  }}
-                >
-                  Интеграции
-                </Anchor>
               ) : null}
+              <Form action="/api/logout" method="post">
+                <Tooltip label="Выйти">
+                  <ActionIcon
+                    type="submit"
+                    aria-label="Выйти"
+                    variant="subtle"
+                    color="red"
+                    size="lg"
+                    loading={isSigningOut}
+                  >
+                    <IconLogout size={20} stroke={1.75} />
+                  </ActionIcon>
+                </Tooltip>
+              </Form>
             </Group>
           </Group>
         </Container>
