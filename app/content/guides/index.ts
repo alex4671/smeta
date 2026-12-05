@@ -9,6 +9,7 @@ import { smetaVExcel } from "./smeta-v-excel";
 import { sostavitSmetu } from "./sostavit-smetu";
 import { sravnenieProgramm } from "./sravnenie-programm-dlya-smet";
 import type { Guide } from "./types";
+import { WORK_GUIDES } from "./works";
 
 /**
  * Every public guide, in the order a reader should meet them. The sitemap and
@@ -23,6 +24,7 @@ export const GUIDES: readonly Guide[] = [
   aktVypolnennyhRabot,
   dogovorPodryada,
   smetaNaRemont,
+  ...WORK_GUIDES,
   dlyaBrigad,
   sostavitSmetu,
   sravnenieProgramm,
