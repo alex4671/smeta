@@ -1,0 +1,204 @@
+/*
+ * The warm editorial look of the landing, scoped to the public marketing
+ * surfaces. The landing has its own copy of these tokens because it also owns
+ * the hero; everything else shares this sheet so a guide, the price index,
+ * legal pages and the audit lead magnet cannot drift away from it.
+ */
+
+.marketing-root {
+  --a-paper: #f3efe6;
+  --a-surface: #fffdf7;
+  --a-ink: #17202d;
+  --a-muted: #616a77;
+  --a-line: rgb(23 32 45 / 16%);
+  --a-deep: #24463c;
+  --a-warm: #8b3f4d;
+  --a-green: #1f6f4a;
+
+  --mantine-color-body: var(--a-surface);
+  --mantine-color-text: var(--a-ink);
+  --mantine-color-bright: var(--a-ink);
+  --mantine-color-dimmed: var(--a-muted);
+  --mantine-color-default: var(--a-surface);
+  --mantine-color-default-hover: var(--a-paper);
+  --mantine-color-default-color: var(--a-ink);
+  --mantine-color-default-border: var(--a-line);
+  --mantine-color-placeholder: var(--a-muted);
+  --mantine-radius-xs: 0;
+  --mantine-radius-sm: 0;
+  --mantine-radius-md: 0;
+  --mantine-radius-lg: 0;
+  --mantine-radius-xl: 0;
+  --mantine-radius-default: 0;
+
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--a-paper);
+  color: var(--a-ink);
+  color-scheme: light;
+  font-family: "Figtree Variable", sans-serif;
+}
+
+.marketing-root ::selection {
+  background: rgb(139 63 77 / 18%);
+}
+
+.marketing-root :where(h1, h2, h3, h4, h5, h6) {
+  color: var(--a-ink);
+}
+
+.marketing-root .mantine-Title-root {
+  color: var(--a-ink);
+  letter-spacing: -0.035em;
+}
+
+.marketing-root .mantine-Text-root {
+  color: inherit;
+}
+
+.marketing-root .mantine-Anchor-root {
+  color: var(--a-ink);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.marketing-root .mantine-Anchor-root:hover {
+  color: var(--a-deep);
+}
+
+.marketing-root .mantine-Divider-root {
+  border-color: var(--a-line);
+}
+
+/* Buttons: ink filled, square, and the same pine hover as the landing. */
+
+.marketing-root .mantine-Button-root {
+  border-radius: 0 !important;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.marketing-root .mantine-Button-root:not([data-variant]),
+.marketing-root .mantine-Button-root[data-variant="filled"] {
+  --button-bg: var(--a-ink) !important;
+  --button-hover: var(--a-deep) !important;
+  --button-color: #fff !important;
+  --button-bd: 1px solid var(--a-ink) !important;
+}
+
+.marketing-root .mantine-Button-root[data-variant="default"] {
+  --button-bg: transparent !important;
+  --button-hover: rgb(23 32 45 / 6%) !important;
+  --button-color: var(--a-ink) !important;
+  --button-bd: 1px solid var(--a-line) !important;
+}
+
+.marketing-root .mantine-Button-root[data-variant="outline"] {
+  --button-bg: transparent !important;
+  --button-hover: rgb(23 32 45 / 6%) !important;
+  --button-color: var(--a-ink) !important;
+  --button-bd: 1px solid var(--a-ink) !important;
+}
+
+.marketing-root .mantine-Button-root[data-variant="light"] {
+  --button-bg: var(--a-surface) !important;
+  --button-hover: var(--a-paper) !important;
+  --button-color: var(--a-ink) !important;
+  --button-bd: 1px solid var(--a-line) !important;
+}
+
+.marketing-root .mantine-Button-root[data-variant="subtle"] {
+  --button-bg: transparent !important;
+  --button-hover: rgb(23 32 45 / 6%) !important;
+  --button-color: var(--a-ink) !important;
+}
+
+/* Paper surfaces read as sheets of the same paper, never as rounded cards. */
+
+.marketing-root .mantine-Paper-root,
+.marketing-root .mantine-Card-root {
+  border-radius: 0 !important;
+  background: var(--a-surface) !important;
+  border-color: var(--a-line) !important;
+  box-shadow: none !important;
+}
+
+.marketing-root .mantine-Badge-root {
+  border-radius: 0 !important;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.marketing-root .mantine-Alert-root {
+  border: 1px solid var(--a-line);
+  border-left: 3px solid var(--a-warm);
+  border-radius: 0 !important;
+  background: var(--a-surface) !important;
+  color: var(--a-ink) !important;
+}
+
+.marketing-root .mantine-Alert-title {
+  color: var(--a-ink) !important;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.marketing-root .mantine-Alert-message {
+  color: var(--a-muted) !important;
+}
+
+.marketing-root .mantine-Input-input,
+.marketing-root .mantine-Textarea-input,
+.marketing-root .mantine-TextInput-input,
+.marketing-root .mantine-PasswordInput-input,
+.marketing-root .mantine-NumberInput-input,
+.marketing-root .mantine-Select-input,
+.marketing-root .mantine-NativeSelect-input {
+  --input-bg: var(--a-surface);
+  --input-bd-focus: 1px solid var(--a-ink);
+
+  border-color: var(--a-line) !important;
+  border-radius: 0 !important;
+  background: var(--a-surface) !important;
+  color: var(--a-ink) !important;
+}
+
+.marketing-root .mantine-InputWrapper-label {
+  color: var(--a-ink);
+  font-weight: 600;
+}
+
+.marketing-root .mantine-InputWrapper-description {
+  color: var(--a-muted);
+}
+
+.marketing-root .mantine-List-item {
+  color: var(--a-ink);
+}
+
+.marketing-root .mantine-List-item::marker {
+  color: var(--a-warm);
+}
+
+.marketing-root .mantine-Table-table {
+  border-radius: 0;
+}
+
+.marketing-root .mantine-Table-th {
+  color: var(--a-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.marketing-root .mantine-Table-td {
+  color: var(--a-ink);
+}
+
+.marketing-root .mantine-Accordion-item {
+  border-radius: 0;
+}

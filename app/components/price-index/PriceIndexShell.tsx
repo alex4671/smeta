@@ -1,18 +1,9 @@
-import {
-  Alert,
-  Anchor,
-  Box,
-  Button,
-  Container,
-  Group,
-  Paper,
-  Stack,
-  Text,
-  Title,
-} from "@mantine/core";
+import { Button, Container, Title } from "@mantine/core";
+import IconArrowUpRight from "@tabler/icons-react/icons/IconArrowUpRight";
 import { Link } from "react-router";
 
-import { SiteFooter } from "../SiteFooter";
+import { MarketingShell } from "../marketing/MarketingShell";
+import classes from "./PriceIndexShell.module.css";
 
 /**
  * The public shell of the price index. It has no session, no app chrome and no
@@ -29,62 +20,79 @@ export function PriceIndexShell({
   children: React.ReactNode;
 }) {
   return (
-    <Box
-      style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}
-    >
-      <Container size="md" py={{ base: "lg", sm: 48 }} style={{ flex: 1 }}>
-        <Stack gap="lg">
-          <Anchor component={Link} to="/" fw={700}>
-            Смета
-          </Anchor>
-          <Stack gap="xs">
-            <Title order={1} size="h2" style={{ textWrap: "balance" }}>
+    <MarketingShell>
+      <article>
+        <header className={classes.hero}>
+          <Container size="lg">
+            <nav className={classes.breadcrumbs} aria-label="Хлебные крошки">
+              <Link to="/">Смета</Link>
+              <span className={classes.crumbArrow}>→</span>
+              <Link to="/ceny">Индекс цен</Link>
+            </nav>
+
+            <div className={classes.eyebrow}>
+              Индекс цен · обезличенные прайсы
+            </div>
+
+            <Title order={1} className={classes.title}>
               {title}
             </Title>
-            <Text c="dimmed">{intro}</Text>
-          </Stack>
-          {children}
-          <Paper withBorder p="md" radius="md">
-            <Stack gap="xs">
-              <Title order={2} size="h5">
-                Как считается индекс
-              </Title>
-              <Text size="sm" c="dimmed">
-                Цены присылают подрядчики из своих прайс-листов. Сервис
-                обезличивает данные: не публикуются ни названия бригад, ни
-                контакты, ни отдельные сметы. Показывается медиана и диапазон
-                половины цен. Если наблюдений меньше десяти или они пришли
-                меньше чем от трёх подрядчиков, вместо цифр стоит «мало данных».
-              </Text>
-            </Stack>
-          </Paper>
-          <Alert variant="light" title="Сравните со своей ценой">
-            <Stack gap="sm" align="flex-start">
-              <Text size="sm">
-                Соберите смету по своим расценкам и отправьте заказчику
-                аккуратный PDF. Регистрация бесплатна.
-              </Text>
-              <Group gap="sm">
-                <Button component={Link} to="/signup" style={{ minHeight: 44 }}>
-                  Попробовать Смету
-                </Button>
-                <Button
-                  component={Link}
-                  to="/audit"
-                  variant="default"
-                  style={{ minHeight: 44 }}
-                >
-                  Проверить смету
-                </Button>
-              </Group>
-            </Stack>
-          </Alert>
-          <Anchor component={Link} to="/ceny" size="sm">
-            Все регионы и категории
-          </Anchor>
-        </Stack>
-      </Container>
-      <SiteFooter />
-    </Box>
+
+            <p className={classes.lead}>{intro}</p>
+          </Container>
+        </header>
+
+        <section className={classes.body}>
+          <Container size="lg">
+            <div className={classes.grid}>
+              <aside className={classes.rail}>
+                <div className={classes.note}>
+                  <span className={classes.railLabel}>
+                    Как считается индекс
+                  </span>
+                  <p>
+                    Цены присылают подрядчики из своих прайс-листов. Сервис
+                    обезличивает данные: не публикуются ни названия бригад, ни
+                    контакты, ни отдельные сметы. Показывается медиана и
+                    диапазон половины цен. Если наблюдений меньше десяти или они
+                    пришли меньше чем от трёх подрядчиков, вместо цифр стоит
+                    «мало данных».
+                  </p>
+                </div>
+
+                <div className={classes.railCta}>
+                  <span className={classes.railLabel}>Своя смета</span>
+                  <p>
+                    Соберите смету по своим расценкам и отправьте заказчику
+                    аккуратный PDF. Регистрация бесплатна.
+                  </p>
+                  <Button component={Link} to="/signup" size="sm" fullWidth>
+                    Попробовать Смету
+                  </Button>
+                  <Button
+                    component={Link}
+                    to="/audit"
+                    size="sm"
+                    variant="default"
+                    fullWidth
+                  >
+                    Проверить смету
+                  </Button>
+                </div>
+              </aside>
+
+              <div className={classes.content}>
+                {children}
+
+                <Link to="/ceny" className={classes.allLink}>
+                  Все регионы и категории
+                  <IconArrowUpRight size={15} stroke={2} />
+                </Link>
+              </div>
+            </div>
+          </Container>
+        </section>
+      </article>
+    </MarketingShell>
   );
 }

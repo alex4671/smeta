@@ -23,8 +23,9 @@ import { data, Form, Link, redirect } from "react-router";
 
 import type { Route } from "./+types/audit._index";
 import { ensureAuditScheduler } from "../lib/ai/audit-scheduler.server";
+import { MarketingShell } from "../components/marketing/MarketingShell";
+import classes from "../components/marketing/MarketingPage.module.css";
 import { Notification } from "../components/Notification";
-import { SiteFooter } from "../components/SiteFooter";
 import { AUDIT_FILE_HELP, AUDIT_MAX_BYTES } from "../lib/ai/audit-file";
 import { parseAuditUpload } from "../lib/ai/audit-file.server";
 import {
@@ -275,34 +276,30 @@ export default function AuditLanding({
   actionData,
 }: Route.ComponentProps) {
   return (
-    <Stack gap={0} style={{ minHeight: "100vh" }}>
-      <Container size="md" py={{ base: "lg", sm: 48 }}>
+    <MarketingShell>
+      <Container size="md" py={{ base: "xl", sm: 64 }}>
         <Stack gap="lg">
-          <Group
-            justify="space-between"
-            align="flex-start"
-            wrap="wrap"
-            gap="md"
-          >
-            <Stack gap={2}>
-              <Title order={1} size="h3">
-                Проверить смету
-              </Title>
-              <Text c="dimmed" size="sm">
-                Загрузите чужую или свою смету — получите бесплатную сводку:
-                дубли, арифметику, пропуски и вопросы подрядчику.
-              </Text>
-            </Stack>
-            <Button
-              component={Link}
-              to="/"
-              variant="default"
-              leftSection={<IconArrowLeft size={18} stroke={2} />}
-              style={{ minHeight: 44 }}
-            >
-              На главную
-            </Button>
-          </Group>
+          <header className={classes.head}>
+            <div className={classes.eyebrow}>Бесплатная проверка</div>
+            <Title order={1} className={classes.title}>
+              Проверить смету
+            </Title>
+            <p className={classes.lead}>
+              Загрузите чужую или свою смету — получите бесплатную сводку:
+              дубли, арифметику, пропуски и вопросы подрядчику.
+            </p>
+            <div className={classes.actions}>
+              <Button
+                component={Link}
+                to="/"
+                variant="default"
+                leftSection={<IconArrowLeft size={18} stroke={2} />}
+                style={{ minHeight: 44 }}
+              >
+                На главную
+              </Button>
+            </div>
+          </header>
 
           <Alert
             color="blue"
@@ -516,7 +513,6 @@ export default function AuditLanding({
           </Anchor>
         </Stack>
       </Container>
-      <SiteFooter />
-    </Stack>
+    </MarketingShell>
   );
 }

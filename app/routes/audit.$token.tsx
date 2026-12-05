@@ -18,7 +18,8 @@ import { Link } from "react-router";
 
 import type { Route } from "./+types/audit.$token";
 import { ensureAuditScheduler } from "../lib/ai/audit-scheduler.server";
-import { SiteFooter } from "../components/SiteFooter";
+import { MarketingShell } from "../components/marketing/MarketingShell";
+import classes from "../components/marketing/MarketingPage.module.css";
 import {
   readAuditSummaryReport,
   getEstimateAuditByToken,
@@ -215,19 +216,15 @@ export default function AuditSummaryPage({ loaderData }: Route.ComponentProps) {
   } = loaderData;
 
   return (
-    <Stack gap={0} style={{ minHeight: "100vh" }}>
-      <Container size="md" py={{ base: "lg", sm: 48 }}>
+    <MarketingShell>
+      <Container size="md" py={{ base: "xl", sm: 64 }}>
         <Stack gap="lg">
-          <Group
-            justify="space-between"
-            align="flex-start"
-            wrap="wrap"
-            gap="md"
-          >
-            <Stack gap={2}>
-              <Title order={1} size="h3" style={{ overflowWrap: "anywhere" }}>
-                {title}
-              </Title>
+          <header className={classes.head}>
+            <div className={classes.eyebrow}>Сводка проверки</div>
+            <Title order={1} className={classes.title}>
+              {title}
+            </Title>
+            <div className={classes.actions}>
               <Group gap="xs" wrap="wrap">
                 <Badge variant="light">{SOURCE_LABEL[source]}</Badge>
                 {region ? <Badge variant="outline">{region}</Badge> : null}
@@ -237,17 +234,17 @@ export default function AuditSummaryPage({ loaderData }: Route.ComponentProps) {
                   </Badge>
                 ) : null}
               </Group>
-            </Stack>
-            <Button
-              component={Link}
-              to="/audit"
-              variant="default"
-              leftSection={<IconArrowLeft size={18} stroke={2} />}
-              style={{ minHeight: 44 }}
-            >
-              Проверить ещё
-            </Button>
-          </Group>
+              <Button
+                component={Link}
+                to="/audit"
+                variant="default"
+                leftSection={<IconArrowLeft size={18} stroke={2} />}
+                style={{ minHeight: 44 }}
+              >
+                Проверить ещё
+              </Button>
+            </div>
+          </header>
 
           <Alert
             color="green"
@@ -482,7 +479,6 @@ export default function AuditSummaryPage({ loaderData }: Route.ComponentProps) {
           </Button>
         </Stack>
       </Container>
-      <SiteFooter />
-    </Stack>
+    </MarketingShell>
   );
 }

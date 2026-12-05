@@ -1,4 +1,4 @@
-import { Anchor, Box, Container, Group, Stack, Text } from "@mantine/core";
+import { Box, Container } from "@mantine/core";
 import { Link } from "react-router";
 
 import classes from "../styles/SiteFooter.module.css";
@@ -33,47 +33,51 @@ export const LEGAL_FOOTER_LINKS = [
 
 export function SiteFooter() {
   return (
-    <Box
-      component="footer"
-      py="lg"
-      style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}
-    >
+    <Box component="footer" className={classes.root}>
       <Container size="lg">
-        <Stack gap="sm">
-          <Group gap="md" wrap="wrap">
-            {[...PUBLIC_FOOTER_LINKS, ...LEGAL_FOOTER_LINKS].map((link) => (
-              <Anchor
-                key={link.href}
-                component={Link}
-                to={link.href}
-                c="dimmed"
-                size="sm"
-                underline="hover"
-                className={classes.link}
-              >
-                {link.label}
-              </Anchor>
-            ))}
-            <Anchor
-              href="mailto:al.kulchenko@gmail.com"
-              c="dimmed"
-              size="sm"
-              underline="hover"
-              className={classes.link}
+        <div className={classes.top}>
+          <div className={classes.brand}>
+            <Link
+              to="/"
+              className={classes.wordmark}
+              aria-label="Смета — на главную"
             >
-              Поддержка: al.kulchenko@gmail.com
-            </Anchor>
-          </Group>
-          <Group justify="space-between" gap="sm" wrap="wrap">
-            <Text size="sm" c="dimmed">
-              Смета — сметы и КП для ремонтных бригад. Ответим в течение
-              рабочего дня.
-            </Text>
-            <Text size="sm" c="dimmed">
-              2026
-            </Text>
-          </Group>
-        </Stack>
+              СМЕТА<span>®</span>
+            </Link>
+            <p className={classes.tagline}>
+              Сметы и КП для ремонтных бригад. Считайте, согласуйте и получайте
+              оплату в одном процессе.
+            </p>
+            <a href="mailto:al.kulchenko@gmail.com" className={classes.mail}>
+              al.kulchenko@gmail.com
+            </a>
+          </div>
+
+          <div className={classes.twoColumns}>
+            <div className={classes.column}>
+              <span className={classes.label}>Продукт</span>
+              {PUBLIC_FOOTER_LINKS.map((link) => (
+                <Link key={link.href} to={link.href} className={classes.link}>
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+
+            <div className={classes.column}>
+              <span className={classes.label}>Документы</span>
+              {LEGAL_FOOTER_LINKS.map((link) => (
+                <Link key={link.href} to={link.href} className={classes.link}>
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className={classes.bottom}>
+          <span>© 2026 Смета. Ответим в течение рабочего дня.</span>
+          <span>Смета, КП, акты и оплаты для ремонта.</span>
+        </div>
       </Container>
     </Box>
   );

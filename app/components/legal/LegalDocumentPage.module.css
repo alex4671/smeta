@@ -1,0 +1,81 @@
+.head {
+  padding-bottom: 26px;
+  border-bottom: 1px solid var(--a-line);
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--a-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin-top: 18px;
+  font-size: clamp(2.2rem, 4vw, 3.5rem);
+  font-weight: 740;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.summary {
+  max-width: 720px;
+  margin: 18px 0 0;
+  color: var(--a-muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.meta {
+  margin-top: 20px;
+  color: var(--a-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.warning {
+  padding: 18px 20px;
+  border: 1px solid var(--a-line);
+  border-left: 3px solid var(--a-warm);
+  background: var(--a-surface);
+}
+
+.warningLabel {
+  display: block;
+  color: var(--a-warm);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.warningText {
+  margin: 8px 0 0;
+  color: var(--a-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.content :global(.mantine-Title-root) {
+  letter-spacing: -0.03em;
+}
+
+.sectionTitle {
+  font-size: clamp(1.15rem, 1.8vw, 1.45rem);
+  line-height: 1.2;
+}
+
+.paragraph,
+.list {
+  color: var(--a-muted) !important;
+  font-size: 13.5px;
+  line-height: 1.65;
+}

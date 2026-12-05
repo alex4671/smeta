@@ -1,0 +1,54 @@
+.head {
+  padding-bottom: 26px;
+  border-bottom: 1px solid var(--a-line);
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--a-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin-top: 16px;
+  font-size: clamp(2.2rem, 4.4vw, 3.7rem);
+  font-weight: 740;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.lead {
+  max-width: 680px;
+  margin: 16px 0 0;
+  color: var(--a-muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.sectionTitle {
+  font-size: clamp(1.2rem, 1.9vw, 1.5rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.note {
+  padding-top: 16px;
+  border-top: 1px solid var(--a-line);
+  color: var(--a-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}

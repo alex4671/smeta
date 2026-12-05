@@ -1,7 +1,8 @@
-import { Alert, Box, Divider, List, Stack, Text, Title } from "@mantine/core";
+import { Box, Divider, List, Stack, Text, Title } from "@mantine/core";
 import type { ReactNode } from "react";
 
 import { LEGAL_DRAFT_NOTE } from "../../lib/legal/operator";
+import classes from "./LegalDocumentPage.module.css";
 
 /**
  * The shell every legal document shares: its revision, the draft warning and a
@@ -20,30 +21,25 @@ export function LegalDocumentPage({
 }) {
   return (
     <Stack gap="lg">
-      <Stack gap={6}>
-        <Text size="xs" fw={600} c="dimmed" tt="uppercase" lts={0.6}>
-          Юридический документ
-        </Text>
-        <Title order={1} size="h2" style={{ overflowWrap: "anywhere" }}>
+      <header className={classes.head}>
+        <div className={classes.eyebrow}>Юридический документ</div>
+        <Title order={1} className={classes.title}>
           {title}
         </Title>
-        <Text c="dimmed" style={{ overflowWrap: "anywhere" }}>
-          {summary}
-        </Text>
-        <Text size="sm" c="dimmed">
-          Редакция от {version}
-        </Text>
+        <p className={classes.summary}>{summary}</p>
+        <div className={classes.meta}>Редакция от {version}</div>
+      </header>
+
+      <div className={classes.warning} role="note">
+        <span className={classes.warningLabel}>
+          Черновик: нужна проверка юристом
+        </span>
+        <p className={classes.warningText}>{LEGAL_DRAFT_NOTE}</p>
+      </div>
+
+      <Stack gap="xl" className={classes.content}>
+        {children}
       </Stack>
-
-      <Alert
-        color="yellow"
-        title="Черновик: нужна проверка юристом"
-        role="note"
-      >
-        <Text size="sm">{LEGAL_DRAFT_NOTE}</Text>
-      </Alert>
-
-      <Stack gap="xl">{children}</Stack>
 
       <Divider />
       <Text size="xs" c="dimmed">
@@ -63,7 +59,7 @@ export function LegalSection({
 }) {
   return (
     <Stack gap="sm">
-      <Title order={2} size="h4">
+      <Title order={2} size="h4" className={classes.sectionTitle}>
         {title}
       </Title>
       <Box>{children}</Box>
@@ -75,6 +71,7 @@ export function LegalParagraph({ children }: { children: ReactNode }) {
   return (
     <Text
       size="sm"
+      className={classes.paragraph}
       style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}
     >
       {children}
@@ -84,7 +81,7 @@ export function LegalParagraph({ children }: { children: ReactNode }) {
 
 export function LegalList({ items }: { items: readonly ReactNode[] }) {
   return (
-    <List size="sm" spacing={6} withPadding>
+    <List size="sm" spacing={6} withPadding className={classes.list}>
       {items.map((item, index) => (
         <List.Item key={index}>{item}</List.Item>
       ))}

@@ -3,6 +3,7 @@ import { data, redirect } from "react-router";
 
 import type { Route } from "./+types/_marketing.demo";
 import { DemoEditor } from "../components/demo/DemoEditor";
+import { MarketingRoot } from "../components/marketing/MarketingShell";
 import { SiteFooter } from "../components/SiteFooter";
 import { optionalSession } from "../lib/auth/session.server";
 import { createDemoDraft, parseDemoDraft } from "../lib/demo/draft";
@@ -96,12 +97,14 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function Demo({ loaderData }: Route.ComponentProps) {
   return (
-    <Stack gap={0} style={{ minHeight: "100vh" }}>
-      <DemoEditor
-        initialDraft={loaderData.initialDraft}
-        signedIn={loaderData.signedIn}
-      />
-      <SiteFooter />
-    </Stack>
+    <MarketingRoot>
+      <Stack gap={0} style={{ minHeight: "100vh" }}>
+        <DemoEditor
+          initialDraft={loaderData.initialDraft}
+          signedIn={loaderData.signedIn}
+        />
+        <SiteFooter />
+      </Stack>
+    </MarketingRoot>
   );
 }
