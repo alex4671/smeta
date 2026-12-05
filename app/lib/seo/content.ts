@@ -126,6 +126,51 @@ export function contentJsonLd({ url, guide }: { url: string; guide: Guide }) {
 }
 
 /**
+ * The SoftwareApplication node for a page that sells the editor itself. It
+ * uses the same @id as the landing graph, so search engines read one product,
+ * not two. Offers come from the billing catalogue; a page never repeats a
+ * hand-written price that could drift from checkout.
+ */
+export function softwareApplicationJsonLd({
+  url,
+  description,
+  offers,
+}: {
+  url: string;
+  description: string;
+  offers: readonly { name: string; priceMinor: number }[];
+}) {
+  let canonical: string;
+
+  try {
+    const parsed = new URL(url);
+    canonical = parsed.origin + parsed.pathname.replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+
+  const origin = new URL(canonical).origin;
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "@id": origin + "/#software",
+    name: SITE,
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web",
+    inLanguage: "ru-RU",
+    url: canonical,
+    description,
+    offers: offers.map((offer) => ({
+      "@type": "Offer",
+      name: offer.name,
+      price: String(offer.priceMinor / 100),
+      priceCurrency: "RUB",
+    })),
+  };
+}
+
+/**
  * The sitemap rows for every guide. The dates are ISO calendar dates already,
  * which is exactly the format a sitemap <lastmod> wants.
  */
