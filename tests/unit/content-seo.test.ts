@@ -238,9 +238,22 @@ describe("content sitemap", () => {
       expect(xml).toContain("<loc>" + SITE_ORIGIN + guide.path + "</loc>");
     }
 
-    expect(xml.match(/<lastmod>2026-12-05<\/lastmod>/g)).toHaveLength(
-      GUIDES.length,
-    );
+    const guidesPerDate = new Map<string, number>();
+
+    for (const guide of GUIDES) {
+      guidesPerDate.set(
+        guide.updatedAt,
+        (guidesPerDate.get(guide.updatedAt) ?? 0) + 1,
+      );
+    }
+
+    for (const [date, count] of guidesPerDate) {
+      expect(
+        xml.match(new RegExp(`<lastmod>${date}</lastmod>`, "g")),
+      ).toHaveLength(count);
+    }
+
+    expect(xml.match(/<lastmod>/g)).toHaveLength(GUIDES.length);
     expect(xml).not.toContain(SITE_ORIGIN + "//");
   });
 });
