@@ -99,6 +99,22 @@ curl -fsS -o /dev/null -w "%{http_code}\n" https://smeta.kulchenko.space/
 - Миграции только вперёд; destructive SQL в `drizzle/` не используется.
 - При откате кода на старую схему проверить, что миграции совместимы.
 
+## Dokploy MCP
+
+Проект подключает официальный сервер `@dokploy/mcp` (stdio, `npx -y`).
+Конфигурация лежит в `.opencode/opencode.json` и исключена из git через
+`.git/info/exclude`: файл содержит `DOKPLOY_API_KEY`, его нельзя коммитить.
+
+- `DOKPLOY_URL=https://panel.kulchenko.space`
+- `DOKPLOY_API_KEY` — ключ из Dokploy → Profile → API/CLI Keys.
+- `DOKPLOY_TOOL_PRESET=core` — project, server, application. Расширять через
+  `deploy` или `DOKPLOY_ENABLED_TAGS`, иначе сервер отдаёт 508 инструментов
+  и клиент может не загрузить каталог.
+
+Проверка: `opencode mcp list` должен показать `✓ dokploy connected`.
+Ключ даёт полный доступ к Dokploy API; при утечке отозвать его в профиле и
+сгенерировать новый.
+
 ## Открытые задачи на 2026-12-05
 
 - Добавить `https://smeta.kulchenko.space/api/auth/callback/yandex` в
