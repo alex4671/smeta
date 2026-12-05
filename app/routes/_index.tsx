@@ -986,6 +986,21 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
                   </Anchor>
                   .
                 </Text>
+                <Text size="sm" c="dimmed">
+                  Хотите сразу в браузере?{" "}
+                  <Anchor component={Link} to="/sostavit-smetu" size="sm">
+                    Составьте смету онлайн
+                  </Anchor>{" "}
+                  или сравните{" "}
+                  <Anchor
+                    component={Link}
+                    to="/sravnenie-programm-dlya-smet"
+                    size="sm"
+                  >
+                    программы для смет
+                  </Anchor>
+                  .
+                </Text>
               </Stack>
             </Paper>
           </Container>

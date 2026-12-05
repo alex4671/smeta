@@ -5,8 +5,10 @@ import classes from "../styles/SiteFooter.module.css";
 
 /** Product pages reachable without an account, beyond the legal documents. */
 export const PUBLIC_FOOTER_LINKS = [
+  { href: "/sostavit-smetu", label: "Составить смету онлайн" },
   { href: "/shablony", label: "Шаблоны смет" },
   { href: "/smeta-na-remont", label: "Как составить смету" },
+  { href: "/sravnenie-programm-dlya-smet", label: "Сравнение программ" },
   { href: "/ceny", label: "Цены по регионам" },
   { href: "/audit", label: "Проверить смету" },
   { href: "/demo", label: "Демо-редактор" },
