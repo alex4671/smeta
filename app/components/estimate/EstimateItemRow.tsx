@@ -5,6 +5,7 @@ import {
   Checkbox,
   Grid,
   Group,
+  Input,
   NativeSelect,
   Paper,
   Stack,
@@ -408,7 +409,7 @@ export function EstimateItemRow({
                   styles={TOUCH_INPUT}
                 />
               ) : (
-                <>
+                <Group gap={4} align="flex-end" wrap="nowrap">
                   <TextInput
                     label="Количество"
                     name="quantity"
@@ -417,31 +418,30 @@ export function EstimateItemRow({
                     onChange={change}
                     onBlur={blur}
                     styles={TOUCH_INPUT}
+                    style={{ flex: 1, minWidth: 0 }}
                     required
                   />
-                  <Group gap={4} mt={4} wrap="nowrap">
-                    <Button
-                      type="button"
-                      variant="light"
-                      size="compact-sm"
-                      onClick={() => bumpQuantity("one")}
-                      aria-label="Увеличить количество на 1"
-                      style={{ minHeight: 44 }}
-                    >
-                      +1
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="light"
-                      size="compact-sm"
-                      onClick={() => bumpQuantity("double")}
-                      aria-label="Удвоить количество"
-                      style={{ minHeight: 44 }}
-                    >
-                      ×2
-                    </Button>
-                  </Group>
-                </>
+                  <Button
+                    type="button"
+                    variant="light"
+                    size="compact-sm"
+                    onClick={() => bumpQuantity("one")}
+                    aria-label="Увеличить количество на 1"
+                    style={{ minHeight: 44 }}
+                  >
+                    +1
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="light"
+                    size="compact-sm"
+                    onClick={() => bumpQuantity("double")}
+                    aria-label="Удвоить количество"
+                    style={{ minHeight: 44 }}
+                  >
+                    ×2
+                  </Button>
+                </Group>
               )}
             </Grid.Col>
             <Grid.Col span={{ base: 6, sm: 2 }}>
@@ -457,14 +457,13 @@ export function EstimateItemRow({
               />
             </Grid.Col>
             <Grid.Col span={{ base: 12, sm: 2 }}>
-              <Stack gap={4}>
-                <Text size="sm" fw={500}>
-                  Сумма
-                </Text>
-                <Text fw={600} style={{ overflowWrap: "anywhere" }}>
-                  {totalLabel}
-                </Text>
-              </Stack>
+              <Input.Wrapper label="Сумма">
+                <Group h={44} align="center">
+                  <Text fw={600} style={{ overflowWrap: "anywhere" }}>
+                    {totalLabel}
+                  </Text>
+                </Group>
+              </Input.Wrapper>
             </Grid.Col>
           </Grid>
 

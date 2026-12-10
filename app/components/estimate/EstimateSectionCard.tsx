@@ -114,62 +114,66 @@ export function EstimateSectionCard({
   return (
     <Paper withBorder p="md" radius="md">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-end" gap="sm" wrap="wrap">
-          <form
-            ref={autosave.formRef}
-            method="post"
-            action={action}
-            onSubmit={(event) => {
-              event.preventDefault();
-              autosave.submitNow();
-            }}
-            style={{ flex: 1, minWidth: 0 }}
-          >
-            <input type="hidden" name="intent" value="rename-section" />
-            <input type="hidden" name="estimateId" value={estimateId} />
-            <input type="hidden" name="sectionId" value={section.id} />
-            <TextInput
-              label="Раздел"
-              name="title"
-              defaultValue={section.title}
-              onChange={change}
-              onBlur={blur}
-              styles={TOUCH_INPUT}
-              required
-            />
-            <Group gap="xs" mt={4}>
-              <Button type="submit" variant="subtle" className="no-js-only">
+        <Stack gap={4}>
+          <Group justify="space-between" align="flex-end" gap="sm" wrap="wrap">
+            <form
+              ref={autosave.formRef}
+              method="post"
+              action={action}
+              onSubmit={(event) => {
+                event.preventDefault();
+                autosave.submitNow();
+              }}
+              style={{ flex: 1, minWidth: 0 }}
+            >
+              <input type="hidden" name="intent" value="rename-section" />
+              <input type="hidden" name="estimateId" value={estimateId} />
+              <input type="hidden" name="sectionId" value={section.id} />
+              <TextInput
+                label="Раздел"
+                name="title"
+                defaultValue={section.title}
+                onChange={change}
+                onBlur={blur}
+                styles={TOUCH_INPUT}
+                required
+              />
+              <Button
+                type="submit"
+                variant="subtle"
+                className="no-js-only"
+                mt={4}
+              >
                 Сохранить название
               </Button>
-              <SaveStatus saving={autosave.saving} error={error} />
-            </Group>
-          </form>
-
-          <Group gap="xs" align="center" wrap="wrap">
-            <Text fw={600} style={{ whiteSpace: "nowrap" }}>
-              Итого по разделу: {totalLabel}
-            </Text>
-            <Group gap={2}>
-              {actionButton(
-                "move-section",
-                "Переместить раздел выше",
-                <IconArrowUp size={18} stroke={2} />,
-                { direction: "up" },
-              )}
-              {actionButton(
-                "move-section",
-                "Переместить раздел ниже",
-                <IconArrowDown size={18} stroke={2} />,
-                { direction: "down" },
-              )}
-              {actionButton(
-                "delete-section",
-                "Удалить раздел",
-                <IconTrash size={18} stroke={2} />,
-              )}
+            </form>
+            <Group gap="xs" align="center" wrap="wrap">
+              <Text fw={600} style={{ whiteSpace: "nowrap" }}>
+                Итого по разделу: {totalLabel}
+              </Text>
+              <Group gap={2}>
+                {actionButton(
+                  "move-section",
+                  "Переместить раздел выше",
+                  <IconArrowUp size={18} stroke={2} />,
+                  { direction: "up" },
+                )}
+                {actionButton(
+                  "move-section",
+                  "Переместить раздел ниже",
+                  <IconArrowDown size={18} stroke={2} />,
+                  { direction: "down" },
+                )}
+                {actionButton(
+                  "delete-section",
+                  "Удалить раздел",
+                  <IconTrash size={18} stroke={2} />,
+                )}
+              </Group>
             </Group>
           </Group>
-        </Group>
+          <SaveStatus saving={autosave.saving} error={error} />
+        </Stack>
 
         {error ? (
           <Notification

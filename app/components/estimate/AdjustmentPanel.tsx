@@ -134,13 +134,11 @@ export function AdjustmentPanel({
               w={{ base: "100%", sm: 160 }}
               required={kind !== "none"}
             />
-            <Stack gap={4} align="flex-start">
-              <Button type="submit" variant="default" className="no-js-only">
-                Сохранить
-              </Button>
-              <SaveStatus saving={autosave.saving} error={error} />
-            </Stack>
+            <Button type="submit" variant="default" className="no-js-only">
+              Сохранить
+            </Button>
           </Group>
+          <SaveStatus saving={autosave.saving} error={error} />
         </form>
       </Stack>
     </Paper>
