@@ -93,7 +93,14 @@
 .actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 12px;
+}
+
+.login {
+  color: var(--a-ink);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 @media (max-width: 62em) {

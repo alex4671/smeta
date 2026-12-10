@@ -61,6 +61,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   return {
     invitation: {
       ownerName: invitation.ownerName,
+      invitedEmail: invitation.email,
       roleLabel: invitableRoleLabel(invitation.role),
       state: invitation.state,
       stateLabel: invitationStateLabel(invitation.state),
@@ -162,8 +163,8 @@ export default function JoinTeam({
 
           {signedIn && !emailMatches ? (
             <Alert color="red" title="Другой адрес">
-              Это приглашение выписано на {invitation.ownerName}. Войдите под
-              адресом из письма или попросите новое приглашение.
+              Это приглашение выписано на {invitation.invitedEmail}. Войдите под
+              этим адресом или попросите новое приглашение.
             </Alert>
           ) : null}
 

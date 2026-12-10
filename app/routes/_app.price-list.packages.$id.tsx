@@ -37,6 +37,8 @@ import {
   updatePricePackage,
   updatePricePackageLineQuantity,
 } from "../lib/price-list/packages.server";
+import { packageTotalMinor } from "../lib/price-list/packages.server";
+import { lineTotalMinor } from "../lib/estimates/totals";
 import { formatRub } from "../lib/utils/money";
 import { formatQuantityMilli } from "../lib/utils/quantity";
 
@@ -78,7 +80,11 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         quantityInput: formatQuantityMilli(item.quantityMilli),
         priceLabel: formatRub(item.unitPriceMinor),
         costLabel: formatRub(item.costPriceMinor),
+        totalLabel: formatRub(
+          lineTotalMinor(item.quantityMilli, item.unitPriceMinor),
+        ),
       })),
+      totalLabel: formatRub(packageTotalMinor(found.items)),
     },
     priceItems: priceItems.map((item) => ({
       id: item.id,
@@ -346,8 +352,8 @@ export default function PricePackageDetail({
                             )}
                           </Group>
                           <Text size="sm" c="dimmed">
-                            {item.priceLabel} / {item.unit} · себестоимость{" "}
-                            {item.costLabel}
+                            {item.priceLabel} / {item.unit} · {item.totalLabel}{" "}
+                            · себестоимость {item.costLabel}
                           </Text>
                         </Stack>
                         <Form method="post">
@@ -413,7 +419,7 @@ export default function PricePackageDetail({
                 <Link to="/price-list/new">Добавьте первую</Link>.
               </Text>
             ) : (
-              <Form method="post">
+              <Form key={loaderData.package.items.length} method="post">
                 <input type="hidden" name="intent" value="add-line" />
                 <Stack gap="sm">
                   <NativeSelect
@@ -446,7 +452,27 @@ export default function PricePackageDetail({
         </Paper>
 
         <Paper withBorder p="md" radius="md">
-          <Form method="post">
+          <Group justify="space-between" gap="md" wrap="wrap">
+            <Text fw={600}>Итого пакета</Text>
+            <Text fw={700} size="xl" data-testid="package-total">
+              {loaderData.package.totalLabel}
+            </Text>
+          </Group>
+        </Paper>
+
+        <Paper withBorder p="md" radius="md">
+          <Form
+            method="post"
+            onSubmit={(event) => {
+              if (
+                !window.confirm(
+                  "Удалить пакет? Уже вставленные в сметы строки останутся.",
+                )
+              ) {
+                event.preventDefault();
+              }
+            }}
+          >
             <input type="hidden" name="intent" value="delete" />
             <Stack gap="sm">
               <Text fw={600} size="sm">

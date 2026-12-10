@@ -310,8 +310,23 @@
 }
 
 .tableWrap {
+  position: relative;
   margin-top: 22px;
   border-top: 1px solid var(--a-ink);
+}
+
+/* A wide table scrolls inside this wrapper. The faded right edge is the only
+   hint that more columns exist on a phone; without it the cut text reads as a
+   broken layout. */
+.tableWrap::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  background: linear-gradient(to left, var(--a-paper, #f3efe6), transparent);
+  content: "";
+  pointer-events: none;
 }
 
 .table {

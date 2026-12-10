@@ -178,9 +178,11 @@ export function PublicPaymentPanel({
         <Divider />
 
         {milestones.length === 0 ? (
-          <Text size="sm" c="dimmed">
-            {t(locale, "payment.noMilestones")}
-          </Text>
+          enabled ? (
+            <Text size="sm" c="dimmed">
+              {t(locale, "payment.noMilestones")}
+            </Text>
+          ) : null
         ) : (
           milestones.map((milestone) => (
             <Paper
@@ -279,9 +281,11 @@ export function PublicPaymentPanel({
           ))
         )}
 
-        <Text size="xs" c="dimmed">
-          {t(locale, "payment.providerNote")}
-        </Text>
+        {enabled ? (
+          <Text size="xs" c="dimmed">
+            {t(locale, "payment.providerNote")}
+          </Text>
+        ) : null}
       </Stack>
     </Paper>
   );

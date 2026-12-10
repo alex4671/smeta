@@ -46,7 +46,6 @@ export function PublicVariantSwitcher({
 }: PublicVariantSwitcherProps) {
   const fetcher = useFetcher<VariantActionData>();
   const busy = fetcher.state !== "idle";
-
   return (
     <Paper withBorder p="md" radius="md" id="variant">
       <Stack gap="md">
@@ -76,13 +75,25 @@ export function PublicVariantSwitcher({
                 aria-pressed={variant.active}
                 data-testid={"public-variant-" + variant.key}
                 styles={{
-                  root: { minHeight: 64, width: "100%", paddingInline: 12 },
+                  root: {
+                    minHeight: 64,
+                    width: "100%",
+                    paddingInline: 12,
+                    // A locked variant stays fully readable: disabled opacity
+                    // on a filled button mixed the label into the background.
+                    opacity: 1,
+                  },
                   label: { whiteSpace: "normal" },
                 }}
               >
                 <Stack gap={2} align="center">
                   <Group gap={6} justify="center" wrap="wrap">
-                    <Text size="sm" fw={600} inherit>
+                    <Text
+                      size="sm"
+                      fw={600}
+                      inherit
+                      style={variant.active ? { color: "#fff" } : undefined}
+                    >
                       {variant.label}
                     </Text>
                     {variant.active ? (
@@ -91,7 +102,11 @@ export function PublicVariantSwitcher({
                       </Badge>
                     ) : null}
                   </Group>
-                  <Text size="sm" inherit>
+                  <Text
+                    size="sm"
+                    inherit
+                    style={variant.active ? { color: "#fff" } : undefined}
+                  >
                     {variant.totalLabel}
                   </Text>
                 </Stack>

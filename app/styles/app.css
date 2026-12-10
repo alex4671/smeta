@@ -166,11 +166,32 @@ html.js .no-js-only {
   min-width: 44px;
 }
 
+/* The box and its text share one flex row. Centring the row fixes the label
+   sitting below the box, and the 44px row keeps the touch target. */
+.mantine-Checkbox-body,
+.mantine-Radio-body {
+  min-height: 44px;
+  align-items: center;
+}
+
 .mantine-Checkbox-label,
 .mantine-Radio-label {
   min-height: 44px;
   display: flex;
   align-items: center;
+}
+
+/* A description makes the label column taller than the box. Align the box
+   with the first line instead of centring it against the description. */
+.mantine-Checkbox-body:has(.mantine-Checkbox-description),
+.mantine-Radio-body:has(.mantine-Radio-description) {
+  align-items: flex-start;
+}
+
+.mantine-Checkbox-body:has(.mantine-Checkbox-description)
+  .mantine-Checkbox-label,
+.mantine-Radio-body:has(.mantine-Radio-description) .mantine-Radio-label {
+  min-height: 0;
 }
 
 /* The editor's phone summary. It is fixed only on narrow screens; the shell
@@ -219,4 +240,23 @@ html.js .no-js-only {
   [data-testid="procurement-item"] {
     break-inside: avoid;
   }
+}
+
+/* Keyboard users land here first; the app header has 17 focus stops. */
+.skip-to-content {
+  position: absolute;
+  top: -100px;
+  left: 12px;
+  z-index: 1000;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--mantine-color-brand-8);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.skip-to-content:focus {
+  top: 12px;
+  color: #fff;
 }

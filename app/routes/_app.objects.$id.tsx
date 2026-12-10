@@ -12,7 +12,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { data, Form, Link } from "react-router";
+import { data, Form, Link, redirect } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/_app.objects.$id";
@@ -23,6 +23,7 @@ import { parseObjectInput } from "../lib/clients/clients";
 import {
   getObjectCard,
   listClientOptions,
+  deleteObject,
   updateObject,
 } from "../lib/clients/clients.server";
 import { formatRuDate } from "../lib/utils/dates";
@@ -76,7 +77,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-const intentSchema = z.enum(["update"]);
+const intentSchema = z.enum(["update", "delete"]);
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   const user = requireUser(context);
@@ -85,6 +86,12 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
   if (!intent.success) {
     return data({ error: "Неизвестное действие." }, { status: 400 });
+  }
+
+  if (intent.data === "delete") {
+    if (!(await deleteObject(user.id, params.id))) notFound();
+
+    throw redirect("/objects");
   }
 
   const parsed = parseObjectInput(formData);
@@ -223,7 +230,9 @@ export default function ObjectCard({
                     { value: "", label: "Без клиента" },
                     ...clients.map((entry) => ({
                       value: entry.id,
-                      label: entry.name,
+                      label: entry.phone
+                        ? entry.name + " · " + entry.phone
+                        : entry.name,
                     })),
                   ]}
                 />
@@ -298,6 +307,23 @@ export default function ObjectCard({
             ))
           )}
         </Stack>
+        <Form
+          method="post"
+          onSubmit={(event) => {
+            if (
+              !window.confirm(
+                "Удалить объект? Сметы сохранят адрес, но связь с карточкой пропадёт.",
+              )
+            ) {
+              event.preventDefault();
+            }
+          }}
+        >
+          <input type="hidden" name="intent" value="delete" />
+          <Button type="submit" variant="light" color="red">
+            Удалить объект
+          </Button>
+        </Form>
       </Stack>
     </Container>
   );

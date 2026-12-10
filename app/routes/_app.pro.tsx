@@ -1,6 +1,7 @@
 import {
   Button,
   Container,
+  Group,
   List,
   Paper,
   Stack,
@@ -66,24 +67,31 @@ export default function ProWorkspace({ loaderData }: Route.ComponentProps) {
             Рабочее пространство Про
           </Title>
           <Text>
-            Это закрытый раздел. Его загрузчик спросил сервер, есть ли у
-            вошедшего пользователя доступ, и только после этого показал
-            страницу.
+            Вам доступны согласование сметы с заказчиком, акты и счета,
+            онлайн-оплата этапов, себестоимость и маржа, фотоотчёты и история
+            версий. Доступ действует до конца оплаченного периода.
           </Text>
           <List size="sm" spacing={4}>
-            <List.Item>Закрытые материалы доступны.</List.Item>
             <List.Item>
-              Доступ зависит от подписки и оставшегося оплаченного периода.
+              Согласование сметы и публичная ссылка для заказчика.
             </List.Item>
+            <List.Item>Акты, счета, договоры и график платежей.</List.Item>
+            <List.Item>Онлайн-оплата этапов картой или через СБП.</List.Item>
+            <List.Item>Материалы, себестоимость и маржа по объектам.</List.Item>
           </List>
-          <Button
-            component={Link}
-            to="/billing"
-            variant="default"
-            w="fit-content"
-          >
-            Управлять оплатой
-          </Button>
+          <Group gap="sm">
+            <Button component={Link} to="/estimates" w="fit-content">
+              Перейти к сметам
+            </Button>
+            <Button
+              component={Link}
+              to="/billing"
+              variant="default"
+              w="fit-content"
+            >
+              Управлять оплатой
+            </Button>
+          </Group>
         </Stack>
       </Paper>
     </Container>

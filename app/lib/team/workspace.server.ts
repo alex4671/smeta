@@ -20,7 +20,9 @@ import {
  * because that would confirm the row exists.
  */
 const OWNER_ONLY_PREFIXES = [
-  "/account",
+  // /account stays available to a member: password, email, sessions, export
+  // and deletion are personal, not the owner's data. Owner-only sections are
+  // hidden inside the page.
   "/billing",
   "/profile",
   "/pro",

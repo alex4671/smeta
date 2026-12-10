@@ -19,6 +19,7 @@ import {
 } from "@mantine/core";
 import IconArrowLeft from "@tabler/icons-react/icons/IconArrowLeft";
 import IconSearch from "@tabler/icons-react/icons/IconSearch";
+import { useState } from "react";
 import { data, Form, Link, redirect } from "react-router";
 
 import type { Route } from "./+types/audit._index";
@@ -275,6 +276,7 @@ export default function AuditLanding({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
+  const [fileError, setFileError] = useState<string | null>(null);
   return (
     <MarketingShell>
       <Container size="md" py={{ base: "xl", sm: 64 }}>
@@ -386,7 +388,22 @@ export default function AuditLanding({
           </Paper>
 
           <Paper withBorder p="md" radius="md">
-            <Form method="post" encType="multipart/form-data">
+            <Form
+              method="post"
+              encType="multipart/form-data"
+              onSubmit={(event) => {
+                const file = new FormData(event.currentTarget).get("file");
+
+                if (file instanceof File && file.size > AUDIT_MAX_BYTES) {
+                  event.preventDefault();
+                  setFileError(
+                    "Файл больше 5 МБ. Уменьшите файл и попробуйте снова — введённые поля останутся на месте.",
+                  );
+                } else {
+                  setFileError(null);
+                }
+              }}
+            >
               <input type="hidden" name="intent" value="file" />
               <Stack gap="md">
                 <Stack gap={2}>
@@ -407,6 +424,13 @@ export default function AuditLanding({
                   regionOptions={loaderData.regionOptions}
                   defaultRegion={loaderData.defaultRegion}
                 />
+                {fileError ? (
+                  <Notification
+                    type="error"
+                    message={fileError}
+                    resetKey={fileError}
+                  />
+                ) : null}
                 <FileInput
                   label="Файл сметы"
                   name="file"

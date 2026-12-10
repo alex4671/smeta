@@ -11,7 +11,7 @@ import {
   Textarea,
   Title,
 } from "@mantine/core";
-import { data, Form, Link } from "react-router";
+import { data, Form, Link, redirect } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/_app.clients.$id";
@@ -19,7 +19,11 @@ import { EstimateStatusBadge } from "../components/estimate/EstimateStatusBadge"
 import { Notification } from "../components/Notification";
 import { requireUser } from "../lib/auth/session.server";
 import { parseClientInput } from "../lib/clients/clients";
-import { getClientCard, updateClient } from "../lib/clients/clients.server";
+import {
+  deleteClient,
+  getClientCard,
+  updateClient,
+} from "../lib/clients/clients.server";
 import { formatRuDate } from "../lib/utils/dates";
 import { formatRub } from "../lib/utils/money";
 
@@ -67,7 +71,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-const intentSchema = z.enum(["update"]);
+const intentSchema = z.enum(["update", "delete"]);
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   const user = requireUser(context);
@@ -76,6 +80,12 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
   if (!intent.success) {
     return data({ error: "Неизвестное действие." }, { status: 400 });
+  }
+
+  if (intent.data === "delete") {
+    if (!(await deleteClient(user.id, params.id))) notFound();
+
+    throw redirect("/clients");
   }
 
   const parsed = parseClientInput(formData);
@@ -190,14 +200,18 @@ export default function ClientCard({
               <Text size="sm" c="dimmed">
                 Телефон
               </Text>
-              {client.phone ? (
+              {client.phone && /\d/u.test(client.phone) ? (
                 <Anchor
-                  href={"tel:" + client.phone}
+                  href={"tel:" + client.phone.replace(/[^\d+]/gu, "")}
                   fw={600}
                   style={{ overflowWrap: "anywhere" }}
                 >
                   {client.phone}
                 </Anchor>
+              ) : client.phone ? (
+                <Text fw={600} style={{ overflowWrap: "anywhere" }}>
+                  {client.phone}
+                </Text>
               ) : (
                 <Text c="dimmed">Не указан</Text>
               )}
@@ -350,6 +364,23 @@ export default function ClientCard({
             </Stack>
           </Paper>
         ) : null}
+        <Form
+          method="post"
+          onSubmit={(event) => {
+            if (
+              !window.confirm(
+                "Удалить клиента? Сметы и объекты сохранят имя и телефон, но связь с карточкой пропадёт.",
+              )
+            ) {
+              event.preventDefault();
+            }
+          }}
+        >
+          <input type="hidden" name="intent" value="delete" />
+          <Button type="submit" variant="light" color="red">
+            Удалить клиента
+          </Button>
+        </Form>
       </Stack>
     </Container>
   );

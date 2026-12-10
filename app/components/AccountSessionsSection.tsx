@@ -6,6 +6,37 @@ import { formatRuDate } from "../lib/utils/dates";
 import type { SubmissionPhase } from "../lib/utils/forms";
 import { Section } from "./Section";
 
+/** "Chrome · Windows" instead of a three-line User-Agent string. */
+function deviceLabel(userAgent: string | null): string {
+  if (!userAgent) return "Неизвестное устройство";
+
+  const browser = /YaBrowser/u.test(userAgent)
+    ? "Яндекс Браузер"
+    : /Edg\//u.test(userAgent)
+      ? "Edge"
+      : /Chrome\//u.test(userAgent)
+        ? "Chrome"
+        : /Firefox\//u.test(userAgent)
+          ? "Firefox"
+          : /Safari\//u.test(userAgent)
+            ? "Safari"
+            : "Браузер";
+
+  const os = /Windows/u.test(userAgent)
+    ? "Windows"
+    : /Android/u.test(userAgent)
+      ? "Android"
+      : /iPhone|iPad/u.test(userAgent)
+        ? "iOS"
+        : /Mac OS X/u.test(userAgent)
+          ? "macOS"
+          : /Linux/u.test(userAgent)
+            ? "Linux"
+            : null;
+
+  return os ? browser + " · " + os : browser;
+}
+
 /** The signed-in devices and the two revoke controls. */
 export function AccountSessionsSection({
   sessions,
@@ -24,9 +55,7 @@ export function AccountSessionsSection({
           <Group key={session.id} justify="space-between" wrap="nowrap">
             <Stack gap={2}>
               <Group gap="xs">
-                <Text size="sm">
-                  {session.userAgent ?? "Неизвестное устройство"}
-                </Text>
+                <Text size="sm">{deviceLabel(session.userAgent)}</Text>
                 {session.isCurrent ? (
                   <Badge variant="light">Это устройство</Badge>
                 ) : null}

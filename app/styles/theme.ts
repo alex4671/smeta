@@ -186,6 +186,10 @@ export const theme = createTheme({
     PasswordInput: PasswordInput.extend({
       defaultProps: {
         withAsterisk: false,
+        visibilityToggleButtonProps: {
+          "aria-label": "Показать пароль",
+          tabIndex: 0,
+        },
       },
     }),
     Select: Select.extend({

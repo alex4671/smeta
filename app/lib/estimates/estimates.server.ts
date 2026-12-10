@@ -411,6 +411,23 @@ export async function isAiGeneratedEstimate(
   return row?.aiGenerated ?? false;
 }
 
+/**
+ * The lifecycle phase alone, for guards that do not need the document body.
+ * A missing or foreign row is null, exactly like the full reader.
+ */
+export async function getEstimateStatusForUser(
+  userId: string,
+  estimateId: string,
+): Promise<EstimateStatus | null> {
+  const [row] = await db
+    .select({ status: estimate.status })
+    .from(estimate)
+    .where(and(eq(estimate.id, estimateId), eq(estimate.userId, userId)))
+    .limit(1);
+
+  return row ? normalizeEstimateStatus(row.status) : null;
+}
+
 /** The row's revision, used by the offline draft's conflict guard. */
 export async function getEstimateUpdatedAt(
   userId: string,

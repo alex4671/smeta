@@ -54,6 +54,11 @@ export function subscribeDemoDraft(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** The last edit this browser holds, or null for a fresh visitor. */
+export function readDemoDraft(): DemoDraft | null {
+  return snapshot();
+}
+
 export function getDemoDraftSnapshot(): DemoDraft | null {
   return snapshot();
 }

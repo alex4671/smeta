@@ -1,4 +1,5 @@
 import {
+  Alert,
   Anchor,
   Button,
   Container,
@@ -138,21 +139,18 @@ export default function Clients({
         ) : null}
 
         {duplicates.length > 0 ? (
-          <Notification
-            type="warning"
-            title="Похожие имена"
-            message={
-              "Есть карточки с одинаковыми именами: " +
-              duplicates
-                .map((group) => group.name + " (" + group.count + ")")
-                .join(", ") +
-              ". Проверьте, не дубликаты ли это. Автоматически они не объединяются."
-            }
-          />
+          <Alert color="yellow" title="Похожие имена" variant="light">
+            Есть карточки с одинаковыми именами:{" "}
+            {duplicates
+              .map((group) => group.name + " (" + group.count + ")")
+              .join(", ")}
+            . Проверьте, не дубликаты ли это — автоматически они не
+            объединяются.
+          </Alert>
         ) : null}
 
         <Paper withBorder p="md" radius="md">
-          <Form method="get" key={search}>
+          <Form method="get" action="/clients" key={search}>
             <Group gap="sm" align="flex-end" wrap="wrap">
               <TextInput
                 label="Поиск"

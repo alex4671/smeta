@@ -1,5 +1,5 @@
-import { Container, Stack, Text, Title } from "@mantine/core";
-import { data, useNavigation } from "react-router";
+import { Button, Container, Paper, Stack, Text, Title } from "@mantine/core";
+import { data, Form, useNavigation } from "react-router";
 
 import type { Route } from "./+types/_app.account";
 import { AccountBillingSection } from "../components/AccountBillingSection";
@@ -33,6 +33,7 @@ import { getNotificationPreferences } from "../lib/notifications/preferences.ser
 import { telegramConfig } from "../lib/telegram/config.server";
 import { getTelegramLinkStatus } from "../lib/telegram/link.server";
 import { submissionPhase } from "../lib/utils/forms";
+import { requireWorkspace } from "../lib/team/workspace-context.server";
 
 export function meta() {
   return [
@@ -43,6 +44,7 @@ export function meta() {
 
 export async function loader({ context }: Route.LoaderArgs) {
   const session = requireSession(context);
+  const workspace = requireWorkspace(context);
   const telegram = telegramConfig();
   const [
     sessions,
@@ -76,6 +78,8 @@ export async function loader({ context }: Route.LoaderArgs) {
 
   return {
     user: session.user,
+    isMember: workspace.role !== "owner",
+    roleLabel: workspace.role === "owner" ? "Владелец" : "Участник команды",
     sessions,
     password: phases.password,
     deletion: phases.deletion,
@@ -137,6 +141,8 @@ export default function Account({
 }: Route.ComponentProps) {
   const {
     user,
+    isMember,
+    roleLabel,
     sessions,
     password,
     deletion,
@@ -185,15 +191,49 @@ export default function Account({
           />
         ) : null}
 
-        <AccountBillingSection
-          billing={billing}
-          view={view}
-          actions={actions}
-          notice={notice}
-          resumeTerms={resumeTerms}
-          refundHistory={refundHistory}
-          submission={submission}
-        />
+        {isMember ? (
+          <Paper withBorder p="lg" radius="md">
+            <Stack gap="sm">
+              <Title order={2} size="h5">
+                {roleLabel}
+              </Title>
+              <Text size="sm" c="dimmed">
+                Здесь только ваши личные настройки. Сметы, клиенты и объекты
+                команды доступны в рабочих разделах. Выйти из команды можно
+                здесь — доступ к данным команды закроется сразу.
+              </Text>
+              <Form
+                method="post"
+                onSubmit={(event) => {
+                  if (
+                    !window.confirm(
+                      "Выйти из команды? Доступ к сметам и объектам команды закроется.",
+                    )
+                  ) {
+                    event.preventDefault();
+                  }
+                }}
+              >
+                <input type="hidden" name="intent" value="leave-team" />
+                <Button type="submit" color="red" variant="light">
+                  Выйти из команды
+                </Button>
+              </Form>
+            </Stack>
+          </Paper>
+        ) : null}
+
+        {isMember ? null : (
+          <AccountBillingSection
+            billing={billing}
+            view={view}
+            actions={actions}
+            notice={notice}
+            resumeTerms={resumeTerms}
+            refundHistory={refundHistory}
+            submission={submission}
+          />
+        )}
 
         <AccountProfileSection name={user.name} submission={submission} />
 

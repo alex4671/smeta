@@ -760,6 +760,46 @@ export async function removeTeamMember(input: {
   return true;
 }
 
+/**
+ * A member's own exit. The owner's removeTeamMember needs the owner as actor;
+ * this one is identified by the member alone and clears the same assignments,
+ * so a person can always leave a workspace without asking the owner.
+ */
+export async function leaveTeam(
+  userId: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: teamMember.id, ownerId: teamMember.ownerId })
+    .from(teamMember)
+    .where(eq(teamMember.userId, userId))
+    .limit(1);
+
+  if (!row) return false;
+
+  db.transaction((tx) => {
+    tx.delete(objectAssignment)
+      .where(
+        and(
+          eq(objectAssignment.ownerId, row.ownerId),
+          eq(objectAssignment.memberUserId, userId),
+        ),
+      )
+      .run();
+    tx.delete(teamMember).where(eq(teamMember.id, row.id)).run();
+    recordTeamActivity(tx, {
+      ownerId: row.ownerId,
+      actorUserId: userId,
+      action: "member.removed",
+      subjectType: "member",
+      subjectId: userId,
+      at: now,
+    });
+  });
+
+  return true;
+}
+
 export async function changeTeamMemberRole(input: {
   ownerId: string;
   actorId: string;

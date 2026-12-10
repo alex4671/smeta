@@ -11,6 +11,7 @@ import {
 import { LOCALE_TAGS } from "../i18n/locale";
 import { t } from "../i18n/messages";
 import { PDF_FONT_FAMILY } from "../pdf/pdf-fonts.server";
+import { pdfSafeText } from "../pdf/pdf-safe-text";
 import { SERVICE_ATTRIBUTION } from "../estimates/pdf-view";
 import type { ActPdfView } from "./act";
 
@@ -412,5 +413,5 @@ function ActPdfDocument({ view }: { view: ActPdfView }) {
 
 /** Render the act view model into the PDF bytes the route streams. */
 export function renderActPdf(view: ActPdfView): Promise<Buffer> {
-  return renderToBuffer(<ActPdfDocument view={view} />);
+  return renderToBuffer(<ActPdfDocument view={pdfSafeText(view)} />);
 }

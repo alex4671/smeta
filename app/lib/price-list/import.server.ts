@@ -537,6 +537,11 @@ async function writeImportLines(
   let updated = 0;
   let skipped = 0;
 
+  // "Update" changes only the columns this file actually maps. A CSV with
+  // just name/unit/price must not wipe cost, category, SKU or supplier that
+  // the contractor keeps in the catalogue.
+  const mapping = parseMapping(job.mapping);
+
   db.transaction((tx) => {
     const catalogue = new Map<string, string>();
 
@@ -570,15 +575,27 @@ async function writeImportLines(
 
       if (input !== null && existingId !== undefined) {
         if (policy === "update") {
+          const patch: Partial<typeof priceItem.$inferInsert> = {
+            priceMinor: row.priceMinor ?? 0,
+            updatedAt: now,
+          };
+
+          // An old mapping can be a partial JSON object: a missing key is
+          // undefined, not null, and must not wipe the stored value.
+          if (typeof mapping?.cost === "number") {
+            patch.costMinor = row.costMinor ?? 0;
+          }
+
+          if (typeof mapping?.category === "number") {
+            patch.category = row.category ?? "";
+          }
+
+          if (typeof mapping?.sku === "number") patch.sku = row.sku;
+          if (typeof mapping?.supplier === "number")
+            patch.supplier = row.supplier;
+
           tx.update(priceItem)
-            .set({
-              priceMinor: row.priceMinor ?? 0,
-              costMinor: row.costMinor ?? 0,
-              category: row.category ?? "",
-              sku: row.sku,
-              supplier: row.supplier,
-              updatedAt: now,
-            })
+            .set(patch)
             .where(eq(priceItem.id, existingId))
             .run();
           updated += 1;

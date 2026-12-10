@@ -174,6 +174,43 @@ function fieldLabel(kind: DraftKind, field: string): string {
   return labels[field] ?? "изменение";
 }
 
+/**
+ * Write a field the way a user would. React installs its own value tracker on
+ * every input, and assigning `.value` directly updates that tracker too, so
+ * the next `input` event looks like "no change" and the autosave never runs.
+ * Calling the prototype setter first resets the tracker, which is the same
+ * technique React's own test utilities use.
+ */
+function setInputValue(
+  input: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
+  value: string,
+): void {
+  if (typeof window === "undefined") {
+    input.value = value;
+
+    return;
+  }
+
+  const setter =
+    input instanceof HTMLTextAreaElement
+      ? Object.getOwnPropertyDescriptor(
+          window.HTMLTextAreaElement.prototype,
+          "value",
+        )?.set
+      : input instanceof HTMLSelectElement
+        ? Object.getOwnPropertyDescriptor(
+            window.HTMLSelectElement.prototype,
+            "value",
+          )?.set
+        : Object.getOwnPropertyDescriptor(
+            window.HTMLInputElement.prototype,
+            "value",
+          )?.set;
+
+  if (setter) setter.call(input, value);
+  else input.value = value;
+}
+
 function setFormValues(
   form: HTMLFormElement,
   values: DraftFieldValues,
@@ -184,10 +221,16 @@ function setFormValues(
 
     if (!input || input.value === value) continue;
 
-    input.value = value;
+    setInputValue(input, value);
 
     if (dispatchInput) {
-      input.dispatchEvent(new Event("input", { bubbles: true }));
+      // React listens to "change" on a native select and to "input" on text
+      // fields; dispatching the wrong one leaves the tracker and autosave cold.
+      input.dispatchEvent(
+        new Event(input instanceof HTMLSelectElement ? "change" : "input", {
+          bubbles: true,
+        }),
+      );
     }
   }
 }
@@ -382,7 +425,17 @@ export function EditorOfflineDraftProvider({
               });
 
               if (response.status === 409) {
-                return { block, outcome: "conflict" };
+                const payload = (await response
+                  .clone()
+                  .json()
+                  .catch(() => null)) as { locked?: boolean } | null;
+
+                // A locked estimate refuses every content write forever; that
+                // is not a draft the user can choose to re-apply.
+                return {
+                  block,
+                  outcome: payload?.locked ? "failed" : "conflict",
+                };
               }
 
               return {

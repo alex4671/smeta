@@ -11,6 +11,7 @@ import {
   getNotificationPreferences,
   saveNotificationPreferences,
 } from "../notifications/preferences.server";
+import { leaveTeam } from "../team/team.server";
 import { telegramConfig } from "../telegram/config.server";
 import { issueTelegramLinkCode, unlinkTelegram } from "../telegram/link.server";
 import { deleteUploadBytes } from "../photos/storage.server";
@@ -50,6 +51,7 @@ const intents = z.enum([
   "telegram-link",
   "telegram-unlink",
   "delete",
+  "leave-team",
   // The billing page's "stop paying" controls also work from here; the cases
   // below delegate to the one billing flow.
   "cancel-at-period-end",
@@ -218,6 +220,16 @@ export async function runAccountAction(
         200,
         authResponseHeaders(call.response),
       );
+    }
+
+    case "leave-team": {
+      if (!(await leaveTeam(userId))) {
+        return result({ error: "Вы не состоите в команде." }, 409);
+      }
+
+      audit("account.team-left", { userId, ip });
+
+      return result({ ok: "Вы вышли из команды." }, 200);
     }
 
     case "password": {

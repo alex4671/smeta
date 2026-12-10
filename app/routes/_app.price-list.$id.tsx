@@ -33,6 +33,8 @@ import {
   listPriceItems,
   listWorkMaterials,
   removeWorkMaterial,
+  setPriceItemArchived,
+  setPriceItemFavorite,
   updatePriceItem,
 } from "../lib/price-list/price-items.server";
 import { formatRub, formatRublesInput } from "../lib/utils/money";
@@ -118,6 +120,28 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const user = requireUser(context);
   const formData = await request.formData();
   const intent = formData.get("intent");
+
+  if (intent === "favorite" || intent === "unfavorite") {
+    const next = intent === "favorite";
+
+    if (!(await setPriceItemFavorite(user.id, params.id, next))) notFound();
+
+    return data({
+      ok: next ? "Позиция в избранном." : "Позиция убрана из избранного.",
+    });
+  }
+
+  if (intent === "archive" || intent === "unarchive") {
+    const next = intent === "archive";
+
+    if (!(await setPriceItemArchived(user.id, params.id, next))) notFound();
+
+    return data({
+      ok: next
+        ? "Позиция в архиве: в новых сметах её не будет."
+        : "Позиция возвращена в прайс.",
+    });
+  }
 
   if (intent === "add-material") {
     const parsed = parseWorkMaterialInput(formData);
@@ -209,14 +233,36 @@ export default function PriceItemDetail({
               ) : null}
             </Group>
           </Stack>
-          <Button
-            component={Link}
-            to="/price-list"
-            variant="default"
-            style={{ minHeight: 44 }}
-          >
-            К прайс-листу
-          </Button>
+          <Group gap="sm" wrap="wrap">
+            <Form method="post">
+              <input
+                type="hidden"
+                name="intent"
+                value={item.favorite ? "unfavorite" : "favorite"}
+              />
+              <Button type="submit" variant="default" style={{ minHeight: 44 }}>
+                {item.favorite ? "Убрать из избранного" : "В избранное"}
+              </Button>
+            </Form>
+            <Form method="post">
+              <input
+                type="hidden"
+                name="intent"
+                value={item.archivedAt ? "unarchive" : "archive"}
+              />
+              <Button type="submit" variant="default" style={{ minHeight: 44 }}>
+                {item.archivedAt ? "Из архива" : "В архив"}
+              </Button>
+            </Form>
+            <Button
+              component={Link}
+              to="/price-list"
+              variant="default"
+              style={{ minHeight: 44 }}
+            >
+              К прайс-листу
+            </Button>
+          </Group>
         </Group>
 
         {actionData && "error" in actionData ? (
@@ -341,7 +387,8 @@ export default function PriceItemDetail({
               {materialOptions.length === 0 ? (
                 <Text size="sm" c="dimmed">
                   Сначала добавьте материал в прайс-лист, затем привяжите его к
-                  работе. <Link to="/price-list/new">Новый материал</Link>
+                  работе.{" "}
+                  <Link to="/price-list/new?kind=material">Новый материал</Link>
                 </Text>
               ) : (
                 <Form method="post">

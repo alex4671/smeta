@@ -1,4 +1,5 @@
 import {
+  Alert,
   Anchor,
   Button,
   Code,
@@ -80,8 +81,8 @@ export function AccountNotificationsSection({
             <Switch
               name="push"
               value="on"
-              label="Push"
-              description="Уведомления в браузере. Канал подключится позже."
+              label="Уведомления в браузере"
+              description="Push-канал подключится позже."
               defaultChecked={preferences.pushEnabled}
             />
             <Divider />
@@ -132,7 +133,12 @@ export function AccountNotificationsSection({
                   <Anchor href={botLink} target="_blank" rel="noreferrer">
                     Открыть @{telegram.botUsername}
                   </Anchor>
-                ) : null}
+                ) : (
+                  <Alert color="yellow" variant="light" p="xs">
+                    Бот Telegram ещё не настроен, поэтому привязка не
+                    завершится. Сообщите об этом администратору сервиса.
+                  </Alert>
+                )}
               </Stack>
             </Paper>
           ) : null}

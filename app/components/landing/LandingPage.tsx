@@ -17,6 +17,7 @@ import { Link } from "react-router";
 
 import { ServiceWorkerRegistration } from "../ServiceWorkerRegistration";
 import { SiteFooter } from "../SiteFooter";
+import { formatAiDrafts } from "../../lib/landing/pricing";
 import {
   annualNote,
   AUDIENCES,
@@ -27,6 +28,18 @@ import {
 } from "./content";
 import classes from "./LandingPage.module.css";
 import type { LandingData } from "./types";
+
+function restPositionsLabel(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+
+  if (mod10 === 1 && mod100 !== 11) return "позиция";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return "позиции";
+  }
+
+  return "позиций";
+}
 
 const STEP_ICONS = [IconFileDescription, IconLink, IconSignature, IconWallet];
 
@@ -60,6 +73,14 @@ function EstimatePaper({ data }: { data: LandingData }) {
               <strong>{row.value}</strong>
             </div>
           ))}
+          {example.rows.length > 4 ? (
+            <div className={classes.paperRow}>
+              <span>
+                … и ещё {example.rows.length - 4}{" "}
+                {restPositionsLabel(example.rows.length - 4)} в полной смете
+              </span>
+            </div>
+          ) : null}
         </div>
 
         <div className={classes.paperTotal}>
@@ -313,8 +334,8 @@ export function LandingPage({ data }: { data: LandingData }) {
                   какие работы закрыты.
                 </p>
                 <div className={classes.productNote}>
-                  <span>Для бригад до 10 человек</span>
-                  <span>5–20 смет в месяц</span>
+                  <span>Для бригад до 20 человек</span>
+                  <span>Сметы без ограничения</span>
                   <span>Без внедрения и нормативных баз</span>
                 </div>
               </div>
@@ -404,9 +425,12 @@ export function LandingPage({ data }: { data: LandingData }) {
                     </div>
 
                     <ul className={classes.planFeatures}>
-                      {card.highlights.slice(0, 3).map((highlight) => (
+                      {card.highlights.map((highlight) => (
                         <li key={highlight}>{highlight}</li>
                       ))}
+                      {card.showAiDraftsLine ? (
+                        <li>{formatAiDrafts(card.aiDraftsPerMonth)}</li>
+                      ) : null}
                     </ul>
 
                     <div className={classes.planPrice}>

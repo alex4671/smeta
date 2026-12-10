@@ -12,7 +12,8 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import { data, Form, Link, redirect } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { data, Form, Link, redirect, useRevalidator } from "react-router";
 
 import type { Route } from "./+types/_app.price-list.import_.$id";
 import { Notification } from "../components/Notification";
@@ -236,6 +237,51 @@ export default function PriceImportJob({
   const mappingIncomplete =
     mapping.name === null || mapping.unit === null || headers.length === 0;
   const hasRows = job.okRows + job.duplicateRows > 0;
+  const revalidator = useRevalidator();
+  const revalidatorRef = useRef(revalidator);
+  const [poll, setPoll] = useState({
+    state: job.state,
+    count: 0,
+    expired: false,
+  });
+  const polling =
+    job.state === "pending" ||
+    job.state === "processing" ||
+    job.state === "writing";
+
+  // A new job phase gets a fresh two-minute budget. Adjusting state during
+  // render is the documented way to react to a changed prop without an effect.
+  if (poll.state !== job.state) {
+    setPoll({ state: job.state, count: 0, expired: false });
+  }
+
+  useEffect(() => {
+    revalidatorRef.current = revalidator;
+  });
+
+  // A job over the inline row limit is parsed and written by the background
+  // tick. The page says the preview will appear by itself, so poll while the
+  // server is still working instead of asking for a manual refresh. A stuck
+  // job stops after two minutes rather than revalidating an open tab forever.
+  useEffect(() => {
+    if (!polling || poll.expired || poll.state !== job.state) return;
+
+    const timer = window.setInterval(() => {
+      setPoll((current) => {
+        if (current.expired) return current;
+
+        const count = current.count + 1;
+
+        return { ...current, count, expired: count >= 40 };
+      });
+
+      if (revalidatorRef.current.state === "idle") {
+        revalidatorRef.current.revalidate();
+      }
+    }, 3000);
+
+    return () => window.clearInterval(timer);
+  }, [polling, poll.expired, poll.state, job.state]);
 
   return (
     <Container size="lg" py={{ base: "xl", sm: 80 }}>
@@ -316,6 +362,12 @@ export default function PriceImportJob({
                   Обновить
                 </Button>
               </Form>
+              {poll.expired ? (
+                <Text size="xs" c="dimmed">
+                  Автообновление остановлено. Нажмите «Обновить», чтобы
+                  проверить снова.
+                </Text>
+              ) : null}
             </Stack>
           </Paper>
         ) : null}

@@ -18,7 +18,8 @@ import IconLogout from "@tabler/icons-react/icons/IconLogout";
 import IconSettings from "@tabler/icons-react/icons/IconSettings";
 import IconSparkles from "@tabler/icons-react/icons/IconSparkles";
 import IconUser from "@tabler/icons-react/icons/IconUser";
-import { Form, Link, Outlet, useNavigation } from "react-router";
+import { useEffect } from "react";
+import { Form, Link, Outlet, useLocation, useNavigation } from "react-router";
 
 import type { Route } from "./+types/_app";
 import { SiteFooter } from "../components/SiteFooter";
@@ -86,6 +87,50 @@ export function loader({ context }: Route.LoaderArgs) {
 export default function AppLayout({ loaderData }: Route.ComponentProps) {
   const { workspace } = loaderData;
   const navigation = useNavigation();
+  const { pathname } = useLocation();
+
+  // The mobile header is a horizontal scroller. Keep the current section in
+  // view and tell assistive tech which link is the current page.
+  useEffect(() => {
+    const nav = document.querySelector<HTMLElement>(
+      'nav[aria-label="Разделы"]',
+    );
+    let active: HTMLAnchorElement | null = null;
+
+    for (const link of nav?.querySelectorAll<HTMLAnchorElement>("a[href]") ??
+      []) {
+      const href = new URL(link.href).pathname;
+      const current =
+        pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
+
+      if (current) {
+        link.setAttribute("aria-current", "page");
+        link.dataset.active = "true";
+        active = link;
+      } else {
+        link.removeAttribute("aria-current");
+        delete link.dataset.active;
+      }
+    }
+
+    // Scroll only the horizontal scroller, never the page: a plain
+    // scrollIntoView would also pull the window back to the header whenever
+    // the header hydrates after a deep-linked visit.
+    if (!active || !nav) return;
+
+    let scroller: HTMLElement | null = nav;
+
+    while (scroller && scroller.scrollWidth <= scroller.clientWidth) {
+      scroller = scroller.parentElement;
+    }
+
+    if (!scroller) return;
+
+    const box = scroller.getBoundingClientRect();
+    const link = active.getBoundingClientRect();
+
+    scroller.scrollLeft += link.left - box.left - (box.width - link.width) / 2;
+  }, [pathname]);
   const isSigningOut = isSubmittingTo(navigation, "/api/logout");
   const canManageTeam = workspace.permissions.team;
   const canManageSettings = workspace.permissions.settings;
@@ -93,6 +138,9 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
 
   return (
     <Stack gap={0} style={{ minHeight: "100vh" }}>
+      <a className="skip-to-content" href="#main-content">
+        Перейти к содержимому
+      </a>
       <Box
         component="header"
         style={{
@@ -130,7 +178,12 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
             </Anchor>
             <Divider orientation="vertical" size="md" />
             <Scroller style={{ flex: 1 }}>
-              <Group gap="md" wrap="nowrap">
+              <Group
+                component="nav"
+                aria-label="Разделы"
+                gap="md"
+                wrap="nowrap"
+              >
                 <Anchor
                   component={Link}
                   to="/estimates"
@@ -317,19 +370,21 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                       <IconSparkles size={20} stroke={1.75} />
                     </ActionIcon>
                   </Tooltip>
-                  <Tooltip label="Настройки аккаунта">
-                    <ActionIcon
-                      component={Link}
-                      to="/account"
-                      aria-label="Настройки аккаунта"
-                      variant="subtle"
-                      size="lg"
-                    >
-                      <IconSettings size={20} stroke={1.75} />
-                    </ActionIcon>
-                  </Tooltip>
-                  <Divider orientation="vertical" my={8} />
                 </>
+              ) : null}
+              <Tooltip label="Настройки аккаунта">
+                <ActionIcon
+                  component={Link}
+                  to="/account"
+                  aria-label="Настройки аккаунта"
+                  variant="subtle"
+                  size="lg"
+                >
+                  <IconSettings size={20} stroke={1.75} />
+                </ActionIcon>
+              </Tooltip>
+              {canManageSettings ? (
+                <Divider orientation="vertical" my={8} />
               ) : null}
               <Form action="/api/logout" method="post">
                 <Tooltip label="Выйти">
@@ -350,7 +405,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         </Container>
       </Box>
 
-      <Box style={{ flex: 1 }}>
+      <Box component="main" id="main-content" style={{ flex: 1 }}>
         <Outlet />
       </Box>
       <SiteFooter />
@@ -371,40 +426,43 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   });
 
   return (
-    <Container size="sm" py={{ base: "xl", sm: 80 }}>
-      <Paper withBorder p="xl" radius="md">
-        <Stack gap="md" align="flex-start">
-          <Title order={1} size="h3" style={{ overflowWrap: "anywhere" }}>
-            {message}
-          </Title>
-          <Text c="dimmed" style={{ overflowWrap: "anywhere" }}>
-            {details}
-          </Text>
-          <Text size="sm" c="dimmed">
-            Вернитесь к списку смет и попробуйте ещё раз. Если ошибка
-            повторяется, обновите страницу.
-          </Text>
-          <Group gap="sm" wrap="wrap">
-            <Button component={Link} to="/estimates">
-              К сметам
-            </Button>
-            <Button component={Link} to="/" variant="default">
-              На главную
-            </Button>
-          </Group>
-          {stack ? (
-            <pre
-              style={{
-                overflowX: "auto",
-                maxWidth: "100%",
-                fontSize: 12,
-              }}
-            >
-              <code>{stack}</code>
-            </pre>
-          ) : null}
-        </Stack>
-      </Paper>
-    </Container>
+    <main id="main-content">
+      <title>{message + " – Смета"}</title>
+      <Container size="sm" py={{ base: "xl", sm: 80 }}>
+        <Paper withBorder p="xl" radius="md">
+          <Stack gap="md" align="flex-start">
+            <Title order={1} size="h3" style={{ overflowWrap: "anywhere" }}>
+              {message}
+            </Title>
+            <Text c="dimmed" style={{ overflowWrap: "anywhere" }}>
+              {details}
+            </Text>
+            <Text size="sm" c="dimmed">
+              Вернитесь к списку смет и попробуйте ещё раз. Если ошибка
+              повторяется, обновите страницу.
+            </Text>
+            <Group gap="sm" wrap="wrap">
+              <Button component={Link} to="/estimates">
+                К сметам
+              </Button>
+              <Button component={Link} to="/" variant="default">
+                На главную
+              </Button>
+            </Group>
+            {stack ? (
+              <pre
+                style={{
+                  overflowX: "auto",
+                  maxWidth: "100%",
+                  fontSize: 12,
+                }}
+              >
+                <code>{stack}</code>
+              </pre>
+            ) : null}
+          </Stack>
+        </Paper>
+      </Container>
+    </main>
   );
 }

@@ -59,6 +59,8 @@ export type CheckoutReturnInput = {
   activation: ActivationOutcome | null;
   providerCardLast4?: string | null;
   amountLabel: string;
+  /** The plan the payment was for; the title names it instead of "Про". */
+  planName?: string | null;
   /**
    * The automatic refund written for a replaced checkout or a duplicate
    * initial payment. Null when the payment did not produce one.
@@ -141,13 +143,15 @@ export function checkoutReturnView(
 
   switch (activation.status) {
     case "active":
-      return view(
-        "active",
-        payment,
-        amountLabel,
-        "Про активирован. Способ оплаты будет списываться автоматически в начале каждого нового периода.",
-        { nextChargeAt: activation.nextChargeAt, cardLast4 },
-      );
+      const activeMessage =
+        input.planName && input.planName !== "Про"
+          ? `Тариф «${input.planName}» активирован. Способ оплаты будет списываться автоматически в начале каждого нового периода.`
+          : "Про активирован. Способ оплаты будет списываться автоматически в начале каждого нового периода.";
+
+      return view("active", payment, amountLabel, activeMessage, {
+        nextChargeAt: activation.nextChargeAt,
+        cardLast4,
+      });
     case "pending":
       return view(
         "pending",

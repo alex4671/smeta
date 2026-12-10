@@ -12,6 +12,7 @@ import { workspaceFor } from "~/lib/team/workspace-context.server";
 import { accountVerificationPhase } from "~/lib/auth/verification-phase";
 import { emailVerificationRequired } from "~/lib/auth/verification-policy.server";
 import { getOnboardingStatus } from "~/lib/onboarding/onboarding.server";
+import { withoutOnboardingStep } from "~/lib/onboarding/onboarding";
 import { getMoneyOverview } from "~/lib/payments/payments.server";
 import { formatRub } from "~/lib/utils/money";
 
@@ -31,7 +32,8 @@ export async function loader({ context }: Route.LoaderArgs) {
   const user = requireUser(context);
   const workspace = workspaceFor(context, user.id);
   const canViewMoney = workspace.permissions.money;
-  const [onboarding, money] = await Promise.all([
+  const canUsePriceList = workspace.permissions.priceList !== "none";
+  const [onboardingStatus, money] = await Promise.all([
     getOnboardingStatus(user.id),
     canViewMoney
       ? getMoneyOverview(user.id)
@@ -47,6 +49,9 @@ export async function loader({ context }: Route.LoaderArgs) {
           groups: [],
         }),
   ]);
+  const onboarding = canUsePriceList
+    ? onboardingStatus
+    : withoutOnboardingStep(onboardingStatus, "price-list");
 
   return {
     canViewMoney,

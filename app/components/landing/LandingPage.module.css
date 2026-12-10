@@ -2,7 +2,7 @@
   --a-paper: #f3efe6;
   --a-surface: #fffdf7;
   --a-ink: #17202d;
-  --a-muted: #616a77;
+  --a-muted: #5a6370;
   --a-line: rgb(23 32 45 / 16%);
   --a-deep: #1e3a8a;
   --a-deep-hover: #2b4aa0;
@@ -1117,10 +1117,6 @@
     padding-left: 0;
   }
 
-  .headerActions :global(.mantine-Button-root):first-child {
-    display: none;
-  }
-
   .sectionHead {
     grid-template-columns: 1fr;
     gap: 12px;
@@ -1201,5 +1197,13 @@
   .planFeatures {
     grid-column: auto;
     grid-row: auto;
+  }
+}
+
+@media (max-width: 22.5em) {
+  /* A 320 px screen cannot hold the wordmark and two buttons; sign-in stays
+     reachable from the footer and the content pages. */
+  .headerActions :global(.mantine-Button-root):first-child {
+    display: none;
   }
 }

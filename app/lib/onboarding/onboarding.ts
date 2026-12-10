@@ -52,3 +52,27 @@ export type OnboardingStatus = {
   /** A first estimate changes the dashboard from templates to a list. */
   hasEstimates: boolean;
 };
+
+/**
+ * Remove a step a role cannot perform. The bar, the count and "complete" all
+ * derive from the visible rows, so a foreman without the price list does not
+ * see a dead link and still gets a 100% checklist.
+ */
+export function withoutOnboardingStep(
+  status: OnboardingStatus,
+  id: OnboardingStepId,
+): OnboardingStatus {
+  const steps = status.steps.filter((step) => step.id !== id);
+
+  if (steps.length === status.steps.length) return status;
+
+  const completed = steps.filter((step) => step.done).length;
+
+  return {
+    ...status,
+    steps,
+    completed,
+    total: steps.length,
+    complete: completed === steps.length,
+  };
+}

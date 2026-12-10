@@ -152,7 +152,12 @@ export function PublicPortalMessages({
                 label={
                   <>
                     {t(locale, "approval.consent")}{" "}
-                    <Anchor href="/legal/privacy" target="_blank" size="sm">
+                    <Anchor
+                      href="/legal/privacy"
+                      target="_blank"
+                      size="sm"
+                      style={{ display: "block", marginTop: 4 }}
+                    >
                       {t(locale, "approval.privacy")}
                     </Anchor>
                   </>

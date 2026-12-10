@@ -12,8 +12,10 @@ import {
   Button,
   ColorSchemeScript,
   Container,
+  Group,
   MantineProvider,
   mantineHtmlProps,
+  Stack,
   Text,
   Title,
 } from "@mantine/core";
@@ -30,6 +32,7 @@ import {
 } from "react-router";
 
 import type { Route } from "./+types/root";
+import { MarketingShell } from "./components/marketing/MarketingShell";
 import { isLocale, LOCALE_TAGS } from "./lib/i18n/locale";
 import { applySecurityHeaders } from "./lib/security/headers";
 import { createNonce, nonceContext } from "./lib/security/nonce";
@@ -202,17 +205,38 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   });
 
   return (
-    <Container size="xl" py="xl">
-      <Title order={1}>{message}</Title>
-      <Text>{details}</Text>
-      <Button component={Link} to="/" variant="light" mt="md">
-        На главную
-      </Button>
-      {stack && (
-        <pre style={{ overflowX: "auto" }}>
-          <code>{stack}</code>
-        </pre>
-      )}
-    </Container>
+    <MarketingShell>
+      <title>{message + " – Смета"}</title>
+      <Container size="md" py={{ base: 48, sm: 96 }}>
+        <Stack gap="md" align="flex-start">
+          <Text
+            fw={700}
+            size="sm"
+            c="dimmed"
+            style={{ letterSpacing: "0.12em" }}
+          >
+            404
+          </Text>
+          <Title order={1}>{message}</Title>
+          <Text c="dimmed">{details}</Text>
+          <Text size="sm" c="dimmed">
+            Если это ссылка заказчика, попросите исполнителя отправить новую.
+          </Text>
+          <Group gap="sm" mt="sm">
+            <Button component={Link} to="/" variant="filled" color="dark">
+              На главную
+            </Button>
+            <Button component={Link} to="/audit" variant="default">
+              Проверить смету
+            </Button>
+          </Group>
+          {stack && (
+            <pre style={{ overflowX: "auto", maxWidth: "100%" }}>
+              <code>{stack}</code>
+            </pre>
+          )}
+        </Stack>
+      </Container>
+    </MarketingShell>
   );
 }

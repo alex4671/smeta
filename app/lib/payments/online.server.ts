@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, lt, sql } from "drizzle-orm";
 
 import { appLink } from "../auth/urls";
 import { billingConfig } from "../billing/config.server";
@@ -168,6 +168,38 @@ export async function listEstimateRefunds(
     .orderBy(desc(estimatePaymentRefund.createdAt));
 }
 
+/**
+ * A browser that never came back left a pending attempt forever: the stage
+ * stayed reserved and the page hid the pay button. YooKassa does not confirm
+ * an abandoned redirect, so after half an hour the attempt stops reserving
+ * money. A late provider confirmation still flips the row to succeeded in
+ * applyEstimateOnlinePayment; the row is not deleted.
+ */
+export const ONLINE_PAYMENT_RESERVATION_MS = 30 * 60 * 1000;
+
+export async function expireStaleOnlinePayments(
+  userId: string,
+  estimateId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  const cutoff = new Date(now.getTime() - ONLINE_PAYMENT_RESERVATION_MS);
+  const result = await db
+    .update(estimatePayment)
+    .set({ status: "failed" })
+    .where(
+      and(
+        eq(estimatePayment.userId, userId),
+        eq(estimatePayment.estimateId, estimateId),
+        eq(estimatePayment.method, "online"),
+        eq(estimatePayment.status, "pending"),
+        lt(estimatePayment.createdAt, cutoff),
+      ),
+    )
+    .run();
+
+  return result.changes;
+}
+
 /** The pending online attempt reserved against one stage, before it settles. */
 async function reservedMinor(
   userId: string,
@@ -231,6 +263,8 @@ export async function startOnlinePayment(
     .limit(1);
 
   if (!milestone) return { ok: false, reason: "not_found" };
+
+  await expireStaleOnlinePayments(input.userId, input.estimateId);
 
   if (milestone.status === "canceled") {
     return { ok: false, reason: "milestone_not_payable" };

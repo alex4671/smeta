@@ -71,6 +71,14 @@ function hasHorizontalOverflow(page: Page) {
   );
 }
 
+/** A UTC day relative to today, so stage dates never expire. */
+function isoDayOffset(days: number): string {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + days);
+
+  return date.toISOString().slice(0, 10);
+}
+
 test("schedule stages, dependencies, act completion and client visibility", async ({
   page,
 }) => {
@@ -83,8 +91,8 @@ test("schedule stages, dependencies, act completion and client visibility", asyn
 
   // First stage: visible to the customer, no predecessor yet.
   await newForm.getByLabel("Название этапа", { exact: true }).fill("Демонтаж");
-  await newForm.getByLabel("Начало", { exact: true }).fill("2026-12-01");
-  await newForm.getByLabel("Срок", { exact: true }).fill("2026-12-05");
+  await newForm.getByLabel("Начало", { exact: true }).fill(isoDayOffset(-2));
+  await newForm.getByLabel("Срок", { exact: true }).fill(isoDayOffset(5));
   await newForm.getByLabel("Напоминание", { exact: true }).selectOption("1");
   const firstAdded = waitForAction(page, estimateUrl, "add-schedule-task");
   await newForm.getByRole("button", { name: "Добавить этап работ" }).click();

@@ -135,7 +135,7 @@ export default function Objects({
         ) : null}
 
         <Paper withBorder p="md" radius="md">
-          <Form method="get" key={search}>
+          <Form method="get" action="/objects" key={search}>
             <Group gap="sm" align="flex-end" wrap="wrap">
               <TextInput
                 label="Поиск"

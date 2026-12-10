@@ -197,6 +197,13 @@ export function parseClientInput(formData: FormData): ParseResult<ClientInput> {
     };
   }
 
+  if (phone !== null && !/\d/u.test(phone)) {
+    return {
+      ok: false,
+      error: "Телефон должен содержать хотя бы одну цифру.",
+    };
+  }
+
   if (phone !== null && tooLong(phone, CLIENT_PHONE_MAX)) {
     return {
       ok: false,

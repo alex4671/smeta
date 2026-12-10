@@ -18,7 +18,7 @@ import {
   getEstimateForUser,
   type EstimateItem,
 } from "../estimates/estimates.server";
-import { materialQuantityMilli } from "../estimates/totals";
+import { lineTotalMinor, materialQuantityMilli } from "../estimates/totals";
 import { normalizePriceItemCategory } from "./price-items";
 
 export type PricePackageRow = typeof pricePackage.$inferSelect;
@@ -37,6 +37,8 @@ export type PricePackageDetail = PricePackageRow & {
 /** A list row: the package fields, the lines and their count. */
 export type PricePackageEntry = PricePackageRow & {
   lineCount: number;
+  /** Sum of quantity × unit price for the package's own prices. */
+  totalMinor: number;
   items: PricePackageLine[];
 };
 
@@ -182,6 +184,17 @@ async function insertPackage(
 }
 
 /** Every package of the owner, newest first, with a line count for the list. */
+/** Integer kopeck: the package's own prices, not the current catalogue. */
+export function packageTotalMinor(
+  items: readonly Pick<PricePackageLine, "quantityMilli" | "unitPriceMinor">[],
+): number {
+  return items.reduce(
+    (total, item) =>
+      total + lineTotalMinor(item.quantityMilli, item.unitPriceMinor),
+    0,
+  );
+}
+
 export async function listPricePackages(
   userId: string,
 ): Promise<PricePackageEntry[]> {
@@ -240,6 +253,7 @@ export async function listPricePackages(
     return {
       ...row,
       lineCount: items.length,
+      totalMinor: packageTotalMinor(items),
       items,
     };
   });

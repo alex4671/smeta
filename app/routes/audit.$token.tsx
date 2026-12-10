@@ -41,6 +41,11 @@ import { formatRub } from "../lib/utils/money";
 
 const NOINDEX = { "X-Robots-Tag": "noindex, nofollow" } as const;
 
+/** A private analysis of someone's prices must not be cached by a proxy. */
+export function headers() {
+  return { ...NOINDEX, "Cache-Control": "no-store" };
+}
+
 function notFound(): never {
   throw new Response("Проверка не найдена", {
     status: 404,
@@ -72,7 +77,12 @@ export function meta({ loaderData }: Route.MetaArgs) {
   }
 
   return [
-    { title: "Проверка сметы – " + loaderData.title },
+    {
+      title:
+        loaderData.title === "Проверка сметы"
+          ? "Проверка сметы – Смета"
+          : loaderData.title + " – Смета",
+    },
     {
       name: "description",
       content:

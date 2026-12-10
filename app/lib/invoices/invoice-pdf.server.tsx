@@ -11,6 +11,7 @@ import {
 import { LOCALE_TAGS } from "../i18n/locale";
 import { t } from "../i18n/messages";
 import { PDF_FONT_FAMILY } from "../pdf/pdf-fonts.server";
+import { pdfSafeText } from "../pdf/pdf-safe-text";
 import { SERVICE_ATTRIBUTION } from "../estimates/pdf-view";
 import type { InvoicePdfView } from "./invoice-pdf-view";
 
@@ -309,5 +310,5 @@ function InvoicePdfDocument({ view }: { view: InvoicePdfView }) {
 
 /** Render the invoice view model into the PDF bytes the route streams. */
 export function renderInvoicePdf(view: InvoicePdfView): Promise<Buffer> {
-  return renderToBuffer(<InvoicePdfDocument view={view} />);
+  return renderToBuffer(<InvoicePdfDocument view={pdfSafeText(view)} />);
 }

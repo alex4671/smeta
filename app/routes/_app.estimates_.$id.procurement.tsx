@@ -371,9 +371,11 @@ function StatusCounts({
 function OfferList({
   offers,
   itemId,
+  chosenSupplier,
 }: {
   offers: OfferView[];
   itemId: string;
+  chosenSupplier: string;
 }) {
   if (offers.length === 0) return null;
 
@@ -394,14 +396,20 @@ function OfferList({
               ) : null}
             </Group>
             <Group gap="xs" wrap="wrap">
-              <Form method="post">
-                <input type="hidden" name="intent" value="choose-offer" />
-                <input type="hidden" name="itemId" value={itemId} />
-                <input type="hidden" name="offerId" value={offer.id} />
-                <Button type="submit" variant="light" size="xs">
-                  Выбрать
-                </Button>
-              </Form>
+              {offer.supplier === chosenSupplier ? (
+                <Badge variant="light" color="teal">
+                  Выбрано
+                </Badge>
+              ) : (
+                <Form method="post">
+                  <input type="hidden" name="intent" value="choose-offer" />
+                  <input type="hidden" name="itemId" value={itemId} />
+                  <input type="hidden" name="offerId" value={offer.id} />
+                  <Button type="submit" variant="light" size="xs">
+                    Выбрать
+                  </Button>
+                </Form>
+              )}
               <Form method="post">
                 <input type="hidden" name="intent" value="delete-offer" />
                 <input type="hidden" name="itemId" value={itemId} />
@@ -536,7 +544,11 @@ function ProcurementRowCard({
             </Text>
           </Group>
 
-          <OfferList offers={extras.offers} itemId={row.id} />
+          <OfferList
+            offers={extras.offers}
+            itemId={row.id}
+            chosenSupplier={row.supplierLabel}
+          />
 
           <Form
             key={"offer-form-" + extras.offers.length}
@@ -618,7 +630,11 @@ function DetachedRowCard({
             {row.note}
           </Text>
         ) : null}
-        <OfferList offers={row.offers} itemId={row.id} />
+        <OfferList
+          offers={row.offers}
+          itemId={row.id}
+          chosenSupplier={row.supplierLabel}
+        />
         <Text size="xs" c="dimmed">
           Материал удалён из сметы, но отметка и цены сохранены. В итог закупок
           он не входит.

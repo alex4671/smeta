@@ -26,7 +26,11 @@ import {
   type DemoDraftItem,
   type DemoDraftSection,
 } from "../../lib/demo/draft";
-import { clearDemoDraft, writeDemoDraft } from "../../lib/demo/storage";
+import {
+  clearDemoDraft,
+  readDemoDraft,
+  writeDemoDraft,
+} from "../../lib/demo/storage";
 import {
   computeEstimateDocument,
   lineTotalMinor,
@@ -96,10 +100,32 @@ export function DemoEditor({
   signedIn: boolean;
 }) {
   const [draft, setDraft] = useState(initialDraft);
+  // Restore the browser's own copy after hydration, then keep writing every
+  // edit. The page promises that a reload does not lose the work, and the
+  // resume card on the dashboard already reads the same key.
+  const [restored, setRestored] = useState(false);
   const [conversion, setConversion] = useState<ConversionKind | null>(null);
   const nextId = useRef(0);
   const fetcher = useFetcher<DemoActionData>();
   const navigate = useNavigate();
+
+  /* oxlint-disable react/set-state-in-effect -- restoring the browser's copy
+     after hydration is a synchronisation with an external store; doing it
+     during render would desync the server markup. */
+  useEffect(() => {
+    const saved = readDemoDraft();
+
+    if (saved) setDraft(saved);
+
+    setRestored(true);
+  }, []);
+  /* oxlint-enable react/set-state-in-effect */
+
+  useEffect(() => {
+    if (!restored) return;
+
+    writeDemoDraft(draft);
+  }, [draft, restored]);
 
   useEffect(() => {
     const data = fetcher.data;

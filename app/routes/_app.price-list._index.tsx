@@ -220,9 +220,9 @@ export default function PriceList({
         ) : null}
 
         <Paper withBorder p="md" radius="md">
-          <Form method="get">
+          <Form method="get" action="/price-list">
             <Stack gap="sm">
-              <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="sm">
+              <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
                 <TextInput
                   label="Поиск"
                   name="q"
@@ -247,7 +247,14 @@ export default function PriceList({
                   defaultValue={filters.category}
                   data={categoryOptions}
                 />
-                <Stack gap="xs" justify="center">
+              </SimpleGrid>
+              <Group
+                justify="space-between"
+                align="center"
+                gap="md"
+                wrap="wrap"
+              >
+                <Group gap="lg" wrap="wrap">
                   <Checkbox
                     name="favorites"
                     value="1"
@@ -260,59 +267,64 @@ export default function PriceList({
                     label="Показать архив"
                     defaultChecked={filters.includeArchived}
                   />
-                </Stack>
-              </SimpleGrid>
-              <Group gap="sm" wrap="wrap">
-                <Button
-                  type="submit"
-                  variant="default"
-                  style={{ minHeight: 44 }}
-                >
-                  Найти
-                </Button>
-                <Button
-                  component={Link}
-                  to="/price-list"
-                  variant="subtle"
-                  style={{ minHeight: 44 }}
-                >
-                  Сбросить
-                </Button>
+                </Group>
+                <Group gap="sm" wrap="wrap">
+                  <Button
+                    type="submit"
+                    variant="default"
+                    style={{ minHeight: 44 }}
+                  >
+                    Найти
+                  </Button>
+                  <Button
+                    component={Link}
+                    to="/price-list"
+                    variant="subtle"
+                    style={{ minHeight: 44 }}
+                  >
+                    Сбросить
+                  </Button>
+                </Group>
               </Group>
             </Stack>
           </Form>
         </Paper>
 
-        <Paper withBorder p="md" radius="md">
-          <Form method="post" id={BULK_FORM_ID}>
-            <input type="hidden" name="intent" value="bulk-update" />
-            <Stack gap="sm">
-              <Text fw={600} size="sm">
-                Массовое изменение выбранных позиций
-              </Text>
-              <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
-                <TextInput
-                  label="Новая цена, ₽"
-                  name="price"
-                  inputMode="decimal"
-                  placeholder="Оставьте пустым, чтобы не менять"
-                />
-                <TextInput
-                  label="Новая категория"
-                  name="category"
-                  placeholder="Оставьте пустым, чтобы не менять"
-                />
-                <Button type="submit" style={{ minHeight: 44 }}>
-                  Применить к выбранным
-                </Button>
-              </SimpleGrid>
-              <Text size="xs" c="dimmed">
-                Отметьте позиции галочками в списке. Пустое поле не меняет
-                значение.
-              </Text>
-            </Stack>
-          </Form>
-        </Paper>
+        {items.length > 0 ? (
+          <Paper withBorder p="md" radius="md">
+            <Form method="post" id={BULK_FORM_ID}>
+              <input type="hidden" name="intent" value="bulk-update" />
+              <Stack gap="sm">
+                <Text fw={600} size="sm">
+                  Массовое изменение выбранных позиций
+                </Text>
+                <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
+                  <TextInput
+                    label="Новая цена, ₽"
+                    name="price"
+                    inputMode="decimal"
+                    placeholder="Оставьте пустым, чтобы не менять"
+                  />
+                  <TextInput
+                    label="Новая категория"
+                    name="category"
+                    placeholder="Оставьте пустым, чтобы не менять"
+                  />
+                  <Button
+                    type="submit"
+                    style={{ minHeight: 44, alignSelf: "flex-end" }}
+                  >
+                    Применить к выбранным
+                  </Button>
+                </SimpleGrid>
+                <Text size="xs" c="dimmed">
+                  Отметьте позиции галочками в списке. Пустое поле не меняет
+                  значение.
+                </Text>
+              </Stack>
+            </Form>
+          </Paper>
+        ) : null}
 
         {items.length === 0 ? (
           <Paper withBorder p="xl" radius="md">

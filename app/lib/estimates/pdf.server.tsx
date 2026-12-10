@@ -11,6 +11,7 @@ import {
 import { LOCALE_TAGS } from "../i18n/locale";
 import { t } from "../i18n/messages";
 import { PDF_FONT_DIR, PDF_FONT_FAMILY } from "../pdf/pdf-fonts.server";
+import { pdfSafeText } from "../pdf/pdf-safe-text";
 import { SERVICE_ATTRIBUTION, type EstimatePdfView } from "./pdf-view";
 
 /**
@@ -610,5 +611,5 @@ function EstimatePdfDocument({ view }: { view: EstimatePdfView }) {
 
 /** Render the view model into the PDF bytes the route streams. */
 export function renderEstimatePdf(view: EstimatePdfView): Promise<Buffer> {
-  return renderToBuffer(<EstimatePdfDocument view={view} />);
+  return renderToBuffer(<EstimatePdfDocument view={pdfSafeText(view)} />);
 }

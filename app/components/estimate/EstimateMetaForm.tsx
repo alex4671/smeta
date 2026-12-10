@@ -76,6 +76,14 @@ export function EstimateMetaForm({
   const error = fetcher.data?.error;
   const linkKey =
     (estimate.clientId ?? "none") + "-" + (estimate.objectId ?? "none");
+  const clientNameCounts = new Map<string, number>();
+
+  for (const entry of clients) {
+    clientNameCounts.set(
+      entry.name,
+      (clientNameCounts.get(entry.name) ?? 0) + 1,
+    );
+  }
 
   const change = () => {
     autosave.markDirty();
@@ -143,7 +151,10 @@ export function EstimateMetaForm({
                   { value: "", label: "Не выбран" },
                   ...clients.map((entry) => ({
                     value: entry.id,
-                    label: entry.name,
+                    label:
+                      entry.phone && (clientNameCounts.get(entry.name) ?? 0) > 1
+                        ? entry.name + " · " + entry.phone
+                        : entry.name,
                   })),
                 ]}
               />

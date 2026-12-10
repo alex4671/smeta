@@ -99,10 +99,12 @@ export default function Demo({ loaderData }: Route.ComponentProps) {
   return (
     <MarketingRoot>
       <Stack gap={0} style={{ minHeight: "100vh" }}>
-        <DemoEditor
-          initialDraft={loaderData.initialDraft}
-          signedIn={loaderData.signedIn}
-        />
+        <main id="main-content">
+          <DemoEditor
+            initialDraft={loaderData.initialDraft}
+            signedIn={loaderData.signedIn}
+          />
+        </main>
         <SiteFooter />
       </Stack>
     </MarketingRoot>

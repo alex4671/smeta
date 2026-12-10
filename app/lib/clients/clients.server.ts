@@ -328,6 +328,38 @@ export type ClientMutation =
   | { ok: true; duplicate: boolean }
   | { ok: false; reason: "not_found" };
 
+/**
+ * Remove a client card. Linked estimates and objects keep their own snapshot
+ * of the name and phone; the nullable foreign key is set to null by SQLite.
+ */
+export async function deleteClient(
+  userId: string,
+  clientId: string,
+): Promise<boolean> {
+  const result = await db
+    .delete(client)
+    .where(and(eq(client.id, clientId), eq(client.userId, userId)))
+    .run();
+
+  return result.changes > 0;
+}
+
+/**
+ * Remove an object card. Estimates keep the address they already copied and
+ * lose only the card link.
+ */
+export async function deleteObject(
+  userId: string,
+  objectId: string,
+): Promise<boolean> {
+  const result = await db
+    .delete(siteObject)
+    .where(and(eq(siteObject.id, objectId), eq(siteObject.userId, userId)))
+    .run();
+
+  return result.changes > 0;
+}
+
 export async function updateClient(
   userId: string,
   clientId: string,

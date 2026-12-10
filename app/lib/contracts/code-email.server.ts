@@ -1,3 +1,4 @@
+import { idempotencyKey } from "../email/idempotency.server";
 import { sendTemplateEmail } from "../email/send-template.server";
 import { notificationEmailConfigured } from "../notifications/config.server";
 
@@ -34,10 +35,11 @@ export async function deliverContractSignatureCode(input: {
       expiresAtLabel: input.expiresAtLabel,
     },
     to: input.email,
-    idempotencyKey:
-      "contract-code:" +
-      input.contractNumber +
-      ":" +
-      input.expiresAt.toISOString(),
+    // A contract number is Cyrillic ("ДГ-…"); Nightmail accepts only
+    // printable ASCII in an idempotency key, so hash the whole value.
+    idempotencyKey: idempotencyKey(
+      "contract-code",
+      input.contractNumber + ":" + input.expiresAt.toISOString(),
+    ),
   });
 }

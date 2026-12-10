@@ -405,6 +405,7 @@ export async function chooseProcurementOffer(
         id: estimateProcurementOffer.id,
         procurementItemId: estimateProcurementOffer.procurementItemId,
         supplier: estimateProcurementOffer.supplier,
+        priceMinor: estimateProcurementOffer.priceMinor,
       })
       .from(estimateProcurementOffer)
       .where(
@@ -419,10 +420,62 @@ export async function chooseProcurementOffer(
 
     if (!offer) return;
 
+    const [item] = tx
+      .select({ itemId: estimateProcurementItem.itemId })
+      .from(estimateProcurementItem)
+      .where(
+        and(
+          eq(estimateProcurementItem.id, offer.procurementItemId),
+          eq(estimateProcurementItem.estimateId, estimateId),
+          eq(estimateProcurementItem.userId, userId),
+        ),
+      )
+      .limit(1)
+      .all();
+
+    if (!item) return;
+
     tx.update(estimateProcurementItem)
       .set({ supplier: offer.supplier })
-      .where(eq(estimateProcurementItem.id, offer.procurementItemId))
+      .where(
+        and(
+          eq(estimateProcurementItem.id, offer.procurementItemId),
+          eq(estimateProcurementItem.estimateId, estimateId),
+          eq(estimateProcurementItem.userId, userId),
+        ),
+      )
       .run();
+
+    // The chosen supplier price becomes the planned purchase cost, so the
+    // comparison changes the row total and the margin instead of only a label.
+    if (item.itemId) {
+      // The line is reached through its section, so prove that chain still
+      // belongs to this owner and estimate before writing a money row.
+      const [owned] = tx
+        .select({ id: estimateItem.id })
+        .from(estimateItem)
+        .innerJoin(
+          estimateSection,
+          eq(estimateSection.id, estimateItem.sectionId),
+        )
+        .innerJoin(estimate, eq(estimate.id, estimateSection.estimateId))
+        .where(
+          and(
+            eq(estimateItem.id, item.itemId),
+            eq(estimate.id, estimateId),
+            eq(estimate.userId, userId),
+          ),
+        )
+        .limit(1)
+        .all();
+
+      if (owned) {
+        tx.update(estimateItem)
+          .set({ costPriceMinor: offer.priceMinor })
+          .where(eq(estimateItem.id, owned.id))
+          .run();
+      }
+    }
 
     chosen = true;
   });

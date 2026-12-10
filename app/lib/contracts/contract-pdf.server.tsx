@@ -9,6 +9,7 @@ import {
 } from "@react-pdf/renderer";
 
 import { PDF_FONT_FAMILY } from "../pdf/pdf-fonts.server";
+import { pdfSafeText } from "../pdf/pdf-safe-text";
 import { SERVICE_ATTRIBUTION } from "../estimates/pdf-view";
 import type { ContractPdfView } from "./contract-pdf-view";
 
@@ -486,5 +487,5 @@ function ContractPdfDocument({ view }: { view: ContractPdfView }) {
 
 /** Render the contract view model into the PDF bytes the route streams. */
 export function renderContractPdf(view: ContractPdfView): Promise<Buffer> {
-  return renderToBuffer(<ContractPdfDocument view={view} />);
+  return renderToBuffer(<ContractPdfDocument view={pdfSafeText(view)} />);
 }

@@ -1,4 +1,5 @@
 import {
+  Anchor,
   Badge,
   Button,
   Container,
@@ -148,6 +149,13 @@ export default function PriceImport({
                 required
                 styles={{ input: { minHeight: 44 } }}
               />
+              <Anchor
+                href="/templates/price-list-example.csv"
+                download
+                size="sm"
+              >
+                Скачать пример CSV с колонками
+              </Anchor>
               <NativeSelect
                 label="Вид по умолчанию"
                 name="defaultKind"

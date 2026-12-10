@@ -21,7 +21,7 @@ import {
 } from "../lib/billing/checkout-return-view.server";
 import { getPayment, GatewayError } from "../lib/billing/gateway.server";
 import { getRefundForPayment } from "../lib/billing/refunds.server";
-import { formatRub } from "../lib/billing/plans.server";
+import { formatRub, getPlan } from "../lib/billing/plans.server";
 import { formatRuDate } from "../lib/utils/dates";
 import { getPaymentForUser } from "../lib/billing/subscription.server";
 
@@ -71,6 +71,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   if (!row) notFound();
 
   const amountLabel = formatRub(row.amountMinor);
+  const planName = getPlan(row.planId)?.name ?? null;
 
   // The provider has not been asked yet. A terminal row that somehow has no
   // provider identifier keeps the old waiting view rather than inventing a
@@ -82,6 +83,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         providerReachable: true,
         activation: null,
         amountLabel,
+        planName,
       }),
     );
   }
@@ -101,6 +103,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         providerErrorKind: reason,
         activation: null,
         amountLabel,
+        planName,
       }),
     );
   }
@@ -121,6 +124,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       activation: outcome,
       providerCardLast4: providerPayment.paymentMethod?.card?.last4 ?? null,
       amountLabel,
+      planName,
       refund: refund
         ? {
             status: refund.status,
@@ -158,7 +162,7 @@ export default function BillingReturn({ loaderData }: Route.ComponentProps) {
           <Stack gap="md">
             <Group justify="space-between">
               <Text fw={600}>
-                {state === "active" ? "Про активирован" : "Статус платежа"}
+                {state === "active" ? "Тариф активирован" : "Статус платежа"}
               </Text>
               <Badge color={color} variant="light">
                 {stateLabel}
@@ -185,7 +189,7 @@ export default function BillingReturn({ loaderData }: Route.ComponentProps) {
               </Anchor>
               {state === "active" ? (
                 <Anchor component={Link} to="/pro">
-                  Открыть рабочее пространство Про
+                  Открыть тариф
                 </Anchor>
               ) : null}
             </Group>

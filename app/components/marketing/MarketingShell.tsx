@@ -66,6 +66,9 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
               <Button component={Link} to="/demo" variant="default" size="sm">
                 Демо
               </Button>
+              <Link to="/login" className={classes.login}>
+                Войти
+              </Link>
               <Button component={Link} to="/signup" size="sm">
                 Создать смету
               </Button>

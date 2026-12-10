@@ -13,6 +13,7 @@ import { Link } from "react-router";
 
 import type { Route } from "./+types/_app.price-list.packages._index";
 import { requireUser } from "../lib/auth/session.server";
+import { formatRub } from "../lib/utils/money";
 import { listPricePackages } from "../lib/price-list/packages.server";
 
 export function meta() {
@@ -118,7 +119,7 @@ export default function PricePackages({ loaderData }: Route.ComponentProps) {
                       ) : null}
                     </Stack>
                     <Badge variant="light" color="gray">
-                      Строк: {item.lineCount}
+                      Строк: {item.lineCount} · {formatRub(item.totalMinor)}
                     </Badge>
                   </Group>
                   <Group gap="md" wrap="wrap">

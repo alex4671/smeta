@@ -26,10 +26,14 @@ export function meta() {
   ];
 }
 
-export async function loader({ context }: Route.LoaderArgs) {
+export async function loader({ context, request }: Route.LoaderArgs) {
   const user = requireUser(context);
+  const kind = new URL(request.url).searchParams.get("kind");
 
-  return { categories: await listPriceItemCategories(user.id) };
+  return {
+    categories: await listPriceItemCategories(user.id),
+    kind: kind === "material" ? "material" : "work",
+  };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -93,6 +97,7 @@ export default function NewPriceItem({
             action="/price-list/new"
             intent="create"
             categories={loaderData.categories}
+            values={{ kind: loaderData.kind }}
             submitLabel="Сохранить позицию"
           />
         </Paper>

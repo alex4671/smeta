@@ -72,6 +72,33 @@ export type DraftResolution = {
   conflicts: ConflictedBlock[];
 };
 
+/**
+ * Whether the server already holds this field, allowing for the formatting it
+ * applies on the way in: surrounding whitespace, a non-breaking space, or a
+ * decimal comma instead of a dot. Only numeric-looking strings are compared as
+ * numbers; a title or a name stays a byte comparison after trimming.
+ */
+function sameFieldValue(left: string, right: string): boolean {
+  if (left === right) return true;
+
+  const a = left.trim().replace(/\u00a0/g, " ");
+  const b = right.trim().replace(/\u00a0/g, " ");
+
+  if (a === b) return true;
+
+  const numeric = /^-?\d+(?:[.,]\d+)?$/;
+  const compactA = a.replace(/\s+/g, "");
+  const compactB = b.replace(/\s+/g, "");
+
+  if (numeric.test(compactA) && numeric.test(compactB)) {
+    return (
+      Number(compactA.replace(",", ".")) === Number(compactB.replace(",", "."))
+    );
+  }
+
+  return false;
+}
+
 /** Fields whose value in `values` differs from `base`. */
 export function changedFields(
   base: DraftFieldValues,
@@ -105,6 +132,19 @@ export function resolveDraftBlock(
   if (serverValues === null) {
     return { kind: "conflict", values: local, serverValues: {} };
   }
+
+  // A normal autosave does not clear the offline copy, so the server may
+  // already hold exactly what the draft holds. Those fields are settled: there
+  // is nothing to send and nothing to report. Without this, revisiting the
+  // estimate later turns every saved edit into a false "draft and server
+  // diverged" conflict.
+  for (const name of Object.keys(local)) {
+    if (sameFieldValue(serverValues[name] ?? "", local[name] ?? "")) {
+      delete local[name];
+    }
+  }
+
+  if (Object.keys(local).length === 0) return { kind: "discard" };
 
   const remote = changedFields(block.base, serverValues);
 

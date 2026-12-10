@@ -1,5 +1,6 @@
 import {
   Badge,
+  Box,
   Button,
   Container,
   Group,
@@ -121,6 +122,7 @@ import {
   duplicateEstimate,
   duplicateItem,
   getEstimateForUser,
+  getEstimateStatusForUser,
   getEstimateUpdatedAt,
   isAiGeneratedEstimate,
   insertPriceItemLine,
@@ -194,6 +196,7 @@ import {
   type EstimateStatus,
 } from "../lib/estimates/status";
 import { moveEstimateStatus } from "../lib/estimates/status.server";
+import { expireStaleOnlinePayments } from "../lib/payments/online.server";
 import {
   BUDGET_VARIANTS,
   BUDGET_VARIANT_LABELS,
@@ -517,6 +520,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   // Another user's row and a missing row are deliberately the same answer.
   if (!estimate) notFound();
 
+  await expireStaleOnlinePayments(user.id, params.id);
+
   const [
     share,
     shareViews,
@@ -643,6 +648,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       estimate.status === "approved" ||
       estimate.status === "in_progress" ||
       estimate.status === "completed",
+    status: estimate.status,
+    editingLocked: LOCKED_EDITING_STATUSES.has(estimate.status),
     statusLabel: estimateStatusLabel(estimate.status),
     statusColor: statusBadgeColor(estimate.status),
     approvals: (approvalRows ?? []).map((approval) => ({
@@ -1141,6 +1148,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 
 const intentSchema = z.enum([
   "delete",
+  "start-work",
+  "complete-work",
+  "reopen-work",
   "save-meta",
   "save-terms",
   "set-adjustment",
@@ -1209,6 +1219,42 @@ const MONEY_INTENTS = new Set<string>([
 ]);
 
 /**
+ * Once a customer has approved a version, its lines and prices are the
+ * document they agreed to. Content writes are refused until the owner
+ * duplicates the estimate as a new draft; payments, acts, photos and
+ * documents stay available because they describe the same approved work.
+ */
+const LOCKED_EDITING_STATUSES = new Set<EstimateStatus>([
+  "approved",
+  "in_progress",
+  "completed",
+]);
+
+const LOCKED_EDITING_INTENTS = new Set<string>([
+  "save-meta",
+  "save-terms",
+  "set-adjustment",
+  "set-variant",
+  "add-section",
+  "rename-section",
+  "delete-section",
+  "move-section",
+  "add-item",
+  "save-item",
+  "delete-item",
+  "move-item",
+  "duplicate-item",
+  "insert-price-item",
+  "create-package-from-section",
+  "create-package-from-items",
+  "insert-price-package",
+  "attach-material",
+  "create-client",
+  "create-object",
+  "restore-revision",
+]);
+
+/**
  * Writes that belong to a capability. Sharing, messages, meta, terms,
  * adjustments, sections, items and revisions are deliberately absent: those
  * stay available on every plan, and already-issued documents stay readable.
@@ -1265,6 +1311,25 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     const gate = await gateFeature(user.id, gatedFeature);
 
     if (gate.kind === "not_entitled") return featureRequired(gatedFeature);
+  }
+
+  if (LOCKED_EDITING_INTENTS.has(intent.data)) {
+    const status = await getEstimateStatusForUser(user.id, params.id);
+
+    if (status === null) notFound();
+
+    if (LOCKED_EDITING_STATUSES.has(status)) {
+      // 409 stays the contract for a refused write. The body's "locked" flag
+      // lets the offline layer tell this apart from a stale draft conflict.
+      return data(
+        {
+          error:
+            "Смета уже согласована. Изменения заблокированы — дублируйте смету, чтобы отправить новую версию.",
+          locked: true,
+        },
+        { status: 409 },
+      );
+    }
   }
 
   // Inserting a catalogue position is an ordinary editor write unless it
@@ -1646,6 +1711,53 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       return ok("Материал добавлен.");
     }
 
+    case "start-work": {
+      const moved = await moveEstimateStatus(user.id, params.id, "start");
+
+      if (!moved.applied) {
+        return moved.reason === "not_found"
+          ? notFound()
+          : data(
+              { error: "Смету нельзя перевести в работу из текущего статуса." },
+              { status: 409 },
+            );
+      }
+
+      return ok("Смета переведена в работу.");
+    }
+
+    case "complete-work": {
+      const moved = await moveEstimateStatus(user.id, params.id, "complete");
+
+      if (!moved.applied) {
+        return moved.reason === "not_found"
+          ? notFound()
+          : data(
+              { error: "Смету нельзя завершить из текущего статуса." },
+              { status: 409 },
+            );
+      }
+
+      return ok("Смета завершена.");
+    }
+
+    case "reopen-work": {
+      const moved = await moveEstimateStatus(user.id, params.id, "reopen");
+
+      if (!moved.applied) {
+        return moved.reason === "not_found"
+          ? notFound()
+          : data(
+              { error: "Смету нельзя вернуть в работу из текущего статуса." },
+              { status: 409 },
+            );
+      }
+
+      return ok(
+        "Смета возвращена в работу — можно править и отправлять заново.",
+      );
+    }
+
     case "duplicate-estimate": {
       let copyId: string | null;
 
@@ -1721,6 +1833,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
       // Sharing is sending: the public page needs the sent phase before its
       // first open can move the estimate to viewed and approval can apply.
+      // A rejected estimate goes back to draft first, otherwise the new link
+      // would still show "Смета отклонена" and the customer could not accept.
+      await moveEstimateStatus(user.id, params.id, "reopen");
       await moveEstimateStatus(user.id, params.id, "send");
 
       // The full URL is returned once: only the token hash is stored, so the
@@ -2226,6 +2341,8 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
     canViewMoney,
     features,
     aiGenerated,
+    status,
+    editingLocked,
     statusLabel,
     statusColor,
     approvals,
@@ -2515,6 +2632,42 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
             </Stack>
 
             <Group gap="sm" wrap="wrap">
+              {status === "approved" ? (
+                <Form method="post">
+                  <input type="hidden" name="intent" value="start-work" />
+                  <Button
+                    type="submit"
+                    variant="light"
+                    style={{ minHeight: 44 }}
+                  >
+                    Начать работу
+                  </Button>
+                </Form>
+              ) : null}
+              {status === "in_progress" ? (
+                <Form method="post">
+                  <input type="hidden" name="intent" value="complete-work" />
+                  <Button
+                    type="submit"
+                    variant="light"
+                    style={{ minHeight: 44 }}
+                  >
+                    Завершить
+                  </Button>
+                </Form>
+              ) : null}
+              {status === "rejected" ? (
+                <Form method="post">
+                  <input type="hidden" name="intent" value="reopen-work" />
+                  <Button
+                    type="submit"
+                    variant="light"
+                    style={{ minHeight: 44 }}
+                  >
+                    Вернуть в работу
+                  </Button>
+                </Form>
+              ) : null}
               <UndoButton />
               <Button
                 component={Link}
@@ -2614,6 +2767,14 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
 
           <OfflineDraftBanner />
 
+          {editingLocked ? (
+            <Notification
+              type="warning"
+              title="Смета зафиксирована"
+              message="Заказчик видит согласованную версию. Состав, цены и реквизиты заблокированы — дублируйте смету, чтобы отправить новую версию."
+            />
+          ) : null}
+
           {features.variants ? (
             <BudgetVariantPanel
               action={actionPath}
@@ -2677,102 +2838,116 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
             </Stack>
           </Paper>
 
-          <EstimateMetaForm
-            estimate={estimate}
-            action={actionPath}
-            clients={clients}
-            objects={objects}
-          />
+          <Box
+            component="fieldset"
+            disabled={editingLocked}
+            style={{
+              border: 0,
+              padding: 0,
+              margin: 0,
+              minWidth: 0,
+              display: "contents",
+            }}
+          >
+            <EstimateMetaForm
+              estimate={estimate}
+              action={actionPath}
+              clients={clients}
+              objects={objects}
+            />
 
-          <DocumentTermsPanel
-            action={actionPath}
-            values={estimate}
-            hints={termsProfile}
-          />
+            <DocumentTermsPanel
+              action={actionPath}
+              values={estimate}
+              hints={termsProfile}
+            />
 
-          {/* One list per page serves every row, and stays useful without JS. */}
-          <datalist id={ITEM_NAME_LIST_ID}>
-            {itemSuggestions.map((suggestion) => (
-              <option key={suggestion.name} value={suggestion.name}>
-                {suggestion.name}
-              </option>
-            ))}
-          </datalist>
-          <datalist id={ITEM_UNIT_LIST_ID}>
-            {unitOptions.map((unit) => (
-              <option key={unit} value={unit}>
-                {unit}
-              </option>
-            ))}
-          </datalist>
+            {/* One list per page serves every row, and stays useful without JS. */}
+            <datalist id={ITEM_NAME_LIST_ID}>
+              {itemSuggestions.map((suggestion) => (
+                <option key={suggestion.name} value={suggestion.name}>
+                  {suggestion.name}
+                </option>
+              ))}
+            </datalist>
+            <datalist id={ITEM_UNIT_LIST_ID}>
+              {unitOptions.map((unit) => (
+                <option key={unit} value={unit}>
+                  {unit}
+                </option>
+              ))}
+            </datalist>
 
-          {estimate.sections.length === 0 ? (
-            <Paper withBorder p="xl" radius="md">
-              <Stack align="flex-start" gap="sm">
-                <Title order={2} size="h5">
-                  В смете пока нет разделов и позиций
-                </Title>
-                <Text size="sm" c="dimmed">
-                  Пока итог нулевой. Добавьте раздел, затем позиции с
-                  количеством и ценой — итог пересчитается сразу.
-                </Text>
+            {estimate.sections.length === 0 ? (
+              <Paper withBorder p="xl" radius="md">
+                <Stack align="flex-start" gap="sm">
+                  <Title order={2} size="h5">
+                    В смете пока нет разделов и позиций
+                  </Title>
+                  <Text size="sm" c="dimmed">
+                    Пока итог нулевой. Добавьте раздел, затем позиции с
+                    количеством и ценой — итог пересчитается сразу.
+                  </Text>
+                </Stack>
+              </Paper>
+            ) : (
+              <Stack gap="md">
+                {estimate.sections.map((section, sectionIndex) => {
+                  const sectionMoney = totals.sections[sectionIndex];
+
+                  return (
+                    <EstimateSectionCard
+                      key={section.id}
+                      estimateId={estimate.id}
+                      section={section}
+                      suggestions={itemSuggestions}
+                      priceItems={priceItems}
+                      showCost={canViewMoney && features.materials}
+                      showVariant={features.variants}
+                      showMaterials={features.materials}
+                      action={actionPath}
+                      totalLabel={formatRub(
+                        sectionMoney?.clientTotalMinor ?? 0,
+                      )}
+                      itemTotalLabels={(sectionMoney?.lines ?? []).map((line) =>
+                        formatRub(line.totalMinor),
+                      )}
+                      itemQuantityInputs={section.items.map((item) =>
+                        formatQuantityMilli(
+                          quantities.get(item.id) ?? item.quantityMilli,
+                        ),
+                      )}
+                      onNumbersChange={onNumbersChange}
+                    />
+                  );
+                })}
               </Stack>
-            </Paper>
-          ) : (
-            <Stack gap="md">
-              {estimate.sections.map((section, sectionIndex) => {
-                const sectionMoney = totals.sections[sectionIndex];
+            )}
 
-                return (
-                  <EstimateSectionCard
-                    key={section.id}
-                    estimateId={estimate.id}
-                    section={section}
-                    suggestions={itemSuggestions}
-                    priceItems={priceItems}
-                    showCost={canViewMoney && features.materials}
-                    showVariant={features.variants}
-                    showMaterials={features.materials}
-                    action={actionPath}
-                    totalLabel={formatRub(sectionMoney?.clientTotalMinor ?? 0)}
-                    itemTotalLabels={(sectionMoney?.lines ?? []).map((line) =>
-                      formatRub(line.totalMinor),
-                    )}
-                    itemQuantityInputs={section.items.map((item) =>
-                      formatQuantityMilli(
-                        quantities.get(item.id) ?? item.quantityMilli,
-                      ),
-                    )}
-                    onNumbersChange={onNumbersChange}
-                  />
-                );
-              })}
-            </Stack>
-          )}
+            <AddSectionForm action={actionPath} />
 
-          <AddSectionForm action={actionPath} />
+            <PricePackagePicker
+              action={actionPath}
+              packages={packages}
+              sections={estimate.sections.map((section) => ({
+                id: section.id,
+                title: section.title,
+              }))}
+            />
 
-          <PricePackagePicker
-            action={actionPath}
-            packages={packages}
-            sections={estimate.sections.map((section) => ({
-              id: section.id,
-              title: section.title,
-            }))}
-          />
-
-          <SaveAsPackagePanel
-            action={actionPath}
-            sections={estimate.sections.map((section) => ({
-              id: section.id,
-              title: section.title,
-              items: section.items.map((item) => ({
-                id: item.id,
-                name: item.name,
-                unit: item.unit,
-              })),
-            }))}
-          />
+            <SaveAsPackagePanel
+              action={actionPath}
+              sections={estimate.sections.map((section) => ({
+                id: section.id,
+                title: section.title,
+                items: section.items.map((item) => ({
+                  id: item.id,
+                  name: item.name,
+                  unit: item.unit,
+                })),
+              }))}
+            />
+          </Box>
 
           <EstimatePhotosPanel
             action={actionPath}
@@ -2882,14 +3057,26 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
             actionData={actionData}
           />
 
-          <AdjustmentPanel
-            action={actionPath}
-            kind={estimate.adjustment.kind}
-            basisPoints={estimate.adjustment.basisPoints}
-            onDraftChange={(kind, basisPoints) =>
-              setAdjustmentDraft({ kind, basisPoints })
-            }
-          />
+          <Box
+            component="fieldset"
+            disabled={editingLocked}
+            style={{
+              border: 0,
+              padding: 0,
+              margin: 0,
+              minWidth: 0,
+              display: "contents",
+            }}
+          >
+            <AdjustmentPanel
+              action={actionPath}
+              kind={estimate.adjustment.kind}
+              basisPoints={estimate.adjustment.basisPoints}
+              onDraftChange={(kind, basisPoints) =>
+                setAdjustmentDraft({ kind, basisPoints })
+              }
+            />
+          </Box>
 
           {adjustment.kind === "none" ? null : (
             <Paper withBorder p="md" radius="md">
