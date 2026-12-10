@@ -73,3 +73,14 @@
 Гейт: полный `npm run verify` зелёный — typecheck, lint, format, 2571 unit,
 e2e-шард (2026-12-10, перед коммитом). Точка продолжения и план деплоя —
 [`HANDOFF.md`](../../../.scratch/qa/2026-12-09/HANDOFF.md).
+
+## Деплой (2026-12-10)
+
+Коммит `85c040b` («Fix launch QA findings») запушен в `main`. GitHub Actions
+`build-image` собрал `ghcr.io/alex4671/smeta:latest`; шаг Dokploy-вебхука в
+workflow пропущен (секрет не задан), поэтому деплой запущен вручную через
+Dokploy MCP: `application-deploy` для `smeta-app-azqyui` (`4qNZxc7O3V_hpBhG-LuWB`).
+Контейнер поднялся в 08:06 UTC. Проверено на живом сайте: 404 отдаёт новый
+текст, `/api/health` — все планировщики fresh, `/robots.txt`,
+`/sitemap.xml`, лендинг, `/signup` и гайд — 200. Юридические реквизиты
+остаются черновиком: деплой проверочный, реальные деньги не принимаются.
