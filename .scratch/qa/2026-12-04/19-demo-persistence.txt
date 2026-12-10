@@ -1,7 +1,0 @@
-Demo persistence check (2026-12-04):
-1) /demo, set first item quantity 62 -> 20; total recalculated 158840 -> 152540.
-2) Reload /demo: quantity back to 62, total 158840.
-3) localStorage had no demo key; sessionStorage only react-router-scroll-positions.
-Yet the page says "Демо-смета хранится только в этом браузере" and the save modal says
-"Демо останется в этом браузере ... создадите его в один клик — вводить заново не нужно."
-Screenshot: 14-demo-save-modal.png
