@@ -5,7 +5,7 @@
  */
 export const brand = {
   name: "Starter",
-  accent: "#2563eb",
+  accent: "#0f766e",
   ink: "#0f172a",
   muted: "#64748b",
   border: "#e2e8f0",

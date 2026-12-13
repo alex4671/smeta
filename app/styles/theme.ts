@@ -93,12 +93,18 @@ export const theme = createTheme({
       light: "white",
     }),
   },
+  // Shade 8 in light and 7 in dark are the designer's base color: #0f766e and
+  // #2dd4bf. The shade also sets the filled, outline and text shade of every
+  // other Mantine color.
   primaryShade: { light: 8, dark: 7 },
   primaryColor: "brand",
   cursorType: "pointer",
 
+  // Mantine's default luminance threshold (0.3): the bright #2dd4bf of the
+  // dark scheme is light enough to need dark labels, and a higher threshold
+  // would put white text on it.
   autoContrast: true,
-  luminanceThreshold: 0.7,
+  luminanceThreshold: 0.3,
   defaultRadius: "sm",
   components: {
     Checkbox: Checkbox.extend({
