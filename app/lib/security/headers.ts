@@ -12,7 +12,13 @@ export function applySecurityHeaders(
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("X-Frame-Options", "DENY");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  headers.set("Permissions-Policy", "camera=(), geolocation=(), microphone=()");
+  // The estimate form offers browser dictation, so the page itself must be
+  // allowed to use the microphone: `microphone=()` would make Chrome report
+  // "not-allowed" and hide the permission from the site settings entirely.
+  headers.set(
+    "Permissions-Policy",
+    "camera=(), geolocation=(), microphone=(self)",
+  );
 
   if (https) {
     headers.set(
