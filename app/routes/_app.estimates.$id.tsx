@@ -16,7 +16,7 @@ import {
 import { useMediaQuery } from "@mantine/hooks";
 import IconDots from "@tabler/icons-react/icons/IconDots";
 import { randomUUID } from "node:crypto";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import {
   data,
   Form,
@@ -35,7 +35,12 @@ import { EditorOfflineDraftProvider } from "../components/estimate/EditorOffline
 import { OfflineDraftBanner } from "../components/estimate/OfflineDraftBanner";
 import { ServiceWorkerRegistration } from "../components/ServiceWorkerRegistration";
 import { EstimateSections } from "../components/estimate/EstimateSections";
-import { StickyEstimateSummary } from "../components/estimate/StickyEstimateSummary";
+import { EstimateDraftsProvider } from "../components/estimate/EstimateDrafts";
+import {
+  EstimateDocumentTotals,
+  EstimateSidebarTotals,
+  EstimateStickyTotal,
+} from "../components/estimate/EstimateDraftTotals";
 import { UndoButton } from "../components/estimate/UndoButton";
 import { EstimateMetaForm } from "../components/estimate/EstimateMetaForm";
 import { EstimateApprovalPanel } from "../components/estimate/EstimateApprovalPanel";
@@ -219,8 +224,6 @@ import {
   parseReorderDirection,
   parseSectionTitle,
 } from "../lib/estimates/inputs";
-import type { ItemNumberDraft } from "../lib/estimates/editor-types";
-import { lineAppliesToVariant } from "../lib/estimates/variants";
 import {
   estimateItemKindLabel,
   readEstimateItemKind,
@@ -270,11 +273,6 @@ import {
   insertPricePackage,
   listPricePackages,
 } from "../lib/price-list/packages.server";
-import {
-  computeEstimateMoney,
-  materialQuantityMilli,
-  type AdjustmentKind,
-} from "../lib/estimates/totals";
 import { formatRuDate } from "../lib/utils/dates";
 import { submissionPhase } from "../lib/utils/forms";
 import {
@@ -2435,139 +2433,6 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
         intent === "delete-material-fact")
     );
   });
-  const [drafts, setDrafts] = useState<Record<string, ItemNumberDraft>>({});
-  const [adjustmentDraft, setAdjustmentDraft] = useState<{
-    kind: AdjustmentKind;
-    basisPoints: number;
-  } | null>(null);
-
-  const onNumbersChange = useCallback(
-    (itemId: string, draft: ItemNumberDraft) => {
-      setDrafts((current) => ({ ...current, [itemId]: draft }));
-    },
-    [],
-  );
-
-  const adjustment = adjustmentDraft ?? estimate.adjustment;
-  const allItems = new Map(
-    estimate.sections.flatMap((section) =>
-      section.items.map((item) => [item.id, item] as const),
-    ),
-  );
-
-  // The same derivation the server performs: a material follows its work's
-  // current quantity, its norm and its waste. Drafts make the change visible
-  // before the autosave lands; the server recomputes on write and on read.
-  const quantities = new Map<string, number>();
-
-  for (const section of estimate.sections) {
-    for (const item of section.items) {
-      if (item.kind === "material" && item.parentItemId) continue;
-
-      const draft = drafts[item.id];
-
-      quantities.set(item.id, draft?.quantityMilli ?? item.quantityMilli);
-    }
-  }
-
-  for (const section of estimate.sections) {
-    for (const item of section.items) {
-      if (item.kind !== "material" || !item.parentItemId) continue;
-
-      const parent = allItems.get(item.parentItemId);
-      const base = parent
-        ? (quantities.get(parent.id) ?? parent.quantityMilli)
-        : item.quantityMilli;
-      const draft = drafts[item.id];
-      const norm = draft?.normQuantityMilli ?? item.normQuantityMilli;
-      const waste = draft?.wasteBasisPoints ?? item.wasteBasisPoints;
-
-      try {
-        quantities.set(item.id, materialQuantityMilli(base, norm, waste));
-      } catch {
-        quantities.set(item.id, item.quantityMilli);
-      }
-    }
-  }
-
-  const helperSections = estimate.sections.map((section) => ({
-    items: section.items.map((item) => {
-      const draft = drafts[item.id];
-      // A line from another offer stays in the editor so it can be edited, but
-      // contributes nothing to this variant's optimistic total. The server
-      // applies the same rule in one read; keeping the order means the line
-      // labels stay aligned with the rows.
-      const included = lineAppliesToVariant(
-        { kind: item.kind, variantGroup: item.variantGroup },
-        estimate.activeVariant,
-      );
-
-      return {
-        quantityMilli: included
-          ? (quantities.get(item.id) ?? item.quantityMilli)
-          : 0,
-        unitPriceMinor: included
-          ? (draft?.unitPriceMinor ?? item.unitPriceMinor)
-          : 0,
-        costPriceMinor: included
-          ? (draft?.costPriceMinor ?? item.costPriceMinor)
-          : 0,
-        clientVisible: included
-          ? (draft?.clientVisible ?? item.clientVisible)
-          : false,
-      };
-    }),
-  }));
-
-  let totals;
-
-  try {
-    totals = computeEstimateMoney(helperSections, adjustment);
-  } catch {
-    // A draft that overflows the safe range falls back to the server's last
-    // accepted numbers instead of taking the whole page down.
-    totals = computeEstimateMoney(
-      estimate.sections.map((section) => ({
-        items: section.items.map((item) => {
-          const included = lineAppliesToVariant(
-            { kind: item.kind, variantGroup: item.variantGroup },
-            estimate.activeVariant,
-          );
-
-          return {
-            quantityMilli: included ? item.quantityMilli : 0,
-            unitPriceMinor: included ? item.unitPriceMinor : 0,
-            costPriceMinor: included ? item.costPriceMinor : 0,
-            clientVisible: included ? item.clientVisible : false,
-          };
-        }),
-      })),
-      estimate.adjustment,
-    );
-  }
-
-  const totalLabel = formatRub(totals.totalMinor);
-  const sectionTotalLabels = estimate.sections.map((_, index) =>
-    formatRub(totals.sections[index]?.clientTotalMinor ?? 0),
-  );
-  const itemTotalLabels = estimate.sections.map((_, index) =>
-    (totals.sections[index]?.lines ?? []).map((line) =>
-      formatRub(line.totalMinor),
-    ),
-  );
-  const itemQuantityInputs = estimate.sections.map((section) => {
-    return section.items.map((item) =>
-      formatQuantityMilli(quantities.get(item.id) ?? item.quantityMilli),
-    );
-  });
-
-  // The plan follows the drafts as before; the recorded facts only move it by
-  // the variance the server already knows. When the save lands, the loader
-  // sends the exact plan again, so the two views converge.
-  const factCostMinor = totals.costMinor + materialFacts.varianceMinor;
-  const marginMinor = totals.totalMinor - factCostMinor;
-  const marginNegative = marginMinor < 0;
-
   // The offline copy compares form strings, so it is built from the same
   // values the inputs render, not from the integer columns.
   const draftSnapshot: ServerDraftSnapshot = {
@@ -2622,586 +2487,478 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
       snapshot={draftSnapshot}
     >
       <ServiceWorkerRegistration />
-      <Container size="xl" py="md" className="estimate-editor-shell">
-        <Box
-          style={{
-            display: "grid",
-            gridTemplateColumns: wide
-              ? "260px minmax(0, 1fr)"
-              : "minmax(0, 1fr)",
-            gap: 24,
-            alignItems: "start",
-          }}
-        >
-          <Box style={wide ? { position: "sticky", top: 16 } : undefined}>
-            <Paper withBorder p="sm" radius="md">
-              <Stack gap="sm">
-                <Stack gap={4}>
-                  <Title
-                    order={1}
-                    size="h5"
-                    style={{ overflowWrap: "anywhere" }}
-                  >
-                    {estimate.title}
-                  </Title>
-                  <Group gap={6} wrap="wrap">
-                    <Badge
-                      color={statusColor}
-                      variant="light"
-                      data-testid="estimate-status"
-                    >
-                      {statusLabel}
-                    </Badge>
-                    {aiGenerated ? (
-                      <Badge
-                        color="grape"
-                        variant="light"
-                        data-testid="estimate-ai-badge"
-                      >
-                        ИИ-черновик · проверьте
-                      </Badge>
-                    ) : null}
-                  </Group>
-                  <Text size="xs" c="dimmed">
-                    {estimate.number ? `№ ${estimate.number} · ` : null}
-                    {estimate.documentDate
-                      ? `Дата ${formatRuDate(estimate.documentDate)}`
-                      : `Создана ${formatRuDate(estimate.createdAt)}`}
-                  </Text>
-                </Stack>
-
-                <Divider />
-
-                <Stack gap={2}>
-                  <Group justify="space-between" wrap="nowrap" align="baseline">
-                    <Text size="sm" c="dimmed">
-                      Итого клиенту
-                    </Text>
-                    <Text
-                      fw={700}
-                      size="lg"
+      <EstimateDraftsProvider estimate={estimate}>
+        {savingEstimate ? (
+          <Paper
+            className="estimate-saving-note"
+            withBorder
+            shadow="md"
+            radius="md"
+            p="xs"
+          >
+            <Text
+              id="estimate-save-wait"
+              component="output"
+              size="xs"
+              c="dimmed"
+            >
+              Сохраняем изменения — подождите немного.
+            </Text>
+          </Paper>
+        ) : null}
+        <Container size="xl" py="md" className="estimate-editor-shell">
+          <Box
+            style={{
+              display: "grid",
+              gridTemplateColumns: wide
+                ? "260px minmax(0, 1fr)"
+                : "minmax(0, 1fr)",
+              gap: 24,
+              alignItems: "start",
+            }}
+          >
+            <Box style={wide ? { position: "sticky", top: 16 } : undefined}>
+              <Paper withBorder p="sm" radius="md">
+                <Stack gap="sm">
+                  <Stack gap={4}>
+                    <Title
+                      order={1}
+                      size="h5"
                       style={{ overflowWrap: "anywhere" }}
                     >
-                      {totalLabel}
-                    </Text>
-                  </Group>
-                  {adjustment.kind === "none" ? null : (
-                    <Group justify="space-between" wrap="nowrap">
-                      <Text size="xs" c="dimmed">
-                        {adjustment.kind === "discount" ? "Скидка" : "Наценка"}{" "}
-                        {formatPercentBp(adjustment.basisPoints)}%
-                      </Text>
-                      <Text size="xs" c="dimmed">
-                        {formatRub(totals.adjustmentMinor)}
-                      </Text>
-                    </Group>
-                  )}
-                  {canViewMoney ? (
-                    <>
-                      <Group justify="space-between" wrap="nowrap">
-                        <Text size="sm" c="dimmed">
-                          Себестоимость
-                        </Text>
-                        <Text size="sm">{formatRub(totals.costMinor)}</Text>
-                      </Group>
-                      <Group justify="space-between" wrap="nowrap">
-                        <Text size="sm" c={marginNegative ? "red" : "dimmed"}>
-                          Маржа
-                        </Text>
-                        <Text
-                          size="sm"
-                          fw={600}
-                          c={marginNegative ? "red" : undefined}
+                      {estimate.title}
+                    </Title>
+                    <Group gap={6} wrap="wrap">
+                      <Badge
+                        color={statusColor}
+                        variant="light"
+                        data-testid="estimate-status"
+                      >
+                        {statusLabel}
+                      </Badge>
+                      {aiGenerated ? (
+                        <Badge
+                          color="grape"
+                          variant="light"
+                          data-testid="estimate-ai-badge"
                         >
-                          {formatRub(marginMinor)}
-                        </Text>
-                      </Group>
-                    </>
-                  ) : null}
-                </Stack>
+                          ИИ-черновик · проверьте
+                        </Badge>
+                      ) : null}
+                    </Group>
+                    <Text size="xs" c="dimmed">
+                      {estimate.number ? `№ ${estimate.number} · ` : null}
+                      {estimate.documentDate
+                        ? `Дата ${formatRuDate(estimate.documentDate)}`
+                        : `Создана ${formatRuDate(estimate.createdAt)}`}
+                    </Text>
+                  </Stack>
 
-                <Divider />
+                  <Divider />
 
-                <Group gap="xs" wrap="wrap">
-                  {status === "approved" ? (
-                    <Form method="post">
-                      <input type="hidden" name="intent" value="start-work" />
-                      <Button type="submit" size="xs" variant="light">
-                        Начать работу
-                      </Button>
-                    </Form>
-                  ) : null}
-                  {status === "in_progress" ? (
-                    <Form method="post">
+                  <EstimateSidebarTotals
+                    showMoney={canViewMoney}
+                    varianceMinor={materialFacts.varianceMinor}
+                  />
+                  <Divider />
+
+                  <Group gap="xs" wrap="wrap">
+                    {status === "approved" ? (
+                      <Form method="post">
+                        <input type="hidden" name="intent" value="start-work" />
+                        <Button type="submit" size="xs" variant="light">
+                          Начать работу
+                        </Button>
+                      </Form>
+                    ) : null}
+                    {status === "in_progress" ? (
+                      <Form method="post">
+                        <input
+                          type="hidden"
+                          name="intent"
+                          value="complete-work"
+                        />
+                        <Button type="submit" size="xs" variant="light">
+                          Завершить
+                        </Button>
+                      </Form>
+                    ) : null}
+                    {status === "rejected" ? (
+                      <Form method="post">
+                        <input
+                          type="hidden"
+                          name="intent"
+                          value="reopen-work"
+                        />
+                        <Button type="submit" size="xs" variant="light">
+                          Вернуть в работу
+                        </Button>
+                      </Form>
+                    ) : null}
+                    <UndoButton compact />
+                    <Form
+                      method="post"
+                      onSubmit={(event) => {
+                        if (savingEstimate) event.preventDefault();
+                      }}
+                    >
                       <input
                         type="hidden"
                         name="intent"
-                        value="complete-work"
+                        value="duplicate-estimate"
                       />
-                      <Button type="submit" size="xs" variant="light">
-                        Завершить
-                      </Button>
-                    </Form>
-                  ) : null}
-                  {status === "rejected" ? (
-                    <Form method="post">
-                      <input type="hidden" name="intent" value="reopen-work" />
-                      <Button type="submit" size="xs" variant="light">
-                        Вернуть в работу
-                      </Button>
-                    </Form>
-                  ) : null}
-                  <UndoButton compact />
-                  <Form
-                    method="post"
-                    onSubmit={(event) => {
-                      if (savingEstimate) event.preventDefault();
-                    }}
-                  >
-                    <input
-                      type="hidden"
-                      name="intent"
-                      value="duplicate-estimate"
-                    />
-                    <Button
-                      type="submit"
-                      size="xs"
-                      variant="default"
-                      aria-label="Дублировать смету"
-                      loading={duplicating}
-                      disabled={savingEstimate}
-                    >
-                      Дублировать
-                    </Button>
-                  </Form>
-                  <Button
-                    component="a"
-                    href={pdfHref}
-                    size="xs"
-                    aria-disabled={savingEstimate || undefined}
-                    aria-describedby={
-                      savingEstimate ? "estimate-save-wait" : undefined
-                    }
-                    tabIndex={savingEstimate ? -1 : undefined}
-                    title={
-                      savingEstimate
-                        ? "Дождитесь сохранения изменений"
-                        : undefined
-                    }
-                    onClick={(event) => {
-                      if (savingEstimate) event.preventDefault();
-                    }}
-                  >
-                    Скачать PDF
-                  </Button>
-                  <Menu position="bottom-end" shadow="md" width={220}>
-                    <Menu.Target>
-                      <ActionIcon
+                      <Button
+                        type="submit"
+                        size="xs"
                         variant="default"
-                        size="lg"
-                        aria-label="Действия со сметой"
-                        title="Действия со сметой"
+                        aria-label="Дублировать смету"
+                        loading={duplicating}
+                        disabled={savingEstimate}
                       >
-                        <IconDots size={18} stroke={2} />
-                      </ActionIcon>
-                    </Menu.Target>
-                    <Menu.Dropdown>
-                      <Menu.Item component={Link} to="/estimates">
-                        К списку
-                      </Menu.Item>
-                      <Menu.Item component={Link} to="/estimates/ai">
-                        Собрать смету с ИИ
-                      </Menu.Item>
-                      {canViewMoney && features.materials ? (
-                        <Menu.Item
-                          component={Link}
-                          to={actionPath + "/procurement"}
-                        >
-                          Закупки
-                        </Menu.Item>
-                      ) : null}
-                    </Menu.Dropdown>
-                  </Menu>
-                  <EstimateDeleteButton
-                    estimateId={estimate.id}
-                    title={estimate.title}
-                    action={actionPath}
-                  />
-                </Group>
-
-                {savingEstimate ? (
-                  <Text
-                    id="estimate-save-wait"
-                    component="output"
-                    size="xs"
-                    c="dimmed"
-                  >
-                    Сохраняем изменения — подождите немного.
-                  </Text>
-                ) : null}
-
-                <Divider />
-
-                <Stack gap={0} component="nav" aria-label="Разделы сметы">
-                  {tabs.map((entry) => (
-                    <UnstyledButton
-                      key={entry.key}
-                      onClick={() => setTab(entry.key)}
-                      aria-current={tab === entry.key ? "page" : undefined}
-                      style={{
-                        padding: "4px 8px",
-                        borderRadius: 6,
-                        fontWeight: tab === entry.key ? 600 : 400,
-                        background:
-                          tab === entry.key
-                            ? "light-dark(var(--mantine-color-blue-0), var(--mantine-color-blue-9))"
-                            : undefined,
+                        Дублировать
+                      </Button>
+                    </Form>
+                    <Button
+                      component="a"
+                      href={pdfHref}
+                      size="xs"
+                      aria-disabled={savingEstimate || undefined}
+                      aria-describedby={
+                        savingEstimate ? "estimate-save-wait" : undefined
+                      }
+                      tabIndex={savingEstimate ? -1 : undefined}
+                      title={
+                        savingEstimate
+                          ? "Дождитесь сохранения изменений"
+                          : undefined
+                      }
+                      onClick={(event) => {
+                        if (savingEstimate) event.preventDefault();
                       }}
                     >
-                      {entry.label}
-                    </UnstyledButton>
-                  ))}
+                      Скачать PDF
+                    </Button>
+                    <Menu position="bottom-end" shadow="md" width={220}>
+                      <Menu.Target>
+                        <ActionIcon
+                          variant="default"
+                          size="lg"
+                          aria-label="Действия со сметой"
+                          title="Действия со сметой"
+                        >
+                          <IconDots size={18} stroke={2} />
+                        </ActionIcon>
+                      </Menu.Target>
+                      <Menu.Dropdown>
+                        <Menu.Item component={Link} to="/estimates">
+                          К списку
+                        </Menu.Item>
+                        <Menu.Item component={Link} to="/estimates/ai">
+                          Собрать смету с ИИ
+                        </Menu.Item>
+                        {canViewMoney && features.materials ? (
+                          <Menu.Item
+                            component={Link}
+                            to={actionPath + "/procurement"}
+                          >
+                            Закупки
+                          </Menu.Item>
+                        ) : null}
+                      </Menu.Dropdown>
+                    </Menu>
+                    <EstimateDeleteButton
+                      estimateId={estimate.id}
+                      title={estimate.title}
+                      action={actionPath}
+                    />
+                  </Group>
+
+                  <Divider />
+
+                  <Box
+                    component="nav"
+                    className="estimate-tabs"
+                    aria-label="Разделы сметы"
+                  >
+                    {tabs.map((entry) => (
+                      <UnstyledButton
+                        key={entry.key}
+                        className="estimate-tab"
+                        data-active={tab === entry.key || undefined}
+                        onClick={() => setTab(entry.key)}
+                        aria-current={tab === entry.key ? "page" : undefined}
+                      >
+                        {entry.label}
+                      </UnstyledButton>
+                    ))}
+                  </Box>
                 </Stack>
-              </Stack>
-            </Paper>
-          </Box>
+              </Paper>
+            </Box>
 
-          <Stack gap="lg" style={{ minWidth: 0 }}>
-            {paywall ? (
-              <EstimatePaywall limit={paywall.limit} used={paywall.used} />
-            ) : null}
+            <Stack gap="lg" style={{ minWidth: 0 }}>
+              {paywall ? (
+                <EstimatePaywall limit={paywall.limit} used={paywall.used} />
+              ) : null}
 
-            {actionData && "error" in actionData && !paywall ? (
-              <Notification
-                type="error"
-                message={actionData.error}
-                resetKey={actionData}
-              />
-            ) : null}
+              {actionData && "error" in actionData && !paywall ? (
+                <Notification
+                  type="error"
+                  message={actionData.error}
+                  resetKey={actionData}
+                />
+              ) : null}
 
-            <OfflineDraftBanner />
+              <OfflineDraftBanner />
 
-            {editingLocked ? (
-              <Notification
-                type="warning"
-                title="Смета зафиксирована"
-                message="Заказчик видит согласованную версию. Состав, цены и реквизиты заблокированы — дублируйте смету, чтобы отправить новую версию."
-              />
-            ) : null}
+              {editingLocked ? (
+                <Notification
+                  type="warning"
+                  title="Смета зафиксирована"
+                  message="Заказчик видит согласованную версию. Состав, цены и реквизиты заблокированы — дублируйте смету, чтобы отправить новую версию."
+                />
+              ) : null}
 
-            {tab === "estimate" ? (
-              <>
-                {features.variants ? (
-                  <BudgetVariantPanel
-                    action={actionPath}
-                    variants={variants}
-                    locked={variantLocked}
+              {tab === "estimate" ? (
+                <>
+                  {features.variants ? (
+                    <BudgetVariantPanel
+                      action={actionPath}
+                      variants={variants}
+                      locked={variantLocked}
+                    />
+                  ) : (
+                    <PlanFeatureNotice feature="variants" />
+                  )}
+
+                  <Box
+                    component="fieldset"
+                    disabled={editingLocked}
+                    style={{
+                      border: 0,
+                      padding: 0,
+                      margin: 0,
+                      minWidth: 0,
+                      display: "contents",
+                    }}
+                  >
+                    <EstimateSections
+                      estimateId={estimate.id}
+                      sections={estimate.sections}
+                      suggestions={itemSuggestions}
+                      unitOptions={unitOptions}
+                      priceItems={priceItems}
+                      showCost={canViewMoney && features.materials}
+                      showVariant={features.variants}
+                      showMaterials={features.materials}
+                      action={actionPath}
+                    />
+
+                    <AddSectionForm action={actionPath} />
+
+                    <PricePackagePicker
+                      action={actionPath}
+                      packages={packages}
+                      sections={estimate.sections.map((section) => ({
+                        id: section.id,
+                        title: section.title,
+                      }))}
+                    />
+
+                    <SaveAsPackagePanel
+                      action={actionPath}
+                      sections={estimate.sections.map((section) => ({
+                        id: section.id,
+                        title: section.title,
+                        items: section.items.map((item) => ({
+                          id: item.id,
+                          name: item.name,
+                          unit: item.unit,
+                        })),
+                      }))}
+                    />
+                  </Box>
+
+                  <EstimateDocumentTotals
+                    showMoney={canViewMoney}
+                    varianceMinor={materialFacts.varianceMinor}
+                    hasFacts={materialFacts.hasFacts}
                   />
-                ) : (
-                  <PlanFeatureNotice feature="variants" />
-                )}
 
-                <Box
-                  component="fieldset"
-                  disabled={editingLocked}
-                  style={{
-                    border: 0,
-                    padding: 0,
-                    margin: 0,
-                    minWidth: 0,
-                    display: "contents",
-                  }}
-                >
-                  <EstimateSections
-                    estimateId={estimate.id}
-                    sections={estimate.sections}
-                    suggestions={itemSuggestions}
-                    unitOptions={unitOptions}
-                    priceItems={priceItems}
-                    showCost={canViewMoney && features.materials}
-                    showVariant={features.variants}
-                    showMaterials={features.materials}
+                  <Box
+                    component="fieldset"
+                    disabled={editingLocked}
+                    style={{
+                      border: 0,
+                      padding: 0,
+                      margin: 0,
+                      minWidth: 0,
+                      display: "contents",
+                    }}
+                  >
+                    <AdjustmentPanel
+                      action={actionPath}
+                      kind={estimate.adjustment.kind}
+                      basisPoints={estimate.adjustment.basisPoints}
+                    />
+                  </Box>
+                </>
+              ) : null}
+
+              {tab === "document" ? (
+                <Stack gap="lg">
+                  <Box
+                    component="fieldset"
+                    disabled={editingLocked}
+                    style={{
+                      border: 0,
+                      padding: 0,
+                      margin: 0,
+                      minWidth: 0,
+                      display: "contents",
+                    }}
+                  >
+                    <EstimateMetaForm
+                      estimate={estimate}
+                      action={actionPath}
+                      clients={clients}
+                      objects={objects}
+                    />
+
+                    <DocumentTermsPanel
+                      action={actionPath}
+                      values={estimate}
+                      hints={termsProfile}
+                    />
+                  </Box>
+
+                  <EstimateVersionsPanel
                     action={actionPath}
-                    sectionTotalLabels={sectionTotalLabels}
-                    itemTotalLabels={itemTotalLabels}
-                    itemQuantityInputs={itemQuantityInputs}
-                    onNumbersChange={onNumbersChange}
+                    revisions={revisions}
+                    saving={savingEstimate}
+                  />
+                </Stack>
+              ) : null}
+
+              {tab === "money" && canViewMoney ? (
+                <Stack gap="lg">
+                  <EstimatePaymentsPanel
+                    action={actionPath}
+                    allowed={features.payments}
+                    milestones={money.milestones}
+                    payments={money.payments}
+                    refunds={money.refunds}
+                    summary={money.summary}
+                    todayInput={money.todayInput}
                   />
 
-                  <AddSectionForm action={actionPath} />
+                  {features.materials ? (
+                    <EstimateMaterialFactsPanel
+                      action={actionPath}
+                      todayInput={materialFacts.todayInput}
+                      hasFacts={materialFacts.hasFacts}
+                      summary={materialFacts.summary}
+                      formLines={materialFacts.formLines}
+                      lines={materialFacts.lines}
+                      rows={materialFacts.rows}
+                    />
+                  ) : (
+                    <PlanFeatureNotice feature="materials" />
+                  )}
 
-                  <PricePackagePicker
+                  <EstimateInvoicesPanel
                     action={actionPath}
-                    packages={packages}
-                    sections={estimate.sections.map((section) => ({
-                      id: section.id,
-                      title: section.title,
+                    allowed={features.payments}
+                    invoices={invoices}
+                    revisions={revisions.map((revision) => ({
+                      id: revision.id,
+                      number: revision.number,
+                      note: revision.note,
                     }))}
+                    todayInput={invoiceDefaults.todayInput}
+                    defaultPurpose={invoiceDefaults.defaultPurpose}
                   />
 
-                  <SaveAsPackagePanel
+                  <EstimateActsPanel
                     action={actionPath}
+                    allowed={features.act}
+                    periodStartInput={actBasis.periodStartInput}
+                    periodEndInput={actBasis.periodEndInput}
+                    revisionNumber={actBasis.revisionNumber}
+                    progress={actBasis.progress}
+                    lines={actBasis.lines}
+                    acts={actBasis.acts}
+                  />
+                </Stack>
+              ) : null}
+
+              {tab === "works" ? (
+                <Stack gap="lg">
+                  <EstimateSchedulePanel
+                    action={actionPath}
+                    tasks={schedule.tasks}
+                    summary={schedule.summary}
+                    sections={schedule.sections}
+                    acts={schedule.acts}
+                    today={schedule.todayInput}
+                  />
+
+                  <EstimatePhotosPanel
+                    action={actionPath}
+                    allowed={features.photos}
+                    photos={photos}
                     sections={estimate.sections.map((section) => ({
                       id: section.id,
                       title: section.title,
                       items: section.items.map((item) => ({
                         id: item.id,
                         name: item.name,
-                        unit: item.unit,
                       })),
                     }))}
                   />
-                </Box>
+                </Stack>
+              ) : null}
 
-                <Paper withBorder p="sm" radius="md">
-                  <Stack gap="xs">
-                    {adjustment.kind === "none" ? null : (
-                      <Group justify="space-between" gap="md" wrap="wrap">
-                        <Text size="sm" c="dimmed">
-                          Подытог {formatRub(totals.subtotalMinor)}
-                        </Text>
-                        <Text size="sm" c="dimmed">
-                          {adjustment.kind === "discount"
-                            ? "Скидка"
-                            : "Наценка"}{" "}
-                          {formatPercentBp(adjustment.basisPoints)}%{" "}
-                          {formatRub(totals.adjustmentMinor)}
-                        </Text>
-                      </Group>
-                    )}
-                    <Group justify="space-between" gap="md" wrap="wrap">
-                      <Text fw={600}>Итого для клиента</Text>
-                      <Text
-                        fw={700}
-                        size="xl"
-                        style={{ overflowWrap: "anywhere" }}
-                        data-testid="estimate-client-total"
-                      >
-                        {totalLabel}
-                      </Text>
-                    </Group>
-                    {canViewMoney ? (
-                      <>
-                        <Group justify="space-between" gap="md" wrap="wrap">
-                          <Text c="dimmed">Себестоимость по плану</Text>
-                          <Text fw={600} data-testid="estimate-plan-cost">
-                            {formatRub(totals.costMinor)}
-                          </Text>
-                        </Group>
-                        {materialFacts.hasFacts ? (
-                          <Group justify="space-between" gap="md" wrap="wrap">
-                            <Text c="dimmed">Себестоимость с фактом</Text>
-                            <Text fw={600}>{formatRub(factCostMinor)}</Text>
-                          </Group>
-                        ) : null}
-                        <Group justify="space-between" gap="md" wrap="wrap">
-                          <Group gap="xs" wrap="wrap">
-                            <Text c={marginNegative ? "red" : "dimmed"}>
-                              Маржа
-                            </Text>
-                            {marginNegative ? (
-                              <Badge color="red" variant="light">
-                                Отрицательная
-                              </Badge>
-                            ) : null}
-                          </Group>
-                          <Text
-                            fw={600}
-                            c={marginNegative ? "red" : undefined}
-                            data-testid="estimate-margin"
-                          >
-                            {formatRub(marginMinor)}
-                          </Text>
-                        </Group>
-                        <Text size="xs" c="dimmed">
-                          Себестоимость и маржа видны только вам. Скрытые от
-                          клиента позиции входят в себестоимость, но не в итог.
-                        </Text>
-                      </>
-                    ) : null}
-                  </Stack>
-                </Paper>
-
-                <Box
-                  component="fieldset"
-                  disabled={editingLocked}
-                  style={{
-                    border: 0,
-                    padding: 0,
-                    margin: 0,
-                    minWidth: 0,
-                    display: "contents",
-                  }}
-                >
-                  <AdjustmentPanel
+              {tab === "approval" ? (
+                <Stack gap="lg">
+                  <EstimateContractsPanel
                     action={actionPath}
-                    kind={estimate.adjustment.kind}
-                    basisPoints={estimate.adjustment.basisPoints}
-                    onDraftChange={(kind, basisPoints) =>
-                      setAdjustmentDraft({ kind, basisPoints })
-                    }
-                  />
-                </Box>
-              </>
-            ) : null}
-
-            {tab === "document" ? (
-              <Stack gap="lg">
-                <Box
-                  component="fieldset"
-                  disabled={editingLocked}
-                  style={{
-                    border: 0,
-                    padding: 0,
-                    margin: 0,
-                    minWidth: 0,
-                    display: "contents",
-                  }}
-                >
-                  <EstimateMetaForm
-                    estimate={estimate}
-                    action={actionPath}
-                    clients={clients}
-                    objects={objects}
+                    allowed={features.approval}
+                    contracts={contracts}
+                    saving={savingEstimate}
                   />
 
-                  <DocumentTermsPanel
+                  <EstimateApprovalPanel approvals={approvals} />
+                </Stack>
+              ) : null}
+
+              {tab === "access" ? (
+                <Stack gap="lg">
+                  <ShareLinkPanel
                     action={actionPath}
-                    values={estimate}
-                    hints={termsProfile}
+                    approvalEnabled={features.approval}
+                    active={share.active}
+                    url={share.url}
+                    expiresAtLabel={share.expiresAtLabel}
+                    views={share.views}
+                    title={estimate.title}
+                    totalLabel={estimate.totalLabel}
+                    actionData={actionData}
                   />
-                </Box>
 
-                <EstimateVersionsPanel
-                  action={actionPath}
-                  revisions={revisions}
-                  saving={savingEstimate}
-                />
-              </Stack>
-            ) : null}
-
-            {tab === "money" && canViewMoney ? (
-              <Stack gap="lg">
-                <EstimatePaymentsPanel
-                  action={actionPath}
-                  allowed={features.payments}
-                  milestones={money.milestones}
-                  payments={money.payments}
-                  refunds={money.refunds}
-                  summary={money.summary}
-                  todayInput={money.todayInput}
-                />
-
-                {features.materials ? (
-                  <EstimateMaterialFactsPanel
+                  <EstimatePortalMessagesPanel
                     action={actionPath}
-                    todayInput={materialFacts.todayInput}
-                    hasFacts={materialFacts.hasFacts}
-                    summary={materialFacts.summary}
-                    formLines={materialFacts.formLines}
-                    lines={materialFacts.lines}
-                    rows={materialFacts.rows}
+                    requestId={portalMessageRequestId}
+                    messages={portalMessages}
                   />
-                ) : (
-                  <PlanFeatureNotice feature="materials" />
-                )}
+                </Stack>
+              ) : null}
+            </Stack>
+          </Box>
+        </Container>
 
-                <EstimateInvoicesPanel
-                  action={actionPath}
-                  allowed={features.payments}
-                  invoices={invoices}
-                  revisions={revisions.map((revision) => ({
-                    id: revision.id,
-                    number: revision.number,
-                    note: revision.note,
-                  }))}
-                  todayInput={invoiceDefaults.todayInput}
-                  defaultPurpose={invoiceDefaults.defaultPurpose}
-                />
-
-                <EstimateActsPanel
-                  action={actionPath}
-                  allowed={features.act}
-                  periodStartInput={actBasis.periodStartInput}
-                  periodEndInput={actBasis.periodEndInput}
-                  revisionNumber={actBasis.revisionNumber}
-                  progress={actBasis.progress}
-                  lines={actBasis.lines}
-                  acts={actBasis.acts}
-                />
-              </Stack>
-            ) : null}
-
-            {tab === "works" ? (
-              <Stack gap="lg">
-                <EstimateSchedulePanel
-                  action={actionPath}
-                  tasks={schedule.tasks}
-                  summary={schedule.summary}
-                  sections={schedule.sections}
-                  acts={schedule.acts}
-                  today={schedule.todayInput}
-                />
-
-                <EstimatePhotosPanel
-                  action={actionPath}
-                  allowed={features.photos}
-                  photos={photos}
-                  sections={estimate.sections.map((section) => ({
-                    id: section.id,
-                    title: section.title,
-                    items: section.items.map((item) => ({
-                      id: item.id,
-                      name: item.name,
-                    })),
-                  }))}
-                />
-              </Stack>
-            ) : null}
-
-            {tab === "approval" ? (
-              <Stack gap="lg">
-                <EstimateContractsPanel
-                  action={actionPath}
-                  allowed={features.approval}
-                  contracts={contracts}
-                  saving={savingEstimate}
-                />
-
-                <EstimateApprovalPanel approvals={approvals} />
-              </Stack>
-            ) : null}
-
-            {tab === "access" ? (
-              <Stack gap="lg">
-                <ShareLinkPanel
-                  action={actionPath}
-                  approvalEnabled={features.approval}
-                  active={share.active}
-                  url={share.url}
-                  expiresAtLabel={share.expiresAtLabel}
-                  views={share.views}
-                  title={estimate.title}
-                  totalLabel={estimate.totalLabel}
-                  actionData={actionData}
-                />
-
-                <EstimatePortalMessagesPanel
-                  action={actionPath}
-                  requestId={portalMessageRequestId}
-                  messages={portalMessages}
-                />
-              </Stack>
-            ) : null}
-          </Stack>
-        </Box>
-      </Container>
-
-      <StickyEstimateSummary
-        totalLabel={totalLabel}
-        pdfHref={pdfHref}
-        saving={savingEstimate}
-      />
+        <EstimateStickyTotal pdfHref={pdfHref} saving={savingEstimate} />
+      </EstimateDraftsProvider>
     </EditorOfflineDraftProvider>
   );
 }

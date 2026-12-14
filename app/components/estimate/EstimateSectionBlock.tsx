@@ -7,10 +7,9 @@ import { useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 
 import { useAutosave } from "../../hooks/useAutosave";
-import type {
-  EditorActionData,
-  ItemNumberDraft,
-} from "../../lib/estimates/editor-types";
+import type { EditorActionData } from "../../lib/estimates/editor-types";
+import { formatRub } from "../../lib/utils/money";
+import { useDraftView } from "./EstimateDrafts";
 import { EstimateItemLine } from "./EstimateItemLine";
 import type { EstimateItemLineView } from "./EstimateItemLine";
 import type { ItemSuggestion } from "./EstimateItemRow";
@@ -27,32 +26,26 @@ export type EstimateSectionView = {
 type SectionBlockProps = {
   estimateId: string;
   section: EstimateSectionView;
+  sectionIndex: number;
   suggestions: readonly ItemSuggestion[];
   priceItems: readonly PriceItemPickerEntry[];
   showCost: boolean;
   showVariant: boolean;
   showMaterials: boolean;
   action: string;
-  totalLabel: string;
-  itemTotalLabels: readonly string[];
-  itemQuantityInputs: readonly string[];
-  onNumbersChange: (itemId: string, draft: ItemNumberDraft) => void;
 };
 
 /** One section: an editable title, a dense line list and its own actions. */
 export function EstimateSectionBlock({
   estimateId,
   section,
+  sectionIndex,
   suggestions,
   priceItems,
   showCost,
   showVariant,
   showMaterials,
   action,
-  totalLabel,
-  itemTotalLabels,
-  itemQuantityInputs,
-  onNumbersChange,
 }: SectionBlockProps) {
   const renameFetcher = useFetcher<EditorActionData>();
   const sectionFetcher = useFetcher<EditorActionData>();
@@ -110,7 +103,7 @@ export function EstimateSectionBlock({
             event.preventDefault();
             rename.submitNow();
           }}
-          style={{ flex: "1 1 220px", minWidth: 0 }}
+          style={{ flex: "1 1 200px", minWidth: 0 }}
         >
           <input type="hidden" name="intent" value="rename-section" />
           <input type="hidden" name="estimateId" value={estimateId} />
@@ -129,18 +122,16 @@ export function EstimateSectionBlock({
               if (rename.dirtyRef.current) rename.submitNow();
             }}
           />
+        </form>
+
+        <Group gap="xs" wrap="wrap" align="center">
+          <SectionTotal index={sectionIndex} prefix />
           {rename.saving || renameFetcher.data?.error ? (
             <SaveStatus
               saving={rename.saving}
               error={renameFetcher.data?.error}
             />
           ) : null}
-        </form>
-
-        <Group gap="xs" wrap="wrap" align="center">
-          <Text fw={600} size="sm" style={{ whiteSpace: "nowrap" }}>
-            Итого по разделу: {totalLabel}
-          </Text>
           {sectionAction(
             "move-section",
             "Переместить раздел выше",
@@ -163,26 +154,23 @@ export function EstimateSectionBlock({
         </Group>
       </Group>
 
-      <Group gap={6} wrap="wrap" align="center" py={2} px={4} visibleFrom="sm">
-        <Text size="xs" c="dimmed" w={16} ta="right">
-          №
-        </Text>
-        <Text size="xs" c="dimmed" style={{ flex: "3 1 200px" }}>
+      <div className="estimate-line-columns" aria-hidden="true">
+        <Text size="xs" c="dimmed">
           Название
         </Text>
-        <Text size="xs" c="dimmed" style={{ flex: "0 1 76px" }}>
+        <Text size="xs" c="dimmed">
           Ед.
         </Text>
-        <Text size="xs" c="dimmed" ta="right" style={{ flex: "0 1 84px" }}>
+        <Text size="xs" c="dimmed" ta="right">
           Кол-во
         </Text>
-        <Text size="xs" c="dimmed" ta="right" style={{ flex: "0 1 96px" }}>
+        <Text size="xs" c="dimmed" ta="right">
           Цена, ₽
         </Text>
-        <Text size="xs" c="dimmed" ta="right" style={{ width: 104 }}>
+        <Text size="xs" c="dimmed" ta="right">
           Сумма
         </Text>
-      </Group>
+      </div>
 
       {section.items.length === 0 ? (
         <Text size="sm" c="dimmed" py="sm">
@@ -195,6 +183,7 @@ export function EstimateSectionBlock({
             key={item.id}
             estimateId={estimateId}
             sectionId={section.id}
+            sectionIndex={sectionIndex}
             item={item}
             index={index}
             suggestions={suggestions}
@@ -203,9 +192,6 @@ export function EstimateSectionBlock({
             showVariant={showVariant}
             showMaterials={showMaterials}
             action={action}
-            totalLabel={itemTotalLabels[index] ?? "—"}
-            quantityInput={itemQuantityInputs[index] ?? item.quantityInput}
-            onNumbersChange={onNumbersChange}
           />
         ))
       )}
@@ -225,9 +211,7 @@ export function EstimateSectionBlock({
           </Button>
         </addItemFetcher.Form>
 
-        <Text fw={600} style={{ whiteSpace: "nowrap" }}>
-          {totalLabel}
-        </Text>
+        <SectionTotal index={sectionIndex} />
       </Group>
 
       <PriceItemPicker
@@ -236,5 +220,27 @@ export function EstimateSectionBlock({
         items={priceItems}
       />
     </Box>
+  );
+}
+
+/**
+ * The section total is a leaf that reads the draft state, so a keystroke in
+ * one line updates it without the section's rows rendering again.
+ */
+function SectionTotal({
+  index,
+  prefix = false,
+}: {
+  index: number;
+  prefix?: boolean;
+}) {
+  const { totals } = useDraftView();
+  const total = formatRub(totals.sections[index]?.clientTotalMinor ?? 0);
+
+  return (
+    <Text fw={600} size="sm" style={{ whiteSpace: "nowrap" }}>
+      {prefix ? "Итого по разделу: " : null}
+      {total}
+    </Text>
   );
 }

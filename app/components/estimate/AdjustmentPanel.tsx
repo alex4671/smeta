@@ -16,13 +16,13 @@ import type { EditorActionData } from "../../lib/estimates/editor-types";
 import type { AdjustmentKind } from "../../lib/estimates/totals";
 import { formatPercentBp, parsePercentBp } from "../../lib/utils/percent";
 import { Notification } from "../Notification";
+import { useDraftActions } from "./EstimateDrafts";
 import { SaveStatus } from "./SaveStatus";
 
 type AdjustmentPanelProps = {
   action: string;
   kind: AdjustmentKind;
   basisPoints: number;
-  onDraftChange: (kind: AdjustmentKind, basisPoints: number) => void;
 };
 
 /** The one document-level discount or markup, saved like every other block. */
@@ -30,10 +30,10 @@ export function AdjustmentPanel({
   action,
   kind: initialKind,
   basisPoints: initialBasisPoints,
-  onDraftChange,
 }: AdjustmentPanelProps) {
   const fetcher = useFetcher<EditorActionData>();
   const autosave = useAutosave(fetcher);
+  const { reportAdjustment } = useDraftActions();
   const [kind, setKind] = useState<AdjustmentKind>(initialKind);
   const [percent, setPercent] = useState(
     initialKind === "none" ? "" : formatPercentBp(initialBasisPoints),
@@ -53,7 +53,7 @@ export function AdjustmentPanel({
 
     setKind(nextKind);
     setPercent(nextPercent);
-    onDraftChange(
+    reportAdjustment(
       nextKind,
       nextKind === "none" ? 0 : (parsePercentBp(nextPercent) ?? 0),
     );
@@ -62,7 +62,7 @@ export function AdjustmentPanel({
 
   const changePercent = (value: string) => {
     setPercent(value);
-    onDraftChange(kind, parsePercentBp(value) ?? 0);
+    reportAdjustment(kind, parsePercentBp(value) ?? 0);
     schedule();
   };
 

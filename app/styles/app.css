@@ -291,3 +291,64 @@ html.js .no-js-only {
   top: 12px;
   color: #fff;
 }
+
+/* The editor tabs are a vertical list on a desktop and a scrollable strip on a
+   phone, where six stacked rows would push the estimate off the first screen. */
+.estimate-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.estimate-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.estimate-tab {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  border-radius: var(--mantine-radius-sm);
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.estimate-tab[data-active] {
+  background: light-dark(
+    var(--mantine-color-blue-0),
+    var(--mantine-color-blue-9)
+  );
+  font-weight: 600;
+}
+
+@media (min-width: 62em) {
+  .estimate-tabs {
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .estimate-tab {
+    flex: 1 1 auto;
+    padding: 4px 8px;
+  }
+}
+
+/* The autosave notice floats above the page: it must not move the sidebar
+   while a request is in flight. */
+.estimate-saving-note {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--mantine-spacing-md) + env(safe-area-inset-bottom));
+  z-index: 300;
+  max-width: calc(100vw - 32px);
+  pointer-events: none;
+  background: var(--mantine-color-body);
+  transform: translateX(-50%);
+}
+
+@media (max-width: 47.99em) {
+  .estimate-saving-note {
+    bottom: calc(112px + env(safe-area-inset-bottom));
+  }
+}

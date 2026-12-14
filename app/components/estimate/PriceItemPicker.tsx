@@ -38,7 +38,12 @@ export function PriceItemPicker({
   const visible = matched.slice(0, INSERT_LIMIT);
 
   return (
-    <details style={{ width: "100%" }}>
+    <details
+      style={{
+        width: "100%",
+        marginTop: "var(--mantine-spacing-sm)",
+      }}
+    >
       <summary
         style={{
           display: "flex",

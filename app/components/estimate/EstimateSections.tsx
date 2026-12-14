@@ -1,6 +1,5 @@
 import { Box, Stack, Text, Title } from "@mantine/core";
 
-import type { ItemNumberDraft } from "../../lib/estimates/editor-types";
 import type { ItemSuggestion } from "./EstimateItemRow";
 import {
   EstimateSectionBlock,
@@ -19,10 +18,6 @@ type EstimateSectionsProps = {
   showVariant: boolean;
   showMaterials: boolean;
   action: string;
-  sectionTotalLabels: readonly string[];
-  itemTotalLabels: readonly (readonly string[])[];
-  itemQuantityInputs: readonly (readonly string[])[];
-  onNumbersChange: (itemId: string, draft: ItemNumberDraft) => void;
 };
 
 /**
@@ -39,10 +34,6 @@ export function EstimateSections({
   showVariant,
   showMaterials,
   action,
-  sectionTotalLabels,
-  itemTotalLabels,
-  itemQuantityInputs,
-  onNumbersChange,
 }: EstimateSectionsProps) {
   return (
     <Box>
@@ -80,16 +71,13 @@ export function EstimateSections({
               key={section.id}
               estimateId={estimateId}
               section={section}
+              sectionIndex={index}
               suggestions={suggestions}
               priceItems={priceItems}
               showCost={showCost}
               showVariant={showVariant}
               showMaterials={showMaterials}
               action={action}
-              totalLabel={sectionTotalLabels[index] ?? "—"}
-              itemTotalLabels={itemTotalLabels[index] ?? []}
-              itemQuantityInputs={itemQuantityInputs[index] ?? []}
-              onNumbersChange={onNumbersChange}
             />
           ))}
         </Stack>

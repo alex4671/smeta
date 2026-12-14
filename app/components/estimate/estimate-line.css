@@ -1,0 +1,151 @@
+/* One editable line of the estimate. The fields are a real grid, so a phone
+   stacks them in two columns instead of squeezing every input into one row. */
+.estimate-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "badges"
+    "form"
+    "actions";
+  gap: 4px 8px;
+  align-items: center;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+/* The extras panel is an overlay; the line keeps its height while it is open. */
+.estimate-line:has(.estimate-line-extras[open]) {
+  position: relative;
+  z-index: 20;
+}
+
+.estimate-line-badges {
+  grid-area: badges;
+}
+
+.estimate-line-form {
+  grid-area: form;
+  min-width: 0;
+}
+
+.estimate-line-actions {
+  grid-area: actions;
+  justify-self: end;
+}
+
+.estimate-line-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: start;
+}
+
+.estimate-line-name {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.estimate-line-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* The column captions only make sense while the fields sit in one row. */
+.estimate-line-columns {
+  display: none;
+}
+
+.estimate-line-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+}
+
+/* The gear that opens cost, variant and visibility. It stays inside the form,
+   so every field it reveals is submitted with the line. */
+.estimate-line-extras {
+  position: relative;
+}
+
+.estimate-line-extras > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--mantine-color-dimmed);
+  cursor: pointer;
+  list-style: none;
+}
+
+.estimate-line-extras > summary::-webkit-details-marker {
+  display: none;
+}
+
+.estimate-line-extras > summary:hover {
+  background: light-dark(
+    var(--mantine-color-gray-1),
+    var(--mantine-color-dark-5)
+  );
+}
+
+.estimate-line-extras[open] > summary {
+  background: light-dark(
+    var(--mantine-color-blue-0),
+    var(--mantine-color-blue-9)
+  );
+  color: var(--mantine-color-bright);
+}
+
+.estimate-line-extras-body {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  width: min(280px, calc(100vw - 32px));
+  padding: var(--mantine-spacing-sm);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-body);
+  box-shadow: var(--mantine-shadow-md);
+}
+
+@media (min-width: 48em) {
+  .estimate-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "badges badges"
+      "form actions";
+  }
+
+  .estimate-line-fields {
+    grid-template-columns:
+      minmax(0, 3fr) minmax(0, 0.8fr) minmax(0, 1.1fr)
+      minmax(0, 1.2fr) minmax(0, 1.3fr);
+    align-items: end;
+  }
+
+  .estimate-line-name {
+    grid-column: auto;
+  }
+
+  .estimate-line-total {
+    min-height: 0;
+  }
+
+  .estimate-line-columns {
+    display: grid;
+    grid-template-columns:
+      minmax(0, 3fr) minmax(0, 0.8fr) minmax(0, 1.1fr)
+      minmax(0, 1.2fr) minmax(0, 1.3fr);
+    gap: 8px;
+    padding: 2px 4px;
+  }
+}

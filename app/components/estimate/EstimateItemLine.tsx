@@ -20,25 +20,31 @@ import { useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 
 import { useAutosave } from "../../hooks/useAutosave";
-import type {
-  EditorActionData,
-  ItemNumberDraft,
-} from "../../lib/estimates/editor-types";
+import type { EditorActionData } from "../../lib/estimates/editor-types";
 import {
   BUDGET_VARIANTS,
   BUDGET_VARIANT_LABELS,
 } from "../../lib/estimates/variants";
 import type { EstimateItemKind } from "../../lib/estimates/item-kind";
 import { lineTotalMinor } from "../../lib/estimates/totals";
-import { formatRublesInput, parseRubMinor } from "../../lib/utils/money";
+import {
+  formatRub,
+  formatRublesInput,
+  parseRubMinor,
+} from "../../lib/utils/money";
 import { parsePercentBp } from "../../lib/utils/percent";
-import { parseQuantityMilli } from "../../lib/utils/quantity";
+import {
+  formatQuantityMilli,
+  parseQuantityMilli,
+} from "../../lib/utils/quantity";
 import { Notification } from "../Notification";
+import { useDraftActions, useDraftView } from "./EstimateDrafts";
 import { ITEM_NAME_LIST_ID, ITEM_UNIT_LIST_ID } from "./EstimateItemRow";
 import type { ItemSuggestion } from "./EstimateItemRow";
 import type { PriceItemPickerEntry } from "./PriceItemPicker";
 import { InlineField } from "./InlineField";
 import { SaveStatus } from "./SaveStatus";
+import "./estimate-line.css";
 
 /** The line as the editor body passes it: item data plus formatted labels. */
 export type EstimateItemLineView = {
@@ -85,10 +91,11 @@ function draftFromLine(item: EstimateItemLineView): ItemDraft {
   };
 }
 
-function readVisibility(data: FormData): boolean {
+/** A checkbox next to a hidden "0" field: the last value wins. */
+function readVisibility(data: FormData, fallback: boolean): boolean {
   const values = data.getAll("clientVisible");
 
-  if (values.length === 0) return true;
+  if (values.length === 0) return fallback;
 
   return values.at(-1) === "1";
 }
@@ -96,6 +103,7 @@ function readVisibility(data: FormData): boolean {
 type EstimateItemLineProps = {
   estimateId: string;
   sectionId: string;
+  sectionIndex: number;
   item: EstimateItemLineView;
   index: number;
   suggestions: readonly ItemSuggestion[];
@@ -104,16 +112,13 @@ type EstimateItemLineProps = {
   showVariant: boolean;
   showMaterials: boolean;
   action: string;
-  totalLabel: string;
-  /** Derived quantity of a material: shown, never typed. */
-  quantityInput: string;
-  onNumbersChange: (itemId: string, draft: ItemNumberDraft) => void;
 };
 
 /** One line: text that becomes a field on click, extras on a second line. */
 export function EstimateItemLine({
   estimateId,
   sectionId,
+  sectionIndex,
   item,
   index,
   suggestions,
@@ -122,17 +127,14 @@ export function EstimateItemLine({
   showVariant,
   showMaterials,
   action,
-  totalLabel,
-  quantityInput,
-  onNumbersChange,
 }: EstimateItemLineProps) {
   const fetcher = useFetcher<EditorActionData>();
   const rowAction = useFetcher<EditorActionData>();
   const attachAction = useFetcher<EditorActionData>();
   const autosave = useAutosave(fetcher);
+  const { reportNumbers } = useDraftActions();
   const [draft, setDraft] = useState<ItemDraft>(() => draftFromLine(item));
   const error = fetcher.data?.error;
-  const [extrasOpen, setExtrasOpen] = useState(false);
   const isMaterial = item.kind === "material";
   const attached = isMaterial && item.attached;
   const canHide = item.kind !== "work";
@@ -140,27 +142,29 @@ export function EstimateItemLine({
     (entry) => entry.kind === "material",
   );
   // The toggle earns its place only when something is behind it.
-  const hasExtras =
-    showCost ||
-    attached ||
-    canHide ||
-    (showMaterials && !isMaterial && materialOptions.length > 0);
+  const hasExtras = showCost || attached || canHide;
 
-  const reportNumbers = (next: ItemDraft) => {
+  /**
+   * Publish the line as it is being typed. The editor's totals read this
+   * through a context, so only the labels re-render, not the whole page.
+   */
+  const publish = (next: ItemDraft) => {
     const form = autosave.formRef.current;
     const quantityMilli = parseQuantityMilli(next.quantity);
     const unitPriceMinor = parseRubMinor(next.unitPrice);
     const costPriceMinor = parseRubMinor(next.cost);
     const normQuantityMilli = parseQuantityMilli(next.norm);
     const wasteBasisPoints = parsePercentBp(next.waste);
-    const clientVisible = form ? readVisibility(new FormData(form)) : true;
+    const clientVisible = form
+      ? readVisibility(new FormData(form), item.clientVisible)
+      : item.clientVisible;
 
     try {
       if (quantityMilli !== null && unitPriceMinor !== null) {
         lineTotalMinor(quantityMilli, unitPriceMinor);
       }
 
-      onNumbersChange(item.id, {
+      reportNumbers(item.id, {
         quantityMilli,
         unitPriceMinor,
         costPriceMinor,
@@ -169,7 +173,7 @@ export function EstimateItemLine({
         clientVisible,
       });
     } catch {
-      onNumbersChange(item.id, {
+      reportNumbers(item.id, {
         quantityMilli: null,
         unitPriceMinor: null,
         costPriceMinor: null,
@@ -186,7 +190,7 @@ export function EstimateItemLine({
     setDraft(next);
     autosave.markDirty();
     autosave.schedule();
-    reportNumbers(next);
+    publish(next);
   };
 
   const commit = () => {
@@ -195,7 +199,7 @@ export function EstimateItemLine({
 
   /**
    * A name the owner has already billed fills the unit and the price when they
-   * are still empty. The write waits for the next render, so the form carries
+   * are still empty. The write happens on the next render, so the form carries
    * the filled values, not the old ones.
    */
   const commitName = () => {
@@ -226,11 +230,17 @@ export function EstimateItemLine({
       setDraft(next);
       autosave.markDirty();
       autosave.schedule();
-      reportNumbers(next);
+      publish(next);
       return;
     }
 
     commit();
+  };
+
+  const changeVisibility = () => {
+    autosave.markDirty();
+    autosave.schedule();
+    publish(draft);
   };
 
   const actionButton = (
@@ -262,272 +272,256 @@ export function EstimateItemLine({
   );
 
   return (
-    <Box
-      style={{
-        borderBottom: "1px solid var(--mantine-color-default-border)",
-        paddingBlock: 2,
-      }}
-    >
-      <Group gap={6} wrap="wrap" align="center">
-        <form
-          ref={autosave.formRef}
-          method="post"
-          action={action}
-          data-draft-key={"item:" + item.id}
-          onSubmit={(event) => {
-            event.preventDefault();
-            autosave.submitNow();
-          }}
-          style={{ flex: 1, minWidth: 0 }}
-        >
-          <input type="hidden" name="intent" value="save-item" />
-          <input type="hidden" name="estimateId" value={estimateId} />
-          <input type="hidden" name="sectionId" value={sectionId} />
-          <input type="hidden" name="itemId" value={item.id} />
+    <Box className="estimate-line">
+      <Group
+        className="estimate-line-badges"
+        gap={6}
+        wrap="wrap"
+        align="center"
+      >
+        <Text size="xs" c="dimmed">
+          Позиция {index + 1}
+        </Text>
+        {isMaterial ? (
+          <Badge size="xs" variant="light" color="teal">
+            {item.kindLabel}
+          </Badge>
+        ) : null}
+        {item.variantGroup ? (
+          <Badge
+            size="xs"
+            variant="light"
+            color="blue"
+            data-testid="item-variant"
+          >
+            {item.variantGroupLabel}
+          </Badge>
+        ) : null}
+        <ClientVisibilityBadge item={item} />
+      </Group>
 
-          <Group gap={6} wrap="wrap" align="center">
-            <Text size="xs" c="dimmed" w={16} ta="right">
-              {index + 1}
-            </Text>
+      <form
+        ref={autosave.formRef}
+        className="estimate-line-form"
+        method="post"
+        action={action}
+        data-draft-key={"item:" + item.id}
+        onSubmit={(event) => {
+          event.preventDefault();
+          autosave.submitNow();
+        }}
+      >
+        <input type="hidden" name="intent" value="save-item" />
+        <input type="hidden" name="estimateId" value={estimateId} />
+        <input type="hidden" name="sectionId" value={sectionId} />
+        <input type="hidden" name="itemId" value={item.id} />
 
-            <Group
-              gap={4}
-              wrap="nowrap"
-              style={{ flex: "3 1 200px", minWidth: 0 }}
-            >
-              <InlineField
-                name="name"
-                value={draft.name}
-                label="Название"
-                placeholder="Название позиции"
-                list={ITEM_NAME_LIST_ID}
-                inputRole="textbox"
-                style={{ flex: 1, minWidth: 0 }}
-                onChange={(value) => update({ name: value })}
-                onCommit={commitName}
-              />
-              {isMaterial ? (
-                <Badge size="xs" variant="light" color="teal">
-                  {item.kindLabel}
-                </Badge>
-              ) : null}
-              {item.variantGroup ? (
-                <Badge
-                  size="xs"
-                  variant="light"
-                  color="blue"
-                  data-testid="item-variant"
+        <div className="estimate-line-fields">
+          <Group
+            className="estimate-line-name"
+            gap={4}
+            wrap="nowrap"
+            align="center"
+          >
+            <InlineField
+              name="name"
+              value={draft.name}
+              label="Название"
+              placeholder="Название позиции"
+              list={ITEM_NAME_LIST_ID}
+              inputRole="textbox"
+              style={{ flex: 1, minWidth: 0 }}
+              onChange={(value) => update({ name: value })}
+              onCommit={commitName}
+            />
+
+            {hasExtras ? (
+              <details className="estimate-line-extras">
+                <summary
+                  className="estimate-line-extras-toggle"
+                  aria-label="Дополнительные поля позиции"
+                  title="Себестоимость, вариант бюджета, видимость"
                 >
-                  {item.variantGroupLabel}
-                </Badge>
-              ) : null}
-              {item.clientVisible ? null : (
-                <Badge size="xs" variant="light" color="orange">
-                  Скрыто от клиента
-                </Badge>
-              )}
-            </Group>
+                  <IconAdjustments size={18} stroke={2} />
+                </summary>
+                <div className="estimate-line-extras-body">
+                  <Stack gap="sm">
+                    {showCost ? (
+                      <Stack gap={2}>
+                        <Text size="xs" c="dimmed">
+                          Себестоимость, ₽
+                        </Text>
+                        <InlineField
+                          name="cost"
+                          value={draft.cost}
+                          label="Себестоимость, ₽"
+                          numeric
+                          onChange={(value) => update({ cost: value })}
+                          onCommit={commit}
+                        />
+                      </Stack>
+                    ) : null}
 
+                    {attached ? (
+                      <>
+                        <Stack gap={2}>
+                          <Text size="xs" c="dimmed">
+                            Норма на единицу
+                          </Text>
+                          <InlineField
+                            name="norm"
+                            value={draft.norm}
+                            label="Норма на единицу"
+                            numeric
+                            onChange={(value) => update({ norm: value })}
+                            onCommit={commit}
+                          />
+                        </Stack>
+                        <Stack gap={2}>
+                          <Text size="xs" c="dimmed">
+                            Отходы, %
+                          </Text>
+                          <InlineField
+                            name="waste"
+                            value={draft.waste}
+                            label="Отходы, %"
+                            numeric
+                            onChange={(value) => update({ waste: value })}
+                            onCommit={commit}
+                          />
+                        </Stack>
+                      </>
+                    ) : null}
+
+                    {canHide && showVariant ? (
+                      <NativeSelect
+                        size="xs"
+                        label="Вариант бюджета"
+                        name="variantGroup"
+                        data={[
+                          { value: "", label: "Общий для всех" },
+                          ...BUDGET_VARIANTS.map((variant) => ({
+                            value: variant,
+                            label: BUDGET_VARIANT_LABELS[variant],
+                          })),
+                        ]}
+                        defaultValue={item.variantGroup ?? ""}
+                        onChange={() => {
+                          autosave.markDirty();
+                          autosave.schedule();
+                        }}
+                        onBlur={commit}
+                      />
+                    ) : null}
+
+                    {canHide ? (
+                      <>
+                        <input type="hidden" name="clientVisible" value="0" />
+                        <Checkbox
+                          size="xs"
+                          name="clientVisible"
+                          value="1"
+                          defaultChecked={item.clientVisible}
+                          label="Видно клиенту"
+                          onChange={changeVisibility}
+                        />
+                      </>
+                    ) : null}
+
+                    <SaveStatus saving={autosave.saving} error={error} />
+                  </Stack>
+                </div>
+              </details>
+            ) : null}
+          </Group>
+
+          <div className="estimate-line-cell">
+            <Text size="xs" c="dimmed" hiddenFrom="sm" aria-hidden="true">
+              Ед.
+            </Text>
             <InlineField
               name="unit"
               value={draft.unit}
               label="Единица"
               placeholder="ед."
               list={ITEM_UNIT_LIST_ID}
-              style={{ flex: "0 1 76px", minWidth: 0 }}
               onChange={(value) => update({ unit: value })}
               onCommit={commit}
             />
+          </div>
 
-            {attached ? (
-              <>
-                <input type="hidden" name="quantity" value={quantityInput} />
-                <Text
-                  size="sm"
-                  c="dimmed"
-                  ta="right"
-                  aria-label="Количество материала"
-                  style={{ flex: "0 1 84px", minWidth: 0 }}
-                >
-                  {quantityInput}
-                </Text>
-              </>
-            ) : (
+          {attached ? (
+            <MaterialQuantityField item={item} />
+          ) : (
+            <div className="estimate-line-cell">
+              <Text size="xs" c="dimmed" hiddenFrom="sm" aria-hidden="true">
+                Кол-во
+              </Text>
               <InlineField
                 name="quantity"
                 value={draft.quantity}
                 label="Количество"
                 placeholder="кол-во"
                 numeric
-                style={{ flex: "0 1 84px", minWidth: 0 }}
                 onChange={(value) => update({ quantity: value })}
                 onCommit={commit}
               />
-            )}
+            </div>
+          )}
 
+          <div className="estimate-line-cell">
+            <Text size="xs" c="dimmed" hiddenFrom="sm" aria-hidden="true">
+              Цена, ₽
+            </Text>
             <InlineField
               name="unitPrice"
               value={draft.unitPrice}
               label="Цена, ₽"
               placeholder="цена"
               numeric
-              style={{ flex: "0 1 96px", minWidth: 0 }}
               onChange={(value) => update({ unitPrice: value })}
               onCommit={commit}
             />
+          </div>
 
-            <Text
-              fw={600}
-              size="sm"
-              ta="right"
-              style={{ width: 104, overflowWrap: "anywhere" }}
-            >
-              {totalLabel}
+          <div className="estimate-line-total">
+            <Text size="xs" c="dimmed" hiddenFrom="sm">
+              Сумма
             </Text>
-          </Group>
+            <LineTotal sectionIndex={sectionIndex} itemIndex={index} />
+          </div>
+        </div>
 
-          <Box style={{ display: extrasOpen ? "block" : "none" }}>
-            <Group gap="md" wrap="wrap" align="center" px={4} mt={2}>
-              {showCost ? (
-                <Group gap={4} wrap="nowrap">
-                  <Text size="xs" c="dimmed">
-                    Себестоимость, ₽
-                  </Text>
-                  <InlineField
-                    name="cost"
-                    value={draft.cost}
-                    label="Себестоимость, ₽"
-                    numeric
-                    style={{ width: 96 }}
-                    onChange={(value) => update({ cost: value })}
-                    onCommit={commit}
-                  />
-                </Group>
-              ) : null}
+        <Button type="submit" variant="default" className="no-js-only">
+          Сохранить позицию
+        </Button>
+      </form>
 
-              {attached ? (
-                <>
-                  <Group gap={4} wrap="nowrap">
-                    <Text size="xs" c="dimmed">
-                      Норма на единицу
-                    </Text>
-                    <InlineField
-                      name="norm"
-                      value={draft.norm}
-                      label="Норма на единицу"
-                      numeric
-                      style={{ width: 76 }}
-                      onChange={(value) => update({ norm: value })}
-                      onCommit={commit}
-                    />
-                  </Group>
-                  <Group gap={4} wrap="nowrap">
-                    <Text size="xs" c="dimmed">
-                      Отходы, %
-                    </Text>
-                    <InlineField
-                      name="waste"
-                      value={draft.waste}
-                      label="Отходы, %"
-                      numeric
-                      style={{ width: 64 }}
-                      onChange={(value) => update({ waste: value })}
-                      onCommit={commit}
-                    />
-                  </Group>
-                </>
-              ) : null}
-
-              {canHide && showVariant ? (
-                <NativeSelect
-                  size="xs"
-                  name="variantGroup"
-                  aria-label="Вариант бюджета"
-                  data={[
-                    { value: "", label: "Общий для всех" },
-                    ...BUDGET_VARIANTS.map((variant) => ({
-                      value: variant,
-                      label: BUDGET_VARIANT_LABELS[variant],
-                    })),
-                  ]}
-                  defaultValue={item.variantGroup ?? ""}
-                  onChange={() => {
-                    autosave.markDirty();
-                    autosave.schedule();
-                  }}
-                  onBlur={commit}
-                  w={170}
-                />
-              ) : null}
-
-              {canHide ? (
-                <>
-                  <input type="hidden" name="clientVisible" value="0" />
-                  <Checkbox
-                    size="xs"
-                    name="clientVisible"
-                    value="1"
-                    defaultChecked={item.clientVisible}
-                    label="Видно клиенту"
-                    onChange={() => {
-                      autosave.markDirty();
-                      autosave.schedule();
-                    }}
-                  />
-                </>
-              ) : null}
-
-              {autosave.saving || error ? (
-                <SaveStatus saving={autosave.saving} error={error} />
-              ) : null}
-            </Group>
-          </Box>
-
-          <Button type="submit" variant="default" className="no-js-only">
-            Сохранить позицию
-          </Button>
-        </form>
-
-        <Group gap={2} wrap="nowrap">
-          {hasExtras ? (
-            <ActionIcon
-              type="button"
-              variant={extrasOpen ? "light" : "subtle"}
-              color="gray"
-              size="lg"
-              onClick={() => setExtrasOpen((current) => !current)}
-              aria-expanded={extrasOpen}
-              aria-label="Дополнительные поля позиции"
-              title="Себестоимость, вариант бюджета, видимость, материалы"
-            >
-              <IconAdjustments size={18} stroke={2} />
-            </ActionIcon>
-          ) : null}
-          {actionButton(
-            "move-item",
-            "Переместить позицию выше",
-            <IconArrowUp size={18} stroke={2} />,
-            { direction: "up" },
-          )}
-          {actionButton(
-            "move-item",
-            "Переместить позицию ниже",
-            <IconArrowDown size={18} stroke={2} />,
-            { direction: "down" },
-          )}
-          {actionButton(
-            "duplicate-item",
-            "Дублировать позицию",
-            <IconCopy size={18} stroke={2} />,
-          )}
-          {actionButton(
-            "delete-item",
-            "Удалить позицию",
-            <IconTrash size={18} stroke={2} />,
-            {},
-            "red",
-          )}
-        </Group>
+      <Group className="estimate-line-actions" gap={2} wrap="nowrap">
+        {actionButton(
+          "move-item",
+          "Переместить позицию выше",
+          <IconArrowUp size={18} stroke={2} />,
+          { direction: "up" },
+        )}
+        {actionButton(
+          "move-item",
+          "Переместить позицию ниже",
+          <IconArrowDown size={18} stroke={2} />,
+          { direction: "down" },
+        )}
+        {actionButton(
+          "duplicate-item",
+          "Дублировать позицию",
+          <IconCopy size={18} stroke={2} />,
+        )}
+        {actionButton(
+          "delete-item",
+          "Удалить позицию",
+          <IconTrash size={18} stroke={2} />,
+          {},
+          "red",
+        )}
       </Group>
 
       {error ? (
@@ -605,5 +599,60 @@ export function EstimateItemLine({
         </details>
       ) : null}
     </Box>
+  );
+}
+
+/**
+ * The line total and the visibility badge are the only parts of a row that
+ * follow another field. They read the draft state directly, so typing does not
+ * render the whole row again.
+ */
+function LineTotal({
+  sectionIndex,
+  itemIndex,
+}: {
+  sectionIndex: number;
+  itemIndex: number;
+}) {
+  const { totals } = useDraftView();
+  const total =
+    totals.sections[sectionIndex]?.lines[itemIndex]?.totalMinor ?? 0;
+
+  return (
+    <Text fw={600} size="sm" ta="right" style={{ overflowWrap: "anywhere" }}>
+      {formatRub(total)}
+    </Text>
+  );
+}
+
+/** The client-visible state flips as soon as the checkbox does. */
+function ClientVisibilityBadge({ item }: { item: EstimateItemLineView }) {
+  const { drafts } = useDraftView();
+  const visible = drafts[item.id]?.clientVisible ?? item.clientVisible;
+
+  if (visible) return null;
+
+  return (
+    <Badge size="xs" variant="light" color="orange">
+      Скрыто от клиента
+    </Badge>
+  );
+}
+
+/** A material follows its work: its quantity is shown, never typed. */
+function MaterialQuantityField({ item }: { item: EstimateItemLineView }) {
+  const { quantities } = useDraftView();
+  const value = formatQuantityMilli(
+    quantities.get(item.id) ?? item.quantityMilli,
+  );
+
+  return (
+    <TextInput
+      label="Количество материала"
+      name="quantity"
+      value={value}
+      readOnly
+      size="sm"
+    />
   );
 }
