@@ -8,6 +8,7 @@ ARG BUN_VERSION=1.4.5-canary.20261214.1
 # layer cached.
 # ---------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS bun
+ARG BUN_VERSION=1.4.5-canary.20261214.1
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates curl \
   && rm -rf /var/lib/apt/lists/*

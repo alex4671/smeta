@@ -19,29 +19,9 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Restore pinned Bun
-      id: bun-cache
-      uses: actions/cache/restore@v6
-      with:
-        path: |
-          ~/.bun/bin
-          ~/.bun/installed
-        key: bun-${{ runner.os }}-${{ hashFiles('.bun-version') }}
-        restore-keys: |
-          bun-${{ runner.os }}-
-
     - name: Install pinned Bun canary
       shell: bash
       run: bash scripts/ci/install-bun.sh
-
-    - name: Save pinned Bun
-      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.seed == 'base' && steps.bun-cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v6
-      with:
-        path: |
-          ~/.bun/bin
-          ~/.bun/installed
-        key: bun-${{ runner.os }}-${{ hashFiles('.bun-version') }}
 
     - name: Use Node 24 runtime
       shell: bash
@@ -84,10 +64,12 @@ runs:
       id: playwright
       uses: actions/cache/restore@v6
       with:
-        path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+        path: |
+          ~/.cache/ms-playwright/chromium_headless_shell-*
+          ~/.cache/ms-playwright/ffmpeg-*
+        key: playwright-shell-${{ runner.os }}-${{ hashFiles('bun.lock') }}
         restore-keys: |
-          playwright-${{ runner.os }}-
+          playwright-shell-${{ runner.os }}-
 
     - name: Install Playwright browser
       if: inputs.playwright == 'true' && steps.playwright.outputs.cache-hit != 'true'
@@ -98,20 +80,21 @@ runs:
       if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.seed == 'playwright' && steps.playwright.outputs.cache-hit != 'true'
       uses: actions/cache/save@v6
       with:
-        path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+        path: |
+          ~/.cache/ms-playwright/chromium_headless_shell-*
+          ~/.cache/ms-playwright/ffmpeg-*
+        key: playwright-shell-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
     - name: Record cache state
       id: cache-state
       shell: bash
       env:
-        BUN_HIT: ${{ steps.bun-cache.outputs.cache-hit }}
         MODULES_HIT: ${{ steps.node-modules.outputs.cache-hit }}
         PLAYWRIGHT_HIT: ${{ steps.playwright.outputs.cache-hit }}
         NEED_PLAYWRIGHT: ${{ inputs.playwright }}
       run: |
-        echo "cache bun=$BUN_HIT modules=$MODULES_HIT playwright=$PLAYWRIGHT_HIT needed=$NEED_PLAYWRIGHT"
-        if [ "$BUN_HIT" = "true" ] && [ "$MODULES_HIT" = "true" ] && { [ "$NEED_PLAYWRIGHT" != "true" ] || [ "$PLAYWRIGHT_HIT" = "true" ]; }; then
+        echo "cache modules=$MODULES_HIT playwright=$PLAYWRIGHT_HIT needed=$NEED_PLAYWRIGHT"
+        if [ "$MODULES_HIT" = "true" ] && { [ "$NEED_PLAYWRIGHT" != "true" ] || [ "$PLAYWRIGHT_HIT" = "true" ]; }; then
           echo "warm=true" >> "$GITHUB_OUTPUT"
           echo "CI_CACHE_WARM=true" >> "$GITHUB_ENV"
         else
