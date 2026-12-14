@@ -16,7 +16,13 @@ import IconArrowDown from "@tabler/icons-react/icons/IconArrowDown";
 import IconArrowUp from "@tabler/icons-react/icons/IconArrowUp";
 import IconCopy from "@tabler/icons-react/icons/IconCopy";
 import IconTrash from "@tabler/icons-react/icons/IconTrash";
-import { useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useFetcher } from "react-router";
 
 import { useAutosave } from "../../hooks/useAutosave";
@@ -38,6 +44,7 @@ import {
   parseQuantityMilli,
 } from "../../lib/utils/quantity";
 import { Notification } from "../Notification";
+import { useUndoRestore } from "./EditorOfflineDraft";
 import { useDraftActions, useDraftView } from "./EstimateDrafts";
 import { ITEM_NAME_LIST_ID, ITEM_UNIT_LIST_ID } from "./EstimateItemRow";
 import type { ItemSuggestion } from "./EstimateItemRow";
@@ -132,8 +139,15 @@ export function EstimateItemLine({
   const rowAction = useFetcher<EditorActionData>();
   const attachAction = useFetcher<EditorActionData>();
   const autosave = useAutosave(fetcher);
+  const { formRef, markDirty, schedule } = autosave;
   const { reportNumbers } = useDraftActions();
+  const undoRestore = useUndoRestore();
   const [draft, setDraft] = useState<ItemDraft>(() => draftFromLine(item));
+  const [seenUndoRevision, setSeenUndoRevision] = useState(
+    undoRestore?.revision ?? 0,
+  );
+  const handledUndoRef = useRef(seenUndoRevision);
+  const itemKey = "item:" + item.id;
   const error = fetcher.data?.error;
   const isMaterial = item.kind === "material";
   const attached = isMaterial && item.attached;
@@ -148,54 +162,89 @@ export function EstimateItemLine({
    * Publish the line as it is being typed. The editor's totals read this
    * through a context, so only the labels re-render, not the whole page.
    */
-  const publish = (next: ItemDraft) => {
-    const form = autosave.formRef.current;
-    const quantityMilli = parseQuantityMilli(next.quantity);
-    const unitPriceMinor = parseRubMinor(next.unitPrice);
-    const costPriceMinor = parseRubMinor(next.cost);
-    const normQuantityMilli = parseQuantityMilli(next.norm);
-    const wasteBasisPoints = parsePercentBp(next.waste);
-    const clientVisible = form
-      ? readVisibility(new FormData(form), item.clientVisible)
-      : item.clientVisible;
+  const publish = useCallback(
+    (next: ItemDraft) => {
+      const form = formRef.current;
+      const quantityMilli = parseQuantityMilli(next.quantity);
+      const unitPriceMinor = parseRubMinor(next.unitPrice);
+      const costPriceMinor = parseRubMinor(next.cost);
+      const normQuantityMilli = parseQuantityMilli(next.norm);
+      const wasteBasisPoints = parsePercentBp(next.waste);
+      const clientVisible = form
+        ? readVisibility(new FormData(form), item.clientVisible)
+        : item.clientVisible;
 
-    try {
-      if (quantityMilli !== null && unitPriceMinor !== null) {
-        lineTotalMinor(quantityMilli, unitPriceMinor);
+      try {
+        if (quantityMilli !== null && unitPriceMinor !== null) {
+          lineTotalMinor(quantityMilli, unitPriceMinor);
+        }
+
+        reportNumbers(item.id, {
+          quantityMilli,
+          unitPriceMinor,
+          costPriceMinor,
+          normQuantityMilli,
+          wasteBasisPoints,
+          clientVisible,
+        });
+      } catch {
+        reportNumbers(item.id, {
+          quantityMilli: null,
+          unitPriceMinor: null,
+          costPriceMinor: null,
+          normQuantityMilli: null,
+          wasteBasisPoints: null,
+          clientVisible,
+        });
       }
+    },
+    [formRef, item.clientVisible, item.id, reportNumbers],
+  );
 
-      reportNumbers(item.id, {
-        quantityMilli,
-        unitPriceMinor,
-        costPriceMinor,
-        normQuantityMilli,
-        wasteBasisPoints,
-        clientVisible,
-      });
-    } catch {
-      reportNumbers(item.id, {
-        quantityMilli: null,
-        unitPriceMinor: null,
-        costPriceMinor: null,
-        normQuantityMilli: null,
-        wasteBasisPoints: null,
-        clientVisible,
-      });
+  // Undo dispatches an input into the hidden form input. The preview reads
+  // React state, so adopt the restored values before painting that revision.
+  if (undoRestore && undoRestore.revision !== seenUndoRevision) {
+    setSeenUndoRevision(undoRestore.revision);
+
+    if (undoRestore.key === itemKey) {
+      const restored = undoRestore.values;
+
+      setDraft((current) => ({
+        ...current,
+        name: restored.name ?? current.name,
+        unit: restored.unit ?? current.unit,
+        quantity: restored.quantity ?? current.quantity,
+        unitPrice: restored.unitPrice ?? current.unitPrice,
+      }));
     }
-  };
+  }
 
   const update = (patch: Partial<ItemDraft>) => {
     const next = { ...draft, ...patch };
 
     setDraft(next);
-    autosave.markDirty();
-    autosave.schedule();
+    markDirty();
+    schedule();
     publish(next);
   };
 
   const commit = () => {
     if (autosave.dirtyRef.current) autosave.submitNow();
   };
+
+  // Once the restored values are painted, update the totals and save them
+  // through the normal autosave path with the corrected form values.
+  useEffect(() => {
+    if (!undoRestore || undoRestore.revision === handledUndoRef.current) return;
+
+    handledUndoRef.current = undoRestore.revision;
+
+    if (undoRestore.key !== itemKey) return;
+
+    markDirty();
+    schedule();
+    publish(draft);
+  }, [undoRestore, itemKey, draft, markDirty, schedule, publish]);
 
   /**
    * A name the owner has already billed fills the unit and the price when they
