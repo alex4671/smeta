@@ -1164,7 +1164,6 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
                   component="a"
                   href={pdfHref}
                   leftSection={<IconDownload size={18} stroke={2} />}
-                  style={{ minHeight: 44 }}
                 >
                   {t(locale, "public.downloadPdf")}
                 </Button>
@@ -1174,7 +1173,6 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
                     href={callHref}
                     variant="default"
                     leftSection={<IconPhone size={18} stroke={2} />}
-                    style={{ minHeight: 44 }}
                   >
                     {t(locale, "public.call")}
                   </Button>
@@ -1377,11 +1375,7 @@ export default function PublicEstimate({ loaderData }: Route.ComponentProps) {
                       <Anchor
                         href={act.pdfHref}
                         size="sm"
-                        style={{
-                          minHeight: 44,
-                          display: "inline-flex",
-                          alignItems: "center",
-                        }}
+                        style={{ display: "inline-flex", alignItems: "center" }}
                       >
                         {t(locale, "public.downloadAct")}
                       </Anchor>

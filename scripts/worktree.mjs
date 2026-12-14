@@ -8,12 +8,12 @@ import { join } from "node:path";
  *
  * A fresh worktree has no node_modules and no .env, which is what makes
  * `git worktree` awkward on this project. Link the installed modules and copy
- * the local env instead of running a second npm install.
+ * the local env instead of running a second bun install.
  */
 const name = process.argv[2];
 
 if (!name || !/^[a-z0-9][a-z0-9-]*$/.test(name)) {
-  console.error("usage: npm run worktree:add -- <lowercase-name>");
+  console.error("usage: bun run worktree:add -- <lowercase-name>");
   process.exit(2);
 }
 
@@ -37,7 +37,7 @@ if (existsSync(modules)) {
     symlinkSync(modules, join(directory, "node_modules"), "junction");
   } catch (error) {
     console.warn(
-      `Could not link node_modules (${String(error)}). Run npm ci in the worktree.`,
+      `Could not link node_modules (${String(error)}). Run bun install --frozen-lockfile in the worktree.`,
     );
   }
 }
@@ -57,8 +57,8 @@ console.log(
     "",
     "Use absolute paths for every file tool:",
     `  cd "${directory}"`,
-    `  npm run typecheck`,
-    `  E2E_PORT=${port} npm run test:e2e -- tests/e2e/<file>.spec.ts`,
+    `  bun run typecheck`,
+    `  E2E_PORT=${port} bun run test:e2e -- tests/e2e/<file>.spec.ts`,
     "",
     "E2E uses its own data/e2e.db in this worktree, reset on every run.",
     "When the ticket is done, commit there and merge into the integration branch",

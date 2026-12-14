@@ -1,21 +1,24 @@
 import {
-  Alert,
   Badge,
+  Box,
   Button,
-  Container,
   Divider,
-  Group,
   Paper,
   Progress,
   SimpleGrid,
   Stack,
   Table,
   Text,
-  Title,
 } from "@mantine/core";
+import IconChartFunnel from "@tabler/icons-react/icons/IconChartFunnel";
 import { Link } from "react-router";
 
 import type { Route } from "./+types/_app.analytics";
+import { DataPanel } from "../components/layout/DataPanel";
+import { EmptyState } from "../components/layout/EmptyState";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { canViewInternalAnalytics } from "../lib/analytics/access.server";
 import {
   funnelStageLabel,
@@ -150,7 +153,7 @@ function PeriodLink({
       component={Link}
       to={period === "30d" ? "/analytics" : "/analytics?period=all"}
       variant={active === period ? "filled" : "default"}
-      size="compact-sm"
+      size="sm"
     >
       {label}
     </Button>
@@ -187,277 +190,241 @@ function Metric({
 
 export default function AnalyticsPage({ loaderData }: Route.ComponentProps) {
   return (
-    <Container size="lg" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-start" gap="sm" wrap="wrap">
-          <Stack gap={4}>
-            <Title order={1} size="h3">
-              Аналитика воронки
-            </Title>
-            <Text c="dimmed">
-              Серверные события без сторонних трекеров. Персональные данные в
-              события не пишутся.
-            </Text>
-          </Stack>
-          <Group gap="xs">
-            <PeriodLink
-              active={loaderData.period}
-              period="30d"
-              label="30 дней"
-            />
-            <PeriodLink
-              active={loaderData.period}
-              period="all"
-              label="Всё время"
-            />
-          </Group>
-        </Group>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Аналитика воронки"
+          description="Серверные события без сторонних трекеров. Персональные данные в события не пишутся."
+          actions={
+            <>
+              <PeriodLink
+                active={loaderData.period}
+                period="30d"
+                label="30 дней"
+              />
+              <PeriodLink
+                active={loaderData.period}
+                period="all"
+                label="Всё время"
+              />
+            </>
+          }
+        />
 
         <Badge color="gray" variant="light" w="fit-content">
           {loaderData.periodLabel}
         </Badge>
 
         {loaderData.empty ? (
-          <Alert
-            color="gray"
-            title="Пока нет данных"
-            data-testid="analytics-empty"
-          >
-            В базе ещё нет ни аккаунтов, ни смет. Как только появятся первые
-            события, воронка и метрики заполнятся сами.
-          </Alert>
+          <Box data-testid="analytics-empty">
+            <EmptyState
+              icon={<IconChartFunnel size={22} stroke={1.75} />}
+              title="Пока нет данных"
+              description="В базе ещё нет ни аккаунтов, ни смет. Как только появятся первые события, воронка и метрики заполнятся сами."
+            />
+          </Box>
         ) : null}
 
-        <Paper withBorder p="lg" radius="md">
-          <Stack gap="md">
-            <Group justify="space-between" gap="sm" wrap="wrap">
-              <Stack gap={2}>
-                <Title order={2} size="h4">
-                  Воронка
-                </Title>
-                <Text size="sm" c="dimmed">
-                  Уникальные сметы на каждом шаге. Повторное открытие или
-                  повторная отправка не считаются дважды.
-                </Text>
-              </Stack>
-              {loaderData.noEstimates ? (
-                <Text size="sm" c="dimmed">
-                  Смет за период ещё нет
-                </Text>
-              ) : null}
-            </Group>
+        <DataPanel
+          title="Воронка"
+          description="Уникальные сметы на каждом шаге. Повторное открытие или повторная отправка не считаются дважды."
+          actions={
+            loaderData.noEstimates ? (
+              <Text size="sm" c="dimmed">
+                Смет за период ещё нет
+              </Text>
+            ) : undefined
+          }
+        >
+          <SimpleGrid cols={{ base: 1, sm: 5 }} spacing="sm">
+            {loaderData.funnel.map((stage) => (
+              <Paper
+                key={stage.key}
+                withBorder
+                p="sm"
+                radius="sm"
+                data-testid={"analytics-stage-" + stage.key}
+              >
+                <Stack gap={4}>
+                  <Text size="xs" c="dimmed">
+                    {stage.label}
+                  </Text>
+                  <Text
+                    fw={700}
+                    size="xl"
+                    data-testid={"analytics-count-" + stage.key}
+                  >
+                    {stage.count}
+                  </Text>
+                  <Progress value={stage.bar} size="sm" />
+                  <Text size="xs" c="dimmed">
+                    {stage.hasPrevious
+                      ? "из предыдущего: " + stage.fromPrevious
+                      : "начало воронки"}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    из создания: {stage.fromFirst}
+                  </Text>
+                </Stack>
+              </Paper>
+            ))}
+          </SimpleGrid>
 
-            <SimpleGrid cols={{ base: 1, sm: 5 }} spacing="sm">
-              {loaderData.funnel.map((stage) => (
-                <Paper
-                  key={stage.key}
-                  withBorder
-                  p="sm"
-                  radius="sm"
-                  data-testid={"analytics-stage-" + stage.key}
-                >
-                  <Stack gap={4}>
-                    <Text size="xs" c="dimmed">
-                      {stage.label}
+          <Table
+            highlightOnHover
+            withRowBorders={false}
+            horizontalSpacing="sm"
+            verticalSpacing="xs"
+          >
+            <Table.Tbody>
+              {loaderData.funnel.slice(1).map((stage, index) => (
+                <Table.Tr key={stage.key}>
+                  <Table.Td>
+                    <Text size="sm">
+                      {loaderData.funnel[index]?.label} → {stage.label}
                     </Text>
-                    <Text
-                      fw={700}
-                      size="xl"
-                      data-testid={"analytics-count-" + stage.key}
-                    >
-                      {stage.count}
+                  </Table.Td>
+                  <Table.Td ta="right">
+                    <Text size="sm" fw={600}>
+                      {stage.fromPrevious}
                     </Text>
-                    <Progress value={stage.bar} size="sm" />
-                    <Text size="xs" c="dimmed">
-                      {stage.hasPrevious
-                        ? "из предыдущего: " + stage.fromPrevious
-                        : "начало воронки"}
-                    </Text>
-                    <Text size="xs" c="dimmed">
-                      из создания: {stage.fromFirst}
-                    </Text>
-                  </Stack>
-                </Paper>
+                  </Table.Td>
+                </Table.Tr>
               ))}
+            </Table.Tbody>
+          </Table>
+        </DataPanel>
+
+        <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg">
+          <DataPanel title="Скорость старта">
+            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+              <Metric
+                label="Медиана до первой сметы"
+                value={loaderData.activation.median}
+                detail={
+                  loaderData.activation.users === 0
+                    ? "Нет смет за период"
+                    : "по " +
+                      loaderData.activation.users +
+                      " аккаунтам с первой сметой"
+                }
+                testId="analytics-first-estimate"
+              />
+              <Metric
+                label="Среднее до первой сметы"
+                value={loaderData.activation.average}
+                detail="от регистрации до первой сметы"
+              />
             </SimpleGrid>
+            <Divider />
+            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+              <Metric
+                label="Вторая смета за 7 дней"
+                value={loaderData.activation.d7.label}
+                detail={
+                  loaderData.activation.d7.detail +
+                  " (по всем аккаунтам, где прошло 7 дней)"
+                }
+                testId="analytics-d7"
+              />
+              <Metric
+                label="Вторая смета за 30 дней"
+                value={loaderData.activation.d30.label}
+                detail={
+                  loaderData.activation.d30.detail +
+                  " (по всем аккаунтам, где прошло 30 дней)"
+                }
+                testId="analytics-d30"
+              />
+            </SimpleGrid>
+          </DataPanel>
 
-            <Table withRowBorders={false} horizontalSpacing="sm">
-              <Table.Tbody>
-                {loaderData.funnel.slice(1).map((stage, index) => (
-                  <Table.Tr key={stage.key}>
-                    <Table.Td>
-                      <Text size="sm">
-                        {loaderData.funnel[index]?.label} → {stage.label}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td ta="right">
-                      <Text size="sm" fw={600}>
-                        {stage.fromPrevious}
-                      </Text>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Stack>
-        </Paper>
-
-        <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
-          <Paper withBorder p="lg" radius="md">
-            <Stack gap="md">
-              <Title order={2} size="h4">
-                Скорость старта
-              </Title>
-              <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <Metric
-                  label="Медиана до первой сметы"
-                  value={loaderData.activation.median}
-                  detail={
-                    loaderData.activation.users === 0
-                      ? "Нет смет за период"
-                      : "по " +
-                        loaderData.activation.users +
-                        " аккаунтам с первой сметой"
-                  }
-                  testId="analytics-first-estimate"
-                />
-                <Metric
-                  label="Среднее до первой сметы"
-                  value={loaderData.activation.average}
-                  detail="от регистрации до первой сметы"
-                />
-              </SimpleGrid>
-              <Divider />
-              <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <Metric
-                  label="Вторая смета за 7 дней"
-                  value={loaderData.activation.d7.label}
-                  detail={
-                    loaderData.activation.d7.detail +
-                    " (по всем аккаунтам, где прошло 7 дней)"
-                  }
-                  testId="analytics-d7"
-                />
-                <Metric
-                  label="Вторая смета за 30 дней"
-                  value={loaderData.activation.d30.label}
-                  detail={
-                    loaderData.activation.d30.detail +
-                    " (по всем аккаунтам, где прошло 30 дней)"
-                  }
-                  testId="analytics-d30"
-                />
-              </SimpleGrid>
-            </Stack>
-          </Paper>
-
-          <Paper withBorder p="lg" radius="md">
-            <Stack gap="md">
-              <Title order={2} size="h4">
-                Качество смет
-              </Title>
-              <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <Metric
-                  label="Сметы со ссылкой"
-                  value={loaderData.quality.shareLinks.label}
-                  detail={loaderData.quality.shareLinks.detail}
-                  testId="analytics-share-links"
-                />
-                <Metric
-                  label="Просмотр → согласование"
-                  value={loaderData.quality.viewedToApproved.label}
-                  detail={loaderData.quality.viewedToApproved.detail}
-                  testId="analytics-view-approve"
-                />
-                <Metric
-                  label="Согласование → оплата"
-                  value={loaderData.quality.approvedToPaid.label}
-                  detail={loaderData.quality.approvedToPaid.detail}
-                  testId="analytics-approve-pay"
-                />
-                <Metric
-                  label="Сметы с актом"
-                  value={loaderData.quality.withAct.label}
-                  detail={loaderData.quality.withAct.detail}
-                  testId="analytics-with-act"
-                />
-              </SimpleGrid>
-            </Stack>
-          </Paper>
+          <DataPanel title="Качество смет">
+            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+              <Metric
+                label="Сметы со ссылкой"
+                value={loaderData.quality.shareLinks.label}
+                detail={loaderData.quality.shareLinks.detail}
+                testId="analytics-share-links"
+              />
+              <Metric
+                label="Просмотр → согласование"
+                value={loaderData.quality.viewedToApproved.label}
+                detail={loaderData.quality.viewedToApproved.detail}
+                testId="analytics-view-approve"
+              />
+              <Metric
+                label="Согласование → оплата"
+                value={loaderData.quality.approvedToPaid.label}
+                detail={loaderData.quality.approvedToPaid.detail}
+                testId="analytics-approve-pay"
+              />
+              <Metric
+                label="Сметы с актом"
+                value={loaderData.quality.withAct.label}
+                detail={loaderData.quality.withAct.detail}
+                testId="analytics-with-act"
+              />
+            </SimpleGrid>
+          </DataPanel>
         </SimpleGrid>
 
-        <Paper withBorder p="lg" radius="md">
-          <Stack gap="md">
-            <Group justify="space-between" gap="sm" wrap="wrap">
-              <Stack gap={2}>
-                <Title order={2} size="h4">
-                  Деньги
-                </Title>
-                <Text size="sm" c="dimmed">
-                  Подписки и оплаты заказов считаются по-разному: ARPU — по
-                  активным подпискам, free → paid — по успешным списаниям.
-                </Text>
-              </Stack>
-            </Group>
-            <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="lg">
-              <Metric
-                label="Free → paid"
-                value={loaderData.business.freeToPaid.label}
-                detail={loaderData.business.freeToPaid.detail}
-                testId="analytics-free-paid"
-              />
-              <Metric
-                label="Churn за 30 дней"
-                value={loaderData.business.churn.label}
-                detail={loaderData.business.churn.detail}
-                testId="analytics-churn"
-              />
-              <Metric
-                label="ARPU в месяц"
-                value={loaderData.business.arpu}
-                detail={
-                  loaderData.business.activePaidUsers === 0
-                    ? "Нет активных платных подписок"
-                    : "MRR " +
-                      loaderData.business.mrr +
-                      " / " +
-                      loaderData.business.activePaidUsers +
-                      " подписок"
-                }
-                testId="analytics-arpu"
-              />
-            </SimpleGrid>
-            <Text size="xs" c="dimmed">
-              Всего аккаунтов: {loaderData.business.registeredUsers}. С успешной
-              оплатой: {loaderData.business.paidUsers}. Активных платных
-              подписок: {loaderData.business.activePaidUsers}.
-            </Text>
-          </Stack>
-        </Paper>
+        <DataPanel
+          title="Деньги"
+          description="Подписки и оплаты заказов считаются по-разному: ARPU — по активным подпискам, free → paid — по успешным списаниям."
+        >
+          <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="lg">
+            <Metric
+              label="Free → paid"
+              value={loaderData.business.freeToPaid.label}
+              detail={loaderData.business.freeToPaid.detail}
+              testId="analytics-free-paid"
+            />
+            <Metric
+              label="Churn за 30 дней"
+              value={loaderData.business.churn.label}
+              detail={loaderData.business.churn.detail}
+              testId="analytics-churn"
+            />
+            <Metric
+              label="ARPU в месяц"
+              value={loaderData.business.arpu}
+              detail={
+                loaderData.business.activePaidUsers === 0
+                  ? "Нет активных платных подписок"
+                  : "MRR " +
+                    loaderData.business.mrr +
+                    " / " +
+                    loaderData.business.activePaidUsers +
+                    " подписок"
+              }
+              testId="analytics-arpu"
+            />
+          </SimpleGrid>
+          <Text size="xs" c="dimmed">
+            Всего аккаунтов: {loaderData.business.registeredUsers}. С успешной
+            оплатой: {loaderData.business.paidUsers}. Активных платных подписок:{" "}
+            {loaderData.business.activePaidUsers}.
+          </Text>
+        </DataPanel>
 
-        <Paper withBorder p="lg" radius="md">
-          <Stack gap="sm">
-            <Title order={2} size="h4">
-              Что именно считается
-            </Title>
-            <Text size="sm" c="dimmed">
-              Создание — строка сметы; отправка — первая отправка; просмотр —
-              первое открытие публичной ссылки; согласование — подтверждение
-              заказчика; оплата — успешное поступление по смете. Вторая смета
-              D7/D30 считается от первой сметы, а не от входа. Churn — доля
-              платных подписок, у которых доступ закончился за последние 30
-              дней, среди подписок, активных на начало окна. ARPU — MRR,
-              приведённый к месяцу, делённый на активные платные подписки.
-            </Text>
-            <Text size="xs" c="dimmed">
-              Если базы для процента нет, страница показывает «—», а не
-              выдуманный ноль. События пишутся триггерами базы и не дублируются
-              при повторах. Страница доступна только адресам из
-              ANALYTICS_OWNER_EMAILS.
-            </Text>
-          </Stack>
-        </Paper>
-      </Stack>
-    </Container>
+        <DataPanel title="Что именно считается">
+          <Text size="sm" c="dimmed">
+            Создание — строка сметы; отправка — первая отправка; просмотр —
+            первое открытие публичной ссылки; согласование — подтверждение
+            заказчика; оплата — успешное поступление по смете. Вторая смета
+            D7/D30 считается от первой сметы, а не от входа. Churn — доля
+            платных подписок, у которых доступ закончился за последние 30 дней,
+            среди подписок, активных на начало окна. ARPU — MRR, приведённый к
+            месяцу, делённый на активные платные подписки.
+          </Text>
+          <Text size="xs" c="dimmed">
+            Если базы для процента нет, страница показывает «—», а не выдуманный
+            ноль. События пишутся триггерами базы и не дублируются при повторах.
+            Страница доступна только адресам из ANALYTICS_OWNER_EMAILS.
+          </Text>
+        </DataPanel>
+      </PageGrid>
+    </PageShell>
   );
 }

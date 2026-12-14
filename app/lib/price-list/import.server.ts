@@ -188,7 +188,7 @@ export async function createPriceImportJob(
   }
 
   let sheet: ImportSheet;
-  let delimiter: string | null = null;
+  let delimiter: string | null;
 
   try {
     const read = await readJobBytes(check.format, input.bytes);

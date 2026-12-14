@@ -2,22 +2,26 @@ import {
   Anchor,
   Button,
   Checkbox,
-  Container,
+  Divider,
   Group,
-  Paper,
   SimpleGrid,
   Stack,
   Switch,
   Text,
   Textarea,
   TextInput,
-  Title,
 } from "@mantine/core";
+import { Fragment } from "react";
 import { data, Form, Link } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/_app.brigade";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { EmptyState } from "../components/layout/EmptyState";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { requireUser } from "../lib/auth/session.server";
 import { getEntitlements } from "../lib/billing/entitlement.server";
 import {
@@ -306,63 +310,52 @@ export default function BrigadeSettings({
 
   if (!allowed) {
     return (
-      <Container size="sm" py={{ base: "xl", sm: 80 }}>
-        <Paper withBorder p="xl" radius="md">
-          <Stack gap="md">
-            <Title order={1} size="h3">
-              Публичная страница входит в «Бригаду»
-            </Title>
-            <Text>
-              Своя страница с прайсом, портфолио, отзывами и формой заявки
-              доступна на тарифе «Бригада» и выше. Сметы, клиенты и объекты
-              продолжают работать на текущем тарифе.
-            </Text>
-            <Button component={Link} to="/billing" w="fit-content">
-              Посмотреть тарифы
-            </Button>
-          </Stack>
-        </Paper>
-      </Container>
+      <PageShell>
+        <PageGrid>
+          <EmptyState
+            title="Публичная страница входит в «Бригаду»"
+            description="Своя страница с прайсом, портфолио, отзывами и формой заявки доступна на тарифе «Бригада» и выше. Сметы, клиенты и объекты продолжают работать на текущем тарифе."
+            actions={
+              <Button component={Link} to="/billing">
+                Посмотреть тарифы
+              </Button>
+            }
+          />
+        </PageGrid>
+      </PageShell>
     );
   }
 
   return (
-    <Container size="xl" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
-          <Stack gap={2}>
-            <Title order={1} size="h3">
-              Страница бригады
-            </Title>
-            <Text c="dimmed" size="sm">
-              Прайс, завершённые объекты, отзывы и заявки на одной публичной
-              странице.
-            </Text>
-          </Stack>
-          <Group gap="sm" wrap="wrap">
-            {page ? (
-              <Button
-                component={Link}
-                to={"/b/" + page.slug + "?preview=1"}
-                variant="default"
-                style={{ minHeight: 44 }}
-              >
-                Предпросмотр
-              </Button>
-            ) : null}
-            {page?.enabled ? (
-              <Button
-                component="a"
-                href={"/b/" + page.slug}
-                target="_blank"
-                rel="noreferrer"
-                style={{ minHeight: 44 }}
-              >
-                Открыть страницу
-              </Button>
-            ) : null}
-          </Group>
-        </Group>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Страница бригады"
+          description="Прайс, завершённые объекты, отзывы и заявки на одной публичной странице."
+          actions={
+            page ? (
+              <>
+                <Button
+                  component={Link}
+                  to={"/b/" + page.slug + "?preview=1"}
+                  variant="default"
+                >
+                  Предпросмотр
+                </Button>
+                {page.enabled ? (
+                  <Button
+                    component="a"
+                    href={"/b/" + page.slug}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Открыть страницу
+                  </Button>
+                ) : null}
+              </>
+            ) : undefined
+          }
+        />
 
         {result?.ok ? (
           <Notification type="success" message={result.ok} resetKey={result} />
@@ -371,56 +364,46 @@ export default function BrigadeSettings({
           <Notification type="error" message={result.error} resetKey={result} />
         ) : null}
 
-        <Paper withBorder p="md" radius="md" data-testid="brigade-settings">
+        <DataPanel
+          title="Настройки страницы"
+          description="Адрес страницы постоянный: после смены старую ссылку нужно отправить заново."
+          data-testid="brigade-settings"
+        >
           <Form method="post">
-            <Stack gap="md">
+            <Stack gap="sm">
               <input type="hidden" name="intent" value="save-settings" />
-              <Group
-                justify="space-between"
-                align="center"
-                wrap="wrap"
-                gap="md"
-              >
-                <Stack gap={2}>
-                  <Title order={2} size="h5">
-                    Настройки страницы
-                  </Title>
-                  <Text size="sm" c="dimmed">
-                    Адрес страницы постоянный: после смены старую ссылку нужно
-                    отправить заново.
-                  </Text>
-                </Stack>
-                <Switch
-                  name="enabled"
-                  value="1"
-                  label="Страница включена"
-                  defaultChecked={page?.enabled ?? false}
-                  data-testid="brigade-enabled"
-                />
-              </Group>
 
-              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+              <Switch
+                name="enabled"
+                value="1"
+                label="Страница включена"
+                defaultChecked={page?.enabled ?? false}
+                data-testid="brigade-enabled"
+              />
+
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
                 <TextInput
                   label="Адрес страницы"
                   name="slug"
                   required
+                  size="sm"
                   defaultValue={page?.slug ?? suggestedSlug}
                   placeholder="remont-kuhni"
                   description="Латинские буквы, цифры и дефис"
-                  styles={{ input: { minHeight: 44 } }}
                   data-testid="brigade-slug"
                 />
                 <TextInput
                   label="Название"
                   value="Берётся из профиля исполнителя"
                   readOnly
-                  styles={{ input: { minHeight: 44 } }}
+                  size="sm"
                 />
               </SimpleGrid>
 
               <Textarea
                 label="Описание"
                 name="description"
+                size="sm"
                 defaultValue={page?.description ?? ""}
                 maxLength={PAGE_DESCRIPTION_MAX}
                 minRows={3}
@@ -469,33 +452,28 @@ export default function BrigadeSettings({
 
               <Button
                 type="submit"
-                style={{ minHeight: 44, alignSelf: "flex-start" }}
+                size="sm"
+                style={{ alignSelf: "flex-start" }}
               >
                 Сохранить настройки
               </Button>
             </Stack>
           </Form>
-        </Paper>
+        </DataPanel>
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel
+          title="Портфолио"
+          description="Выберите завершённые объекты. На странице появятся только фотографии, отмеченные «видно клиенту»."
+        >
           <Form method="post">
-            <Stack gap="md">
+            <Stack gap="sm">
               <input type="hidden" name="intent" value="save-portfolio" />
-              <Stack gap={2}>
-                <Title order={2} size="h5">
-                  Портфолио
-                </Title>
-                <Text size="sm" c="dimmed">
-                  Выберите завершённые объекты. На странице появятся только
-                  фотографии, отмеченные «видно клиенту».
-                </Text>
-              </Stack>
 
               {candidates.length === 0 ? (
-                <Text size="sm" c="dimmed">
-                  Пока нет объектов с завершённой сметой. Завершите смету на
-                  объекте и загрузите фото.
-                </Text>
+                <EmptyState
+                  title="Пока нет объектов с завершённой сметой"
+                  description="Завершите смету на объекте и загрузите фото."
+                />
               ) : (
                 <Stack gap="xs">
                   {candidates.map((candidate) => (
@@ -524,41 +502,39 @@ export default function BrigadeSettings({
               <Button
                 type="submit"
                 variant="default"
-                style={{ minHeight: 44, alignSelf: "flex-start" }}
+                size="sm"
+                style={{ alignSelf: "flex-start" }}
               >
                 Сохранить портфолио
               </Button>
             </Stack>
           </Form>
-        </Paper>
+        </DataPanel>
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel title="Отзывы">
           <Stack gap="md">
-            <Title order={2} size="h5">
-              Отзывы
-            </Title>
-
             <Form method="post">
               <Stack gap="sm">
                 <input type="hidden" name="intent" value="create-review" />
-                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
                   <TextInput
                     label="Автор"
                     name="authorName"
                     required
-                    styles={{ input: { minHeight: 44 } }}
+                    size="sm"
                   />
                   <TextInput
                     label="Текст отзыва"
                     name="text"
                     required
-                    styles={{ input: { minHeight: 44 } }}
+                    size="sm"
                   />
                 </SimpleGrid>
                 <Button
                   type="submit"
                   variant="default"
-                  style={{ minHeight: 44, alignSelf: "flex-start" }}
+                  size="sm"
+                  style={{ alignSelf: "flex-start" }}
                 >
                   Добавить отзыв
                 </Button>
@@ -566,20 +542,13 @@ export default function BrigadeSettings({
             </Form>
 
             {reviews.length === 0 ? (
-              <Text size="sm" c="dimmed">
-                Отзывов пока нет.
-              </Text>
+              <EmptyState title="Отзывов пока нет" />
             ) : (
               <Stack gap="md">
-                {reviews.map((review) => (
-                  <Paper
-                    key={review.id}
-                    withBorder
-                    p="sm"
-                    radius="sm"
-                    data-testid="brigade-review"
-                  >
-                    <Stack gap="sm">
+                {reviews.map((review, index) => (
+                  <Fragment key={review.id}>
+                    {index === 0 ? null : <Divider />}
+                    <Stack gap="sm" data-testid="brigade-review">
                       <Text size="xs" c="dimmed">
                         {review.createdAtLabel}
                       </Text>
@@ -598,24 +567,21 @@ export default function BrigadeSettings({
                           <TextInput
                             label="Автор"
                             name="authorName"
+                            size="sm"
                             defaultValue={review.authorName}
                             required
-                            styles={{ input: { minHeight: 44 } }}
                           />
                           <Textarea
                             label="Текст отзыва"
                             name="text"
+                            size="sm"
                             defaultValue={review.text}
                             required
                             minRows={2}
                             autosize
                           />
                           <Group gap="sm" wrap="wrap">
-                            <Button
-                              type="submit"
-                              variant="default"
-                              style={{ minHeight: 44 }}
-                            >
+                            <Button type="submit" variant="default" size="sm">
                               Сохранить отзыв
                             </Button>
                           </Group>
@@ -636,80 +602,72 @@ export default function BrigadeSettings({
                           type="submit"
                           color="red"
                           variant="subtle"
-                          style={{ minHeight: 44 }}
+                          size="sm"
                         >
                           Удалить отзыв
                         </Button>
                       </Form>
                     </Stack>
-                  </Paper>
+                  </Fragment>
                 ))}
               </Stack>
             )}
           </Stack>
-        </Paper>
+        </DataPanel>
 
-        <Paper withBorder p="md" radius="md" data-testid="brigade-inbox">
-          <Stack gap="md">
-            <Group justify="space-between" align="baseline" wrap="wrap">
-              <Title order={2} size="h5">
-                Заявки
-              </Title>
-              <Text size="sm" c="dimmed">
-                Всего: {leadCount}
-              </Text>
-            </Group>
-
-            {leads.length === 0 ? (
-              <Text size="sm" c="dimmed">
-                Заявок пока нет. Они появятся здесь после отправки формы на
-                странице.
-              </Text>
-            ) : (
-              <Stack gap="sm">
-                {leads.map((lead) => (
-                  <Paper
-                    key={lead.id}
-                    withBorder
-                    p="sm"
-                    radius="sm"
-                    data-testid="brigade-lead"
-                  >
-                    <Stack gap={4}>
-                      <Group justify="space-between" wrap="wrap" gap="xs">
-                        <Text fw={600} style={{ overflowWrap: "anywhere" }}>
-                          {lead.name}
-                        </Text>
-                        <Text size="xs" c="dimmed">
-                          {lead.createdAtLabel} · {lead.sourceLabel}
-                        </Text>
-                      </Group>
-                      <Anchor
-                        href={"tel:" + lead.phone.replace(/[^\d+]/gu, "")}
+        <DataPanel
+          title="Заявки"
+          data-testid="brigade-inbox"
+          actions={
+            <Text size="sm" c="dimmed">
+              Всего: {leadCount}
+            </Text>
+          }
+        >
+          {leads.length === 0 ? (
+            <EmptyState
+              title="Заявок пока нет"
+              description="Они появятся здесь после отправки формы на странице."
+            />
+          ) : (
+            <Stack gap={0}>
+              {leads.map((lead, index) => (
+                <Fragment key={lead.id}>
+                  {index === 0 ? null : <Divider />}
+                  <Stack gap={4} py="sm" data-testid="brigade-lead">
+                    <Group justify="space-between" wrap="wrap" gap="xs">
+                      <Text fw={600} style={{ overflowWrap: "anywhere" }}>
+                        {lead.name}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {lead.createdAtLabel} · {lead.sourceLabel}
+                      </Text>
+                    </Group>
+                    <Anchor
+                      href={"tel:" + lead.phone.replace(/[^\d+]/gu, "")}
+                      size="sm"
+                      style={{ overflowWrap: "anywhere" }}
+                    >
+                      {lead.phone}
+                    </Anchor>
+                    {lead.message ? (
+                      <Text
                         size="sm"
-                        style={{ overflowWrap: "anywhere" }}
+                        style={{
+                          whiteSpace: "pre-wrap",
+                          overflowWrap: "anywhere",
+                        }}
                       >
-                        {lead.phone}
-                      </Anchor>
-                      {lead.message ? (
-                        <Text
-                          size="sm"
-                          style={{
-                            whiteSpace: "pre-wrap",
-                            overflowWrap: "anywhere",
-                          }}
-                        >
-                          {lead.message}
-                        </Text>
-                      ) : null}
-                    </Stack>
-                  </Paper>
-                ))}
-              </Stack>
-            )}
-          </Stack>
-        </Paper>
-      </Stack>
-    </Container>
+                        {lead.message}
+                      </Text>
+                    ) : null}
+                  </Stack>
+                </Fragment>
+              ))}
+            </Stack>
+          )}
+        </DataPanel>
+      </PageGrid>
+    </PageShell>
   );
 }

@@ -1,20 +1,33 @@
 import {
   Anchor,
   Badge,
+  Box,
   Button,
-  Container,
+  Divider,
   Group,
   NativeSelect,
-  Paper,
+  SimpleGrid,
   Stack,
   Text,
   TextInput,
-  Title,
 } from "@mantine/core";
+import IconBox from "@tabler/icons-react/icons/IconBox";
+import IconFileText from "@tabler/icons-react/icons/IconFileText";
 import { data, Form, Link } from "react-router";
 
 import type { Route } from "./+types/_app.price-list.$id";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { EmptyState } from "../components/layout/EmptyState";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageShell } from "../components/layout/PageShell";
+import {
+  SidebarActionRow,
+  SidebarActions,
+  SidebarPanel,
+  SidebarStats,
+  SidebarTitleBlock,
+} from "../components/layout/SidebarPanel";
 import { PriceItemForm } from "../components/price-list/PriceItemForm";
 import { requireUser } from "../lib/auth/session.server";
 import {
@@ -205,66 +218,97 @@ export default function PriceItemDetail({
   actionData,
 }: Route.ComponentProps) {
   const { item, usage, categories, materials, materialOptions } = loaderData;
+  const metaLine =
+    item.sku || item.supplier
+      ? [
+          item.sku ? `Артикул ${item.sku}` : null,
+          item.supplier ? item.supplier : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : undefined;
 
   return (
-    <Container size="md" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
-          <Stack gap={2} style={{ minWidth: 0 }}>
-            <Title order={1} size="h3" style={{ overflowWrap: "anywhere" }}>
-              {item.name}
-            </Title>
-            <Group gap="xs" wrap="wrap">
-              <Badge variant="light">{item.kindLabel}</Badge>
-              {item.category ? (
-                <Badge variant="light" color="gray">
-                  {item.category}
-                </Badge>
-              ) : null}
-              {item.favorite ? (
-                <Badge variant="light" color="yellow">
-                  Избранное
-                </Badge>
-              ) : null}
-              {item.archivedAt ? (
-                <Badge variant="light" color="gray">
-                  В архиве
-                </Badge>
-              ) : null}
-            </Group>
-          </Stack>
-          <Group gap="sm" wrap="wrap">
-            <Form method="post">
-              <input
-                type="hidden"
-                name="intent"
-                value={item.favorite ? "unfavorite" : "favorite"}
-              />
-              <Button type="submit" variant="default" style={{ minHeight: 44 }}>
-                {item.favorite ? "Убрать из избранного" : "В избранное"}
-              </Button>
-            </Form>
-            <Form method="post">
-              <input
-                type="hidden"
-                name="intent"
-                value={item.archivedAt ? "unarchive" : "archive"}
-              />
-              <Button type="submit" variant="default" style={{ minHeight: 44 }}>
-                {item.archivedAt ? "Из архива" : "В архив"}
-              </Button>
-            </Form>
-            <Button
-              component={Link}
-              to="/price-list"
-              variant="default"
-              style={{ minHeight: 44 }}
-            >
-              К прайс-листу
-            </Button>
-          </Group>
-        </Group>
+    <PageShell>
+      <PageGrid
+        sidebar={
+          <SidebarPanel>
+            <SidebarTitleBlock
+              title={item.name}
+              badges={
+                <>
+                  <Badge variant="light">{item.kindLabel}</Badge>
+                  {item.category ? (
+                    <Badge variant="light" color="gray">
+                      {item.category}
+                    </Badge>
+                  ) : null}
+                  {item.favorite ? (
+                    <Badge variant="light" color="yellow">
+                      Избранное
+                    </Badge>
+                  ) : null}
+                  {item.archivedAt ? (
+                    <Badge variant="light" color="gray">
+                      В архиве
+                    </Badge>
+                  ) : null}
+                </>
+              }
+              meta={metaLine}
+            />
 
+            <Divider />
+
+            <SidebarStats
+              items={[
+                {
+                  label: "Цена",
+                  value: `${item.priceLabel} / ${item.unit}`,
+                  emphasis: true,
+                },
+                { label: "Себестоимость", value: item.costLabel },
+                { label: "В сметах", value: usage.length },
+              ]}
+            />
+
+            <Divider />
+
+            <SidebarActions>
+              <Form method="post">
+                <input
+                  type="hidden"
+                  name="intent"
+                  value={item.favorite ? "unfavorite" : "favorite"}
+                />
+                <Button type="submit" size="sm" fullWidth>
+                  {item.favorite ? "Убрать из избранного" : "В избранное"}
+                </Button>
+              </Form>
+              <SidebarActionRow>
+                <Form method="post">
+                  <input
+                    type="hidden"
+                    name="intent"
+                    value={item.archivedAt ? "unarchive" : "archive"}
+                  />
+                  <Button type="submit" size="xs" variant="default">
+                    {item.archivedAt ? "Из архива" : "В архив"}
+                  </Button>
+                </Form>
+                <Button
+                  component={Link}
+                  to="/price-list"
+                  size="xs"
+                  variant="default"
+                >
+                  К прайс-листу
+                </Button>
+              </SidebarActionRow>
+            </SidebarActions>
+          </SidebarPanel>
+        }
+      >
         {actionData && "error" in actionData ? (
           <Notification
             type="error"
@@ -280,73 +324,68 @@ export default function PriceItemDetail({
           />
         ) : null}
 
-        <Paper withBorder p="md" radius="md">
-          <Stack gap="md">
-            <Group gap="lg" wrap="wrap">
-              <Text size="sm">
-                <Text span c="dimmed">
-                  Цена:{" "}
-                </Text>
-                {item.priceLabel} / {item.unit}
-              </Text>
-              <Text size="sm">
-                <Text span c="dimmed">
-                  Себестоимость:{" "}
-                </Text>
-                {item.costLabel}
-              </Text>
-            </Group>
-            <PriceItemForm
-              action={"/price-list/" + item.id}
-              intent="save"
-              values={{
-                kind: item.kind,
-                name: item.name,
-                unit: item.unit,
-                price: item.priceInput,
-                cost: item.costInput,
-                category: item.category,
-                sku: item.sku ?? "",
-                supplier: item.supplier ?? "",
-              }}
-              categories={categories}
-              submitLabel="Сохранить изменения"
-            />
-          </Stack>
-        </Paper>
+        <DataPanel
+          title="Параметры позиции"
+          description="Название, единица, цена и себестоимость."
+        >
+          <PriceItemForm
+            action={"/price-list/" + item.id}
+            intent="save"
+            values={{
+              kind: item.kind,
+              name: item.name,
+              unit: item.unit,
+              price: item.priceInput,
+              cost: item.costInput,
+              category: item.category,
+              sku: item.sku ?? "",
+              supplier: item.supplier ?? "",
+            }}
+            categories={categories}
+            submitLabel="Сохранить изменения"
+          />
+        </DataPanel>
 
         {item.kind === "work" ? (
-          <Paper withBorder p="md" radius="md" id="materials">
-            <Stack gap="md">
-              <Stack gap={2}>
-                <Title order={2} size="h5">
-                  Материалы работы
-                </Title>
-                <Text size="sm" c="dimmed">
-                  Норма — сколько материала нужно на единицу работы. При вставке
-                  работы в смету материалы добавятся вместе с ней.
-                </Text>
-              </Stack>
-
+          <Box id="materials">
+            <DataPanel
+              title="Материалы работы"
+              description="Норма — сколько материала нужно на единицу работы. При вставке работы в смету материалы добавятся вместе с ней."
+            >
               {materials.length === 0 ? (
-                <Text size="sm" c="dimmed">
-                  К работе пока не привязано ни одного материала.
-                </Text>
+                <EmptyState
+                  icon={<IconBox size={22} stroke={1.75} />}
+                  title="Материалы не привязаны"
+                  description="К работе пока не привязано ни одного материала."
+                />
               ) : (
-                <Stack gap="xs">
-                  {materials.map((material) => (
-                    <Paper key={material.id} withBorder p="sm" radius="sm">
+                <Stack gap={0}>
+                  {materials.map((material, index) => (
+                    <Box key={material.id}>
+                      {index === 0 ? null : <Divider />}
                       <Group
                         justify="space-between"
                         align="flex-start"
                         wrap="wrap"
                         gap="sm"
+                        py="sm"
                       >
-                        <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
-                          <Text fw={600} style={{ overflowWrap: "anywhere" }}>
+                        <Stack
+                          gap={2}
+                          style={{ flex: "1 1 220px", minWidth: 0 }}
+                        >
+                          <Text
+                            size="sm"
+                            fw={600}
+                            style={{ overflowWrap: "anywhere" }}
+                          >
                             {material.name}
                           </Text>
-                          <Text size="sm" c="dimmed">
+                          <Text
+                            size="sm"
+                            c="dimmed"
+                            style={{ overflowWrap: "anywhere" }}
+                          >
                             Норма {material.normInput} {material.unit} на ед.
                             {material.wasteLabel
                               ? " · отходы " + material.wasteLabel
@@ -371,15 +410,15 @@ export default function PriceItemDetail({
                           />
                           <Button
                             type="submit"
+                            size="sm"
                             variant="subtle"
                             color="red"
-                            style={{ minHeight: 44 }}
                           >
                             Убрать материал
                           </Button>
                         </Form>
                       </Group>
-                    </Paper>
+                    </Box>
                   ))}
                 </Stack>
               )}
@@ -388,7 +427,13 @@ export default function PriceItemDetail({
                 <Text size="sm" c="dimmed">
                   Сначала добавьте материал в прайс-лист, затем привяжите его к
                   работе.{" "}
-                  <Link to="/price-list/new?kind=material">Новый материал</Link>
+                  <Anchor
+                    component={Link}
+                    to="/price-list/new?kind=material"
+                    size="sm"
+                  >
+                    Новый материал
+                  </Anchor>
                 </Text>
               ) : (
                 <Form method="post">
@@ -397,48 +442,46 @@ export default function PriceItemDetail({
                     <NativeSelect
                       label="Материал"
                       name="materialPriceItemId"
+                      size="sm"
                       data={materialOptions.map((material) => ({
                         value: material.id,
                         label: material.label,
                       }))}
-                      styles={{ input: { minHeight: 44 } }}
                       required
                     />
-                    <Group grow align="flex-end" gap="sm" wrap="wrap">
+                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
                       <TextInput
                         label="Норма на единицу"
                         name="norm"
+                        size="sm"
                         inputMode="decimal"
                         defaultValue="1"
-                        styles={{ input: { minHeight: 44 } }}
                         required
                       />
                       <TextInput
                         label="Отходы, %"
                         name="waste"
+                        size="sm"
                         inputMode="decimal"
                         defaultValue="0"
-                        styles={{ input: { minHeight: 44 } }}
                       />
-                    </Group>
-                    <Group grow align="flex-end" gap="sm" wrap="wrap">
                       <TextInput
                         label="Закупочная цена, ₽"
                         name="cost"
+                        size="sm"
                         inputMode="decimal"
                         placeholder="Как в прайсе"
-                        styles={{ input: { minHeight: 44 } }}
                       />
                       <TextInput
                         label="Поставщик (необязательно)"
                         name="supplier"
+                        size="sm"
                         placeholder="Как в прайсе"
-                        styles={{ input: { minHeight: 44 } }}
                       />
-                    </Group>
+                    </SimpleGrid>
                     <Button
                       type="submit"
-                      style={{ minHeight: 44 }}
+                      size="sm"
                       w={{ base: "100%", sm: "auto" }}
                     >
                       Добавить материал
@@ -446,43 +489,43 @@ export default function PriceItemDetail({
                   </Stack>
                 </Form>
               )}
-            </Stack>
-          </Paper>
+            </DataPanel>
+          </Box>
         ) : null}
 
-        <Paper withBorder p="md" radius="md" id="usage">
-          <Stack gap="sm">
-            <Title order={2} size="h5">
-              Где используется
-            </Title>
+        <Box id="usage">
+          <DataPanel title="Где используется">
             {usage.length === 0 ? (
-              <Text size="sm" c="dimmed">
-                Эта позиция пока не вставлена ни в одну смету. Изменение цены
-                здесь не затронет уже созданные сметы.
-              </Text>
+              <EmptyState
+                icon={<IconFileText size={22} stroke={1.75} />}
+                title="Пока не используется"
+                description="Эта позиция пока не вставлена ни в одну смету. Изменение цены здесь не затронет уже созданные сметы."
+              />
             ) : (
-              <Stack gap="xs">
+              <Stack gap={0}>
                 {usage.map((entry, index) => (
-                  <Paper
-                    key={entry.estimateId + ":" + index}
-                    withBorder
-                    p="sm"
-                    radius="sm"
-                  >
-                    <Stack gap={2}>
+                  <Box key={entry.estimateId + ":" + index}>
+                    {index === 0 ? null : <Divider />}
+                    <Stack gap={2} py="sm">
                       <Anchor
                         component={Link}
                         to={"/estimates/" + entry.estimateId}
+                        size="sm"
                         fw={600}
+                        style={{ overflowWrap: "anywhere" }}
                       >
                         {entry.estimateTitle}
                       </Anchor>
-                      <Text size="sm" c="dimmed">
+                      <Text
+                        size="sm"
+                        c="dimmed"
+                        style={{ overflowWrap: "anywhere" }}
+                      >
                         {entry.sectionTitle} · {entry.itemName} ·{" "}
                         {entry.quantityLabel} {entry.unit}
                       </Text>
                     </Stack>
-                  </Paper>
+                  </Box>
                 ))}
               </Stack>
             )}
@@ -490,9 +533,9 @@ export default function PriceItemDetail({
               Сметы хранят собственные название, единицу и цену. Правка прайса
               не переписывает отправленные документы.
             </Text>
-          </Stack>
-        </Paper>
-      </Stack>
-    </Container>
+          </DataPanel>
+        </Box>
+      </PageGrid>
+    </PageShell>
   );
 }

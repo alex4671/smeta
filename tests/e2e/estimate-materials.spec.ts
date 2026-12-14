@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { fillInlineField, inlineField } from "./helpers";
 import { signUpOnPlan } from "./plan-helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
@@ -60,9 +61,7 @@ async function createBathroomEstimate(page: Page): Promise<string> {
     .getByLabel("Название нового раздела", { exact: true })
     .fill("Санузел");
   await page.getByRole("button", { name: "Добавить раздел" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Раздел", exact: true }),
-  ).toHaveValue("Санузел");
+  await expect(inlineField(page, "Раздел")).toHaveText("Санузел");
 
   return estimateUrl;
 }
@@ -110,18 +109,17 @@ test("a bathroom estimate carries materials, cost and margin, and hides one from
   await page.getByLabel("Поиск по прайсу", { exact: true }).fill("плитк");
   await page.getByRole("button", { name: "Вставить Укладка плитки" }).click();
 
-  await expect(
-    page.getByRole("textbox", { name: "Название", exact: true }).first(),
-  ).toHaveValue("Укладка плитки");
-  await expect(
-    page.getByRole("textbox", { name: "Название", exact: true }).nth(1),
-  ).toHaveValue("Керамогранит");
+  await expect(inlineField(page, "Название", { index: 0 })).toHaveText(
+    "Укладка плитки",
+  );
+  await expect(inlineField(page, "Название", { index: 1 })).toHaveText(
+    "Керамогранит",
+  );
   await expect(page.getByLabel("Количество материала")).toHaveValue("1,155");
 
   // 10 m² of work: the material becomes 10 x 1.05 x 1.10 = 11.55 m².
-  await page.getByLabel("Количество", { exact: true }).fill("10");
   const quantitySaved = waitForSave(page, estimateUrl);
-  await page.getByLabel("Количество", { exact: true }).blur();
+  await fillInlineField(page, "Количество", "10");
   await quantitySaved;
 
   await expect(page.getByLabel("Количество материала")).toHaveValue("11,55");
@@ -131,8 +129,8 @@ test("a bathroom estimate carries materials, cost and margin, and hides one from
   await expect(
     page.getByText("25 395 ₽", { exact: true }).first(),
   ).toBeVisible();
-  await expect(page.getByText("13 775 ₽", { exact: true })).toBeVisible();
-  await expect(page.getByText("11 620 ₽", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("estimate-plan-cost")).toHaveText("13 775 ₽");
+  await expect(page.getByTestId("estimate-margin")).toHaveText("11 620 ₽");
 
   // Create the customer's link while both lines are visible.
   await page.getByRole("button", { name: "Создать ссылку" }).click();
@@ -162,18 +160,21 @@ test("a bathroom estimate carries materials, cost and margin, and hides one from
   ).toBeLessThanOrEqual(1);
 
   // Hiding the material removes it from the client total but not from cost.
+  await page
+    .locator('summary[aria-label="Дополнительные поля позиции"]')
+    .last()
+    .click();
   const hide = page.getByRole("checkbox", { name: "Видно клиенту" });
-  await hide.uncheck();
   const hideSaved = waitForSave(page, estimateUrl);
-  await hide.blur();
+  await hide.uncheck();
   await hideSaved;
 
   await expect(page.getByText("Скрыто от клиента")).toBeVisible();
   await expect(
     page.getByText("15 000 ₽", { exact: true }).first(),
   ).toBeVisible();
-  await expect(page.getByText("13 775 ₽", { exact: true })).toBeVisible();
-  await expect(page.getByText("1 225 ₽", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("estimate-plan-cost")).toHaveText("13 775 ₽");
+  await expect(page.getByTestId("estimate-margin")).toHaveText("1 225 ₽");
 
   await guestPage.goto(sharePath, { waitUntil: "domcontentloaded" });
   await expect(guestPage.getByText("Укладка плитки")).toBeVisible();
@@ -189,5 +190,5 @@ test("a bathroom estimate carries materials, cost and margin, and hides one from
   await page.reload();
   await expect(page.getByLabel("Количество материала")).toHaveValue("11,55");
   await expect(page.getByText("Скрыто от клиента")).toBeVisible();
-  await expect(page.getByText("1 225 ₽", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("estimate-margin")).toHaveText("1 225 ₽");
 });

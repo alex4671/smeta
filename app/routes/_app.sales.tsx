@@ -5,21 +5,24 @@ import {
   Anchor,
   Badge,
   Button,
-  Container,
   Group,
   NativeSelect,
   Paper,
   Stack,
   Text,
   Textarea,
-  Title,
 } from "@mantine/core";
+import IconBell from "@tabler/icons-react/icons/IconBell";
 import { useState } from "react";
 import { data, Form, Link, useNavigation } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/_app.sales";
 import { Notification } from "../components/Notification";
+import { EmptyState } from "../components/layout/EmptyState";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { requireUser } from "../lib/auth/session.server";
 import { estimateStatusLabel } from "../lib/estimates/status";
 import { getFollowUpAiQuota, runFollowUpAi } from "../lib/sales/ai.server";
@@ -299,7 +302,7 @@ function FollowUpCard({
             <Button
               type="submit"
               variant="light"
-              size="xs"
+              size="sm"
               disabled={quotaRemaining <= 0}
             >
               Подготовить с ИИ
@@ -308,7 +311,7 @@ function FollowUpCard({
           <Button
             type="button"
             variant="default"
-            size="xs"
+            size="sm"
             onClick={copyMessage}
           >
             {copied ? "Скопировано" : "Скопировать текст"}
@@ -320,7 +323,7 @@ function FollowUpCard({
               target="_blank"
               rel="noreferrer"
               variant="default"
-              size="xs"
+              size="sm"
             >
               Открыть WhatsApp
             </Button>
@@ -332,7 +335,7 @@ function FollowUpCard({
               target="_blank"
               rel="noreferrer"
               variant="default"
-              size="xs"
+              size="sm"
             >
               Telegram
             </Button>
@@ -363,10 +366,12 @@ function FollowUpCard({
               minRows={3}
               maxRows={8}
               maxLength={1000}
+              size="sm"
             />
             <NativeSelect
               name="channel"
               label="Канал"
+              size="sm"
               value={channel}
               onChange={(event) =>
                 setChannel(event.currentTarget.value as FollowUpChannel)
@@ -384,7 +389,7 @@ function FollowUpCard({
               )}
             />
             <Group gap="sm" wrap="wrap">
-              <Button type="submit" loading={sending}>
+              <Button type="submit" size="sm" loading={sending}>
                 Отметить отправленным
               </Button>
               <Text size="xs" c="dimmed">
@@ -398,7 +403,7 @@ function FollowUpCard({
           <input type="hidden" name="intent" value="dismiss" />
           <input type="hidden" name="estimateId" value={item.estimateId} />
           <input type="hidden" name="requestId" value={item.requestId} />
-          <Button type="submit" variant="subtle" color="gray" size="xs">
+          <Button type="submit" variant="subtle" color="gray" size="sm">
             Не напоминать
           </Button>
         </Form>
@@ -417,19 +422,12 @@ export default function SalesFollowUps({
       : null;
 
   return (
-    <Container size="lg" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Stack gap={2}>
-          <Title order={1} size="h3">
-            Продажи
-          </Title>
-          <Text c="dimmed" size="sm">
-            Сметы, которые посмотрели, но пока не согласовали и не оплатили.
-            Текст можно поправить, скопировать или открыть в мессенджере. После
-            отправки отметьте её — следующее напоминание будет не раньше чем
-            через неделю.
-          </Text>
-        </Stack>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Продажи"
+          description="Сметы, которые посмотрели, но пока не согласовали и не оплатили. Текст можно поправить, скопировать или открыть в мессенджере. После отправки отметьте её — следующее напоминание будет не раньше чем через неделю."
+        />
 
         <Alert variant="light" color="gray">
           Сервис не отправляет сообщения заказчику автоматически. Вы сами
@@ -464,20 +462,18 @@ export default function SalesFollowUps({
         ) : null}
 
         {loaderData.items.length === 0 ? (
-          <Paper withBorder p="xl" radius="md">
-            <Stack gap="sm" align="flex-start">
-              <Text fw={500}>Сейчас напоминать не о чем.</Text>
-              <Text size="sm" c="dimmed">
-                Сюда попадут сметы, которые клиент открыл, но не согласовал и не
-                оплатил. Отклонённые и согласованные сметы не показываются.
-              </Text>
+          <EmptyState
+            icon={<IconBell size={22} stroke={1.75} />}
+            title="Сейчас напоминать не о чем."
+            description="Сюда попадут сметы, которые клиент открыл, но не согласовал и не оплатил. Отклонённые и согласованные сметы не показываются."
+            actions={
               <Button component={Link} to="/estimates" variant="default">
                 К сметам
               </Button>
-            </Stack>
-          </Paper>
+            }
+          />
         ) : (
-          <Stack gap="md">
+          <Stack gap="lg">
             {loaderData.items.map((item) => {
               const message =
                 generated && generated.estimateId === item.estimateId
@@ -495,7 +491,7 @@ export default function SalesFollowUps({
             })}
           </Stack>
         )}
-      </Stack>
-    </Container>
+      </PageGrid>
+    </PageShell>
   );
 }

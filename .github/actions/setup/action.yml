@@ -1,0 +1,121 @@
+name: Setup Bun + cached dependencies
+description: Checkout is done by the caller; this pins Bun, restores caches and optionally installs Chromium.
+
+inputs:
+  playwright:
+    description: Install/cache Chromium for E2E jobs
+    required: false
+    default: "false"
+  seed:
+    description: "base saves Bun + node_modules on main; playwright saves Chromium on main; none only restores"
+    required: false
+    default: "none"
+
+outputs:
+  warm:
+    description: True when every cache this job needs was an exact hit
+    value: ${{ steps.cache-state.outputs.warm }}
+
+runs:
+  using: composite
+  steps:
+    - name: Restore pinned Bun
+      id: bun-cache
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ~/.bun/bin
+          ~/.bun/installed
+        key: bun-${{ runner.os }}-${{ hashFiles('.bun-version') }}
+        restore-keys: |
+          bun-${{ runner.os }}-
+
+    - name: Install pinned Bun canary
+      shell: bash
+      run: bash scripts/ci/install-bun.sh
+
+    - name: Save pinned Bun
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.seed == 'base' && steps.bun-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          ~/.bun/bin
+          ~/.bun/installed
+        key: bun-${{ runner.os }}-${{ hashFiles('.bun-version') }}
+
+    - name: Use Node 24 runtime
+      shell: bash
+      run: |
+        if node --version 2>/dev/null | grep -q '^v24\.'; then
+          node --version
+          exit 0
+        fi
+        node_dir="$(ls -d /opt/hostedtoolcache/node/24.*/*/bin 2>/dev/null | sort -V | tail -1 || true)"
+        if [ -n "$node_dir" ] && [ -x "$node_dir/node" ]; then
+          echo "$node_dir" >> "$GITHUB_PATH"
+          "$node_dir/node" --version
+          exit 0
+        fi
+        echo "Node 24 is not available on this runner" >&2
+        exit 1
+
+    - name: Restore node_modules
+      id: node-modules
+      uses: actions/cache/restore@v6
+      with:
+        path: node_modules
+        key: node-modules-${{ runner.os }}-${{ hashFiles('bun.lock', 'package.json', '.bun-version') }}
+        restore-keys: |
+          node-modules-${{ runner.os }}-
+
+    - name: Install dependencies
+      shell: bash
+      run: bun install --frozen-lockfile --prefer-offline --no-progress
+
+    - name: Save node_modules on main
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.seed == 'base' && steps.node-modules.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: node_modules
+        key: node-modules-${{ runner.os }}-${{ hashFiles('bun.lock', 'package.json', '.bun-version') }}
+
+    - name: Restore Playwright browser
+      if: inputs.playwright == 'true'
+      id: playwright
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+        restore-keys: |
+          playwright-${{ runner.os }}-
+
+    - name: Install Playwright browser
+      if: inputs.playwright == 'true' && steps.playwright.outputs.cache-hit != 'true'
+      shell: bash
+      run: bun x playwright install --with-deps --only-shell chromium
+
+    - name: Save Playwright browser on main
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.seed == 'playwright' && steps.playwright.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+    - name: Record cache state
+      id: cache-state
+      shell: bash
+      env:
+        BUN_HIT: ${{ steps.bun-cache.outputs.cache-hit }}
+        MODULES_HIT: ${{ steps.node-modules.outputs.cache-hit }}
+        PLAYWRIGHT_HIT: ${{ steps.playwright.outputs.cache-hit }}
+        NEED_PLAYWRIGHT: ${{ inputs.playwright }}
+      run: |
+        echo "cache bun=$BUN_HIT modules=$MODULES_HIT playwright=$PLAYWRIGHT_HIT needed=$NEED_PLAYWRIGHT"
+        if [ "$BUN_HIT" = "true" ] && [ "$MODULES_HIT" = "true" ] && { [ "$NEED_PLAYWRIGHT" != "true" ] || [ "$PLAYWRIGHT_HIT" = "true" ]; }; then
+          echo "warm=true" >> "$GITHUB_OUTPUT"
+          echo "CI_CACHE_WARM=true" >> "$GITHUB_ENV"
+        else
+          echo "warm=false" >> "$GITHUB_OUTPUT"
+          echo "CI_CACHE_WARM=false" >> "$GITHUB_ENV"
+          echo "Cache warm-up run: setup/job budgets are recorded but skipped until main seeds the caches." >> "$GITHUB_STEP_SUMMARY"
+        fi

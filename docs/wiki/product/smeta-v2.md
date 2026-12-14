@@ -59,13 +59,13 @@
 - `10` клиенты и объекты — `f210a3b`;
 - `22` PWA, `23` демо, `44` изоляция e2e, `45` тестовая детерминированность — влиты ранее.
 
-На `f210a3b` полный `npm run verify` прошёл: 134 Playwright-теста,
+На `f210a3b` полный `bun run verify` прошёл: 134 Playwright-теста,
 typecheck, lint, format, unit и build. Миграции идут непрерывно
 `0016_living_gateway` (фото) → `0017_nostalgic_molly_hayes` (согласование) →
 `0018_price-packages` → `0019_clients-objects`.
 
 Процесс: integration-worktree на `feat/smeta-v2`, тикеты — в
-`npm run worktree:add`, мерж — только из integration-worktree. Main влит в
+`bun run worktree:add`, мерж — только из integration-worktree. Main влит в
 ветку 2026-12-03 коммитом `697a503`; оптимизации main (worktree:add, быстрый
 штамп, сброс e2e-БД) сохранены.
 
@@ -89,13 +89,13 @@ typecheck, lint, format, unit и build. Миграции идут непреры
 после мержа `18`.
 
 Проверки: `verify:fast` на `a577daf` и на ветках тикетов зелёный; полный
-`npm run verify` ещё не запускался на этой серии.
+`bun run verify` ещё не запускался на этой серии.
 
 ## 2026-12-04: программа закрыта, 45 из 45
 
 На `3edc155` все 45 тикетов имеют `Status: done` в
 [`.scratch/smeta-v2/issues/`](../../../.scratch/smeta-v2/issues/). Полный
-`npm run verify` на этом дереве прошёл: typecheck, lint, format, unit,
+`bun run verify` на этом дереве прошёл: typecheck, lint, format, unit,
 production-сборка и **176 Playwright-тестов**; штамп
 `.verify/last-run.json` валиден.
 
@@ -118,7 +118,7 @@ white-label и домен (`40`), ИИ-продажи (`41`), аналитика
 
 ### После мержа main
 
-После вливания main (оптимизации Vitest и `ssr.noExternal`) серверная сборка
+После вливания main (оптимизации Bun test и `ssr.noExternal`) серверная сборка
 PDF перестала находить `data.trie` и стандартные шрифты pdfkit. В
 `vite.config.ts` внешними оставлены `fontkit`, `pdfkit` и
 `unicode-properties`; `pretypecheck` удаляет `build/`, иначе TypeScript 7

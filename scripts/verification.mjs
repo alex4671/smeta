@@ -145,7 +145,7 @@ function gate(messagePath) {
     [
       "[verify-gate] commit blocked.",
       `  Reason: ${state.reason}.`,
-      "  Run:    npm run verify",
+      "  Run:    bun run verify",
       "  Or add a line to the commit message: Verification-Skip: <why>",
     ].join("\n"),
   );
@@ -178,10 +178,10 @@ function stampValid() {
 }
 
 /**
- * Exit 0 when `npm run verify:fast` already passed on this exact tree. This is
+ * Exit 0 when `bun run verify:fast` already passed on this exact tree. This is
  * not the full gate: it only lets the pre-commit hook skip repeating the fast
  * checks the agent just ran. The commit trailer still says `Verified: none`
- * until a full `npm run verify` covers the tree.
+ * until a full `bun run verify` covers the tree.
  */
 function fastStampValid() {
   const stamp = readJson(FAST_STAMP_PATH, null);

@@ -1,21 +1,25 @@
 import {
   Button,
-  Container,
   Group,
   Image,
-  Paper,
   Select,
+  SimpleGrid,
   Stack,
   Text,
   Textarea,
   TextInput,
-  Title,
 } from "@mantine/core";
+import IconUser from "@tabler/icons-react/icons/IconUser";
 import { data, Form, Link, useNavigation } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/_app.profile";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { EmptyState } from "../components/layout/EmptyState";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { requireUser } from "../lib/auth/session.server";
 import { getEntitlements } from "../lib/billing/entitlement.server";
 import { parseProfileInput } from "../lib/profile/inputs";
@@ -191,52 +195,35 @@ export default function Profile({
     "submitting";
 
   return (
-    <Container size="md" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Stack gap={2}>
-          <Title order={1} size="h3">
-            Профиль исполнителя
-          </Title>
-          <Text c="dimmed" size="sm">
-            Эти данные попадут в PDF: название, контакты и логотип.
-          </Text>
-        </Stack>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Профиль исполнителя"
+          description="Эти данные попадут в PDF: название, контакты и логотип."
+        />
 
-        <Paper withBorder p="md" radius="md">
-          <Group justify="space-between" align="center" wrap="wrap" gap="md">
-            <Stack gap={2}>
-              <Title order={2} size="h5">
-                Бренд и домен
-              </Title>
-              <Text size="sm" c="dimmed">
-                {whiteLabel
-                  ? "White-label: своё название, цвет, логотип и домен для клиентских страниц и PDF."
-                  : "White-label и свой домен доступны на тарифе «Бизнес»."}
-              </Text>
-            </Stack>
-            <Button
-              component={Link}
-              to="/branding"
-              variant="default"
-              style={{ minHeight: 44 }}
-            >
+        <DataPanel
+          title="Бренд и домен"
+          description={
+            whiteLabel
+              ? "White-label: своё название, цвет, логотип и домен для клиентских страниц и PDF."
+              : "White-label и свой домен доступны на тарифе «Бизнес»."
+          }
+          actions={
+            <Button component={Link} to="/branding" variant="default" size="sm">
               Настроить бренд
             </Button>
-          </Group>
-        </Paper>
+          }
+        >
+          {null}
+        </DataPanel>
 
         {!profile ? (
-          <Paper withBorder p="lg" radius="md">
-            <Stack gap="xs">
-              <Title order={2} size="h5">
-                Профиль пока не заполнен
-              </Title>
-              <Text size="sm" c="dimmed">
-                Укажите название и телефон — они появятся в PDF и на публичной
-                странице для заказчика.
-              </Text>
-            </Stack>
-          </Paper>
+          <EmptyState
+            icon={<IconUser size={22} stroke={1.75} />}
+            title="Профиль пока не заполнен"
+            description="Укажите название и телефон — они появятся в PDF и на публичной странице для заказчика."
+          />
         ) : null}
 
         {actionData && "ok" in actionData ? (
@@ -255,122 +242,125 @@ export default function Profile({
           />
         ) : null}
 
-        <Paper withBorder p="md" radius="md">
-          <Form method="post">
-            <Stack gap="md">
-              <input type="hidden" name="intent" value="save-profile" />
-              <Title order={2} size="h5">
-                Контакты
-              </Title>
-              <TextInput
-                name="displayName"
-                label="Название исполнителя"
-                placeholder="Бригада Ивана"
-                defaultValue={profile?.displayName ?? ""}
-                maxLength={200}
-                required
-              />
-              <TextInput
-                name="phone"
-                label="Телефон"
-                placeholder="+7 900 000-00-00"
-                defaultValue={profile?.phone ?? ""}
-                maxLength={40}
-              />
-              <TextInput
-                name="email"
-                label="Электронная почта"
-                placeholder="master@example.com"
-                defaultValue={profile?.email ?? ""}
-                maxLength={200}
-              />
-              <Textarea
-                name="address"
-                label="Адрес"
-                placeholder="Город, улица, дом"
-                defaultValue={profile?.address ?? ""}
-                maxLength={300}
-                autosize
-                minRows={2}
-              />
-              <Select
-                name="region"
-                label="Регион"
-                description="Нужен для участия в публичном индексе цен. Без региона ваши цены не агрегируются."
-                placeholder="Не участвовать в индексе"
-                data={regions.map((region) => ({
-                  value: region.code,
-                  label: region.name,
-                }))}
-                defaultValue={profile?.region ?? null}
-                searchable
-                clearable
-                nothingFoundMessage="Регион не найден"
-              />
-
-              <Title order={2} size="h5" mt="xs">
-                Реквизиты
-              </Title>
-              <Text size="sm" c="dimmed">
-                ИНН, ОГРН и банковские реквизиты попадут на страницу условий
-                PDF. Пустые поля не печатаются.
-              </Text>
-              {REQUISITE_FIELDS.map((field) => (
+        <Form method="post">
+          <input type="hidden" name="intent" value="save-profile" />
+          <Stack gap="lg">
+            <DataPanel title="Контакты">
+              <Stack gap="sm">
                 <TextInput
-                  key={field.field}
-                  name={field.field}
-                  label={field.label}
-                  placeholder={field.placeholder}
-                  defaultValue={profile?.[field.field] ?? ""}
-                  maxLength={field.max}
+                  size="sm"
+                  name="displayName"
+                  label="Название исполнителя"
+                  placeholder="Бригада Ивана"
+                  defaultValue={profile?.displayName ?? ""}
+                  maxLength={200}
+                  required
                 />
-              ))}
-
-              <Title order={2} size="h5" mt="xs">
-                Условия
-              </Title>
-              <Text size="sm" c="dimmed">
-                Эти формулировки войдут во вторую страницу PDF. В смете их можно
-                переопределить.
-              </Text>
-              {TERM_FIELDS.map((field) => (
+                <TextInput
+                  size="sm"
+                  name="phone"
+                  label="Телефон"
+                  placeholder="+7 900 000-00-00"
+                  defaultValue={profile?.phone ?? ""}
+                  maxLength={40}
+                />
+                <TextInput
+                  size="sm"
+                  name="email"
+                  label="Электронная почта"
+                  placeholder="master@example.com"
+                  defaultValue={profile?.email ?? ""}
+                  maxLength={200}
+                />
                 <Textarea
-                  key={field.field}
-                  name={field.field}
-                  label={field.label}
-                  placeholder={field.placeholder}
-                  defaultValue={profile?.[field.field] ?? ""}
-                  maxLength={field.max}
+                  size="sm"
+                  name="address"
+                  label="Адрес"
+                  placeholder="Город, улица, дом"
+                  defaultValue={profile?.address ?? ""}
+                  maxLength={300}
                   autosize
                   minRows={2}
                 />
-              ))}
-              <Group justify="flex-end">
-                <Button
-                  type="submit"
-                  loading={submitting("save-profile")}
-                  style={{ minHeight: 44 }}
-                >
-                  Сохранить профиль
-                </Button>
-              </Group>
-            </Stack>
-          </Form>
-        </Paper>
+                <Select
+                  size="sm"
+                  name="region"
+                  label="Регион"
+                  description="Нужен для участия в публичном индексе цен. Без региона ваши цены не агрегируются."
+                  placeholder="Не участвовать в индексе"
+                  data={regions.map((region) => ({
+                    value: region.code,
+                    label: region.name,
+                  }))}
+                  defaultValue={profile?.region ?? null}
+                  searchable
+                  clearable
+                  nothingFoundMessage="Регион не найден"
+                />
+              </Stack>
+            </DataPanel>
 
-        <Paper withBorder p="md" radius="md">
+            <DataPanel
+              title="Реквизиты"
+              description="ИНН, ОГРН и банковские реквизиты попадут на страницу условий PDF. Пустые поля не печатаются."
+            >
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                {REQUISITE_FIELDS.map((field) => (
+                  <TextInput
+                    key={field.field}
+                    size="sm"
+                    name={field.field}
+                    label={field.label}
+                    placeholder={field.placeholder}
+                    defaultValue={profile?.[field.field] ?? ""}
+                    maxLength={field.max}
+                  />
+                ))}
+              </SimpleGrid>
+            </DataPanel>
+
+            <DataPanel
+              title="Условия"
+              description="Эти формулировки войдут во вторую страницу PDF. В смете их можно переопределить."
+            >
+              <Stack gap="sm">
+                {TERM_FIELDS.map((field) => (
+                  <Textarea
+                    key={field.field}
+                    size="sm"
+                    name={field.field}
+                    label={field.label}
+                    placeholder={field.placeholder}
+                    defaultValue={profile?.[field.field] ?? ""}
+                    maxLength={field.max}
+                    autosize
+                    minRows={2}
+                  />
+                ))}
+                <Group justify="flex-end">
+                  <Button
+                    type="submit"
+                    size="sm"
+                    loading={submitting("save-profile")}
+                  >
+                    Сохранить профиль
+                  </Button>
+                </Group>
+              </Stack>
+            </DataPanel>
+          </Stack>
+        </Form>
+
+        <DataPanel
+          title="Логотип"
+          description={
+            "PNG или JPEG до " +
+            logoMaxKb +
+            " КБ. Логотип хранится в базе и появляется в PDF и на публичной странице" +
+            (pro ? "." : " на платном тарифе.")
+          }
+        >
           <Stack gap="md">
-            <Stack gap={2}>
-              <Title order={2} size="h5">
-                Логотип
-              </Title>
-              <Text size="sm" c="dimmed">
-                PNG или JPEG до {logoMaxKb} КБ. Логотип хранится в базе и
-                появляется в PDF и на публичной странице
-                {pro ? "." : " на платном тарифе."}
-              </Text>
-            </Stack>
-
             {profile?.logoDataUrl ? (
               <Group gap="md" align="flex-start" wrap="wrap">
                 <Image
@@ -386,8 +376,8 @@ export default function Profile({
                     type="submit"
                     variant="light"
                     color="red"
+                    size="sm"
                     loading={submitting("delete-logo")}
-                    style={{ minHeight: 44 }}
                   >
                     Удалить логотип
                   </Button>
@@ -416,8 +406,8 @@ export default function Profile({
                   <Button
                     type="submit"
                     variant="default"
+                    size="sm"
                     loading={submitting("upload-logo")}
-                    style={{ minHeight: 44 }}
                   >
                     Загрузить логотип
                   </Button>
@@ -425,20 +415,17 @@ export default function Profile({
               </Stack>
             </Form>
           </Stack>
-        </Paper>
+        </DataPanel>
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel
+          title="Подпись и печать"
+          description={
+            "PNG или JPEG до " +
+            logoMaxKb +
+            " КБ. Картинки появятся на последней странице PDF рядом с реквизитами."
+          }
+        >
           <Stack gap="lg">
-            <Stack gap={2}>
-              <Title order={2} size="h5">
-                Подпись и печать
-              </Title>
-              <Text size="sm" c="dimmed">
-                PNG или JPEG до {logoMaxKb} КБ. Картинки появятся на последней
-                странице PDF рядом с реквизитами.
-              </Text>
-            </Stack>
-
             <Stack gap="sm">
               <Text fw={500}>Подпись</Text>
               {profile?.signatureDataUrl ? (
@@ -460,8 +447,8 @@ export default function Profile({
                       type="submit"
                       variant="light"
                       color="red"
+                      size="sm"
                       loading={submitting("delete-signature")}
-                      style={{ minHeight: 44 }}
                     >
                       Удалить подпись
                     </Button>
@@ -494,8 +481,8 @@ export default function Profile({
                     <Button
                       type="submit"
                       variant="default"
+                      size="sm"
                       loading={submitting("upload-signature")}
-                      style={{ minHeight: 44 }}
                     >
                       Загрузить подпись
                     </Button>
@@ -521,8 +508,8 @@ export default function Profile({
                       type="submit"
                       variant="light"
                       color="red"
+                      size="sm"
                       loading={submitting("delete-stamp")}
-                      style={{ minHeight: 44 }}
                     >
                       Удалить печать
                     </Button>
@@ -555,8 +542,8 @@ export default function Profile({
                     <Button
                       type="submit"
                       variant="default"
+                      size="sm"
                       loading={submitting("upload-stamp")}
-                      style={{ minHeight: 44 }}
                     >
                       Загрузить печать
                     </Button>
@@ -565,8 +552,8 @@ export default function Profile({
               </Form>
             </Stack>
           </Stack>
-        </Paper>
-      </Stack>
-    </Container>
+        </DataPanel>
+      </PageGrid>
+    </PageShell>
   );
 }

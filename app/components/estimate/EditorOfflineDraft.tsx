@@ -72,6 +72,12 @@ export type DraftConflict = {
 
 type SyncOutcome = "saved" | "conflict" | "failed";
 
+type UndoRestore = {
+  key: string;
+  values: DraftFieldValues;
+  revision: number;
+};
+
 type EditorOfflineDraftValue = {
   online: boolean;
   syncing: boolean;
@@ -87,6 +93,12 @@ const EditorOfflineDraftContext = createContext<EditorOfflineDraftValue | null>(
   null,
 );
 
+/**
+ * A separate context so a row can follow undo without subscribing to the
+ * draft banner's state changes on the first keystroke.
+ */
+const UndoRestoreContext = createContext<UndoRestore | null>(null);
+
 export function useEditorOfflineDraft(): EditorOfflineDraftValue {
   const value = useContext(EditorOfflineDraftContext);
 
@@ -95,6 +107,10 @@ export function useEditorOfflineDraft(): EditorOfflineDraftValue {
   }
 
   return value;
+}
+
+export function useUndoRestore(): UndoRestore | null {
+  return useContext(UndoRestoreContext);
 }
 
 function kindForKey(key: string): DraftKind {
@@ -312,6 +328,7 @@ export function EditorOfflineDraftProvider({
   const [conflicts, setConflicts] = useState<DraftConflict[]>([]);
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const undoStackRef = useRef<UndoEntry[]>([]);
+  const [undoRestore, setUndoRestore] = useState<UndoRestore | null>(null);
   const hydratedForRef = useRef<string | null>(null);
   const [hasDraft, setHasDraft] = useState(false);
 
@@ -652,6 +669,11 @@ export function EditorOfflineDraftProvider({
     setFormValues(entry.form, entry.values, true);
     undoingRef.current = false;
     sessionRef.current = null;
+    setUndoRestore((current) => ({
+      key: entry.key,
+      values: entry.values,
+      revision: (current?.revision ?? 0) + 1,
+    }));
   }, []);
 
   const applyConflicts = useCallback(() => {
@@ -694,7 +716,9 @@ export function EditorOfflineDraftProvider({
 
   return (
     <EditorOfflineDraftContext.Provider value={value}>
-      {children}
+      <UndoRestoreContext.Provider value={undoRestore}>
+        {children}
+      </UndoRestoreContext.Provider>
     </EditorOfflineDraftContext.Provider>
   );
 }

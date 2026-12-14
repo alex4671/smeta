@@ -45,7 +45,7 @@ Workflow: `.github/workflows/build-image.yml`.
 | `UPLOAD_DIR`              | `./data/uploads`                  |
 | `BETTER_AUTH_URL`         | `https://smeta.kulchenko.space`   |
 | `PUBLIC_ORIGIN`           | `https://smeta.kulchenko.space`   |
-| `BETTER_AUTH_SECRET`      | 64 hex, `npm run auth:secret`     |
+| `BETTER_AUTH_SECRET`      | 64 hex, `bun run auth:secret`     |
 | `AUTH_TRUSTED_PROXY_HOPS` | `1`                               |
 | `TRUST_PROXY`             | `1` для вебхука ЮKassa за Traefik |
 
@@ -103,7 +103,7 @@ curl -fsS -o /dev/null -w "%{http_code}\n" https://smeta.kulchenko.space/
 
 ## Dokploy MCP
 
-Проект подключает официальный сервер `@dokploy/mcp` (stdio, `npx -y`).
+Проект подключает официальный сервер `@dokploy/mcp` (stdio, `bun x -y`).
 Конфигурация лежит в `.opencode/opencode.json` и исключена из git через
 `.git/info/exclude`: файл содержит `DOKPLOY_API_KEY`, его нельзя коммитить.
 

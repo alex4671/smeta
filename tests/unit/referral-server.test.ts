@@ -30,7 +30,7 @@ async function seedSubscription(
   userId: string,
   overrides: Partial<typeof billingSchema.subscription.$inferInsert> = {},
 ) {
-  const now = new Date();
+  const now = NOW;
   const id = randomUUID();
 
   await db.insert(billingSchema.subscription).values({

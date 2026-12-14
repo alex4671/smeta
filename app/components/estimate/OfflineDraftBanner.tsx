@@ -22,19 +22,10 @@ export function OfflineDraftBanner() {
             </Text>
           </Stack>
           <Group gap="sm" wrap="wrap">
-            <Button
-              type="button"
-              onClick={applyConflicts}
-              style={{ minHeight: 44 }}
-            >
+            <Button type="button" onClick={applyConflicts}>
               Применить мой черновик
             </Button>
-            <Button
-              type="button"
-              variant="default"
-              onClick={discardConflicts}
-              style={{ minHeight: 44 }}
-            >
+            <Button type="button" variant="default" onClick={discardConflicts}>
               Оставить версию с сервера
             </Button>
           </Group>

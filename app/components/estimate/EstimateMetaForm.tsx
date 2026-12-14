@@ -19,8 +19,6 @@ import { useAutosave } from "../../hooks/useAutosave";
 import { Notification } from "../Notification";
 import { SaveStatus } from "./SaveStatus";
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 export type EstimateMetaValues = {
   title: string;
   number: string | null;
@@ -72,7 +70,14 @@ export function EstimateMetaForm({
   const fetcher = useFetcher<EditorActionData>();
   const clientFetcher = useFetcher<EditorActionData>();
   const objectFetcher = useFetcher<EditorActionData>();
-  const autosave = useAutosave(fetcher);
+  const {
+    dirtyRef: autosaveDirtyRef,
+    formRef: autosaveFormRef,
+    markDirty: autosaveMarkDirty,
+    saving: autosaveSaving,
+    schedule: autosaveSchedule,
+    submitNow: autosaveSubmitNow,
+  } = useAutosave(fetcher);
   const error = fetcher.data?.error;
   const linkKey =
     (estimate.clientId ?? "none") + "-" + (estimate.objectId ?? "none");
@@ -86,11 +91,11 @@ export function EstimateMetaForm({
   }
 
   const change = () => {
-    autosave.markDirty();
-    autosave.schedule();
+    autosaveMarkDirty();
+    autosaveSchedule();
   };
   const blur = () => {
-    if (autosave.dirtyRef.current) autosave.submitNow();
+    if (autosaveDirtyRef.current) autosaveSubmitNow();
   };
 
   return (
@@ -119,13 +124,13 @@ export function EstimateMetaForm({
 
         <form
           key={linkKey}
-          ref={autosave.formRef}
+          ref={autosaveFormRef}
           method="post"
           action={action}
           data-draft-key="meta"
           onSubmit={(event) => {
             event.preventDefault();
-            autosave.submitNow();
+            autosaveSubmitNow();
           }}
         >
           <Stack gap="md">
@@ -135,7 +140,6 @@ export function EstimateMetaForm({
               defaultValue={estimate.title}
               onChange={change}
               onBlur={blur}
-              styles={TOUCH_INPUT}
               required
             />
 
@@ -146,7 +150,6 @@ export function EstimateMetaForm({
                 defaultValue={estimate.clientId ?? ""}
                 onChange={change}
                 onBlur={blur}
-                styles={TOUCH_INPUT}
                 data={[
                   { value: "", label: "Не выбран" },
                   ...clients.map((entry) => ({
@@ -164,7 +167,6 @@ export function EstimateMetaForm({
                 defaultValue={estimate.objectId ?? ""}
                 onChange={change}
                 onBlur={blur}
-                styles={TOUCH_INPUT}
                 data={[
                   { value: "", label: "Не выбран" },
                   ...objects.map((entry) => ({
@@ -205,7 +207,6 @@ export function EstimateMetaForm({
                 defaultValue={estimate.number ?? ""}
                 onChange={change}
                 onBlur={blur}
-                styles={TOUCH_INPUT}
                 placeholder="12/2026"
               />
               <TextInput
@@ -215,7 +216,6 @@ export function EstimateMetaForm({
                 defaultValue={estimate.documentDateInput}
                 onChange={change}
                 onBlur={blur}
-                styles={TOUCH_INPUT}
               />
               <TextInput
                 label="Действует до"
@@ -224,7 +224,6 @@ export function EstimateMetaForm({
                 defaultValue={estimate.validUntilInput}
                 onChange={change}
                 onBlur={blur}
-                styles={TOUCH_INPUT}
               />
               <TextInput
                 label="Заказчик"
@@ -232,7 +231,6 @@ export function EstimateMetaForm({
                 defaultValue={estimate.clientName ?? ""}
                 onChange={change}
                 onBlur={blur}
-                styles={TOUCH_INPUT}
                 placeholder="Имя или организация"
               />
               <TextInput
@@ -243,7 +241,6 @@ export function EstimateMetaForm({
                 defaultValue={estimate.clientPhone ?? ""}
                 onChange={change}
                 onBlur={blur}
-                styles={TOUCH_INPUT}
                 placeholder="+7 900 000-00-00"
               />
               <TextInput
@@ -252,7 +249,6 @@ export function EstimateMetaForm({
                 defaultValue={estimate.objectName ?? ""}
                 onChange={change}
                 onBlur={blur}
-                styles={TOUCH_INPUT}
                 placeholder="Квартира, офис, дом"
               />
             </SimpleGrid>
@@ -263,7 +259,6 @@ export function EstimateMetaForm({
               defaultValue={estimate.address ?? ""}
               onChange={change}
               onBlur={blur}
-              styles={TOUCH_INPUT}
             />
 
             <Textarea
@@ -275,7 +270,6 @@ export function EstimateMetaForm({
               autosize
               minRows={2}
               maxRows={6}
-              styles={{ input: { minHeight: 44 } }}
               placeholder="Условия, сроки, что входит в цену"
             />
 
@@ -290,7 +284,7 @@ export function EstimateMetaForm({
               <Button type="submit" variant="default" className="no-js-only">
                 Сохранить реквизиты
               </Button>
-              <SaveStatus saving={autosave.saving} error={error} />
+              <SaveStatus saving={autosaveSaving} error={error} />
             </Stack>
           </Stack>
         </form>
@@ -309,7 +303,6 @@ export function EstimateMetaForm({
                   label="Имя нового клиента"
                   name="name"
                   required
-                  styles={TOUCH_INPUT}
                   placeholder="Имя или организация"
                 />
                 <TextInput
@@ -317,14 +310,13 @@ export function EstimateMetaForm({
                   name="phone"
                   type="tel"
                   inputMode="tel"
-                  styles={TOUCH_INPUT}
                   placeholder="+7 900 000-00-00"
                 />
                 <Button
                   type="submit"
                   variant="default"
                   loading={clientFetcher.state !== "idle"}
-                  style={{ minHeight: 44, alignSelf: "flex-start" }}
+                  style={{ alignSelf: "flex-start" }}
                 >
                   Создать клиента
                 </Button>
@@ -364,20 +356,18 @@ export function EstimateMetaForm({
                   label="Название нового объекта"
                   name="name"
                   required
-                  styles={TOUCH_INPUT}
                   placeholder="Квартира, офис, дом"
                 />
                 <TextInput
                   label="Адрес нового объекта"
                   name="address"
-                  styles={TOUCH_INPUT}
                   placeholder="Улица, дом, квартира"
                 />
                 <Button
                   type="submit"
                   variant="default"
                   loading={objectFetcher.state !== "idle"}
-                  style={{ minHeight: 44, alignSelf: "flex-start" }}
+                  style={{ alignSelf: "flex-start" }}
                 >
                   Создать объект
                 </Button>

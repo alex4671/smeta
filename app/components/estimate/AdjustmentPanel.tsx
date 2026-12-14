@@ -16,15 +16,13 @@ import type { EditorActionData } from "../../lib/estimates/editor-types";
 import type { AdjustmentKind } from "../../lib/estimates/totals";
 import { formatPercentBp, parsePercentBp } from "../../lib/utils/percent";
 import { Notification } from "../Notification";
+import { useDraftActions } from "./EstimateDrafts";
 import { SaveStatus } from "./SaveStatus";
-
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
 
 type AdjustmentPanelProps = {
   action: string;
   kind: AdjustmentKind;
   basisPoints: number;
-  onDraftChange: (kind: AdjustmentKind, basisPoints: number) => void;
 };
 
 /** The one document-level discount or markup, saved like every other block. */
@@ -32,10 +30,17 @@ export function AdjustmentPanel({
   action,
   kind: initialKind,
   basisPoints: initialBasisPoints,
-  onDraftChange,
 }: AdjustmentPanelProps) {
   const fetcher = useFetcher<EditorActionData>();
-  const autosave = useAutosave(fetcher);
+  const {
+    dirtyRef: autosaveDirtyRef,
+    formRef: autosaveFormRef,
+    markDirty: autosaveMarkDirty,
+    saving: autosaveSaving,
+    schedule: autosaveSchedule,
+    submitNow: autosaveSubmitNow,
+  } = useAutosave(fetcher);
+  const { reportAdjustment } = useDraftActions();
   const [kind, setKind] = useState<AdjustmentKind>(initialKind);
   const [percent, setPercent] = useState(
     initialKind === "none" ? "" : formatPercentBp(initialBasisPoints),
@@ -43,8 +48,8 @@ export function AdjustmentPanel({
   const error = fetcher.data?.error;
 
   const schedule = () => {
-    autosave.markDirty();
-    autosave.schedule();
+    autosaveMarkDirty();
+    autosaveSchedule();
   };
 
   const changeKind = (value: string) => {
@@ -55,7 +60,7 @@ export function AdjustmentPanel({
 
     setKind(nextKind);
     setPercent(nextPercent);
-    onDraftChange(
+    reportAdjustment(
       nextKind,
       nextKind === "none" ? 0 : (parsePercentBp(nextPercent) ?? 0),
     );
@@ -64,12 +69,12 @@ export function AdjustmentPanel({
 
   const changePercent = (value: string) => {
     setPercent(value);
-    onDraftChange(kind, parsePercentBp(value) ?? 0);
+    reportAdjustment(kind, parsePercentBp(value) ?? 0);
     schedule();
   };
 
   const blur = () => {
-    if (autosave.dirtyRef.current) autosave.submitNow();
+    if (autosaveDirtyRef.current) autosaveSubmitNow();
   };
 
   return (
@@ -98,13 +103,13 @@ export function AdjustmentPanel({
         ) : null}
 
         <form
-          ref={autosave.formRef}
+          ref={autosaveFormRef}
           method="post"
           action={action}
           data-draft-key="adjustment"
           onSubmit={(event) => {
             event.preventDefault();
-            autosave.submitNow();
+            autosaveSubmitNow();
           }}
         >
           <input type="hidden" name="intent" value="set-adjustment" />
@@ -120,7 +125,6 @@ export function AdjustmentPanel({
                 { value: "discount", label: "Скидка" },
                 { value: "markup", label: "Наценка" },
               ]}
-              styles={TOUCH_INPUT}
               w={{ base: "100%", sm: 240 }}
             />
             <TextInput
@@ -130,7 +134,6 @@ export function AdjustmentPanel({
               value={percent}
               onChange={(event) => changePercent(event.currentTarget.value)}
               onBlur={blur}
-              styles={TOUCH_INPUT}
               w={{ base: "100%", sm: 160 }}
               required={kind !== "none"}
             />
@@ -138,7 +141,7 @@ export function AdjustmentPanel({
               Сохранить
             </Button>
           </Group>
-          <SaveStatus saving={autosave.saving} error={error} />
+          <SaveStatus saving={autosaveSaving} error={error} />
         </form>
       </Stack>
     </Paper>

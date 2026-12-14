@@ -105,16 +105,12 @@ export function DemoResumeCard() {
               name="payload"
               value={serializeDemoDraft(draft)}
             />
-            <Button type="submit" loading={saving} style={{ minHeight: 44 }}>
+            <Button type="submit" loading={saving}>
               Создать смету из демо
             </Button>
           </fetcher.Form>
 
-          <Button
-            variant="subtle"
-            onClick={() => clearDemoDraft()}
-            style={{ minHeight: 44 }}
-          >
+          <Button variant="subtle" onClick={() => clearDemoDraft()}>
             Удалить демо
           </Button>
         </Group>

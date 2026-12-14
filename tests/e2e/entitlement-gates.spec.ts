@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { inlineField, openTab, signUp } from "./helpers";
 import { signUpOnPlan } from "./plan-helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
@@ -30,14 +30,14 @@ async function createEstimate(page: Page): Promise<string> {
     .getByLabel("Название нового раздела", { exact: true })
     .fill("Работы");
   await page.getByRole("button", { name: "Добавить раздел" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Раздел", exact: true }),
-  ).toHaveValue("Работы");
+  await expect(inlineField(page, "Раздел")).toHaveText("Работы");
 
   return estimateUrl;
 }
 
 async function createShareLink(page: Page): Promise<string> {
+  // The link block lives on the estimate tab.
+  await openTab(page, "Смета");
   await page.getByRole("button", { name: "Создать ссылку" }).click();
 
   const shareInput = page.getByLabel("Ссылка для заказчика", { exact: true });
@@ -57,12 +57,11 @@ test("Free keeps reading but the paid writes and public decisions are refused", 
   // The editor explains each paid capability instead of rendering its form.
   await expect(page.getByTestId("plan-gate-variants")).toBeVisible();
   await expect(page.getByTestId("budget-variants")).toHaveCount(0);
+
+  await openTab(page, "Деньги");
   await expect(page.getByTestId("plan-gate-materials")).toBeVisible();
   await expect(page.getByTestId("plan-gate-payments").first()).toBeVisible();
   await expect(page.getByTestId("plan-gate-act")).toBeVisible();
-  await expect(page.getByTestId("plan-gate-approval")).toBeVisible();
-  await expect(page.getByTestId("plan-gate-photos")).toBeVisible();
-
   await expect(
     page.getByRole("button", { name: "Сформировать акт" }),
   ).toHaveCount(0);
@@ -72,9 +71,15 @@ test("Free keeps reading but the paid writes and public decisions are refused", 
   await expect(
     page.getByRole("button", { name: "Записать платёж" }),
   ).toHaveCount(0);
+
+  await openTab(page, "Согласование");
+  await expect(page.getByTestId("plan-gate-approval")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Сформировать договор" }),
   ).toHaveCount(0);
+
+  await openTab(page, "Работы");
+  await expect(page.getByTestId("plan-gate-photos")).toBeVisible();
   await expect(page.getByTestId("photo-upload")).toHaveCount(0);
 
   // A hand-written POST cannot skip the UI: the action re-reads the plan.
@@ -153,11 +158,17 @@ test("Pro keeps the paid forms and lets the customer decide publicly", async ({
 
   await expect(page.getByTestId("budget-variants")).toBeVisible();
   await expect(page.getByTestId("plan-gate-variants")).toHaveCount(0);
+
+  await openTab(page, "Деньги");
   await expect(page.getByTestId("payments-panel")).toBeVisible();
   await expect(page.getByTestId("invoices-panel")).toBeVisible();
   await expect(page.getByTestId("acts-panel")).toBeVisible();
   await expect(page.getByTestId("material-facts-panel")).toBeVisible();
+
+  await openTab(page, "Работы");
   await expect(page.getByTestId("photo-upload")).toBeVisible();
+
+  await openTab(page, "Согласование");
   await expect(
     page.getByRole("button", { name: "Сформировать договор" }),
   ).toBeVisible();

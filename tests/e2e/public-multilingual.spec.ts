@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { fillInlineField, inlineField, signUp } from "./helpers";
 import { pdfText } from "./pdf-text";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
@@ -41,33 +41,30 @@ async function createSharedEstimate(page: Page): Promise<string> {
   await sectionAdded;
 
   await page.getByRole("button", { name: "Добавить позицию" }).click();
-  await page.getByRole("combobox", { name: /Единица/ }).fill("м²");
-  await page.getByLabel("Количество", { exact: true }).fill("12,5");
-  await page.getByLabel("Цена, ₽", { exact: true }).fill("1000");
 
-  // Each field autosaves on blur and the revalidation replaces the item row,
-  // so finish one save before typing into the next field.
+  // Each inline field autosaves on Enter and the revalidation replaces the
+  // item row, so finish one save before typing into the next field.
+  const unitSaved = waitForPost(page, estimateUrl);
+
+  await fillInlineField(page, "Единица", "м²");
+  await unitSaved;
+
+  const quantitySaved = waitForPost(page, estimateUrl);
+
+  await fillInlineField(page, "Количество", "12,5");
+  await quantitySaved;
+
   const priceSaved = waitForPost(page, estimateUrl);
 
-  await page.getByLabel("Цена, ₽", { exact: true }).blur();
+  await fillInlineField(page, "Цена, ₽", "1000");
   await priceSaved;
-
-  // Other panels (client, object) also have a "name" input; the item row is
-  // the one whose form carries the item draft key.
-  const itemName = page
-    .locator('form[data-draft-key^="item:"] input[name="name"]')
-    .first();
-
-  await itemName.fill("Поклейка обоев");
 
   const nameSaved = waitForPost(page, estimateUrl);
 
-  await itemName.blur();
+  await fillInlineField(page, "Название", "Поклейка обоев");
   await nameSaved;
 
-  await expect(
-    page.locator('form[data-draft-key^="item:"] input[name="name"]').first(),
-  ).toHaveValue("Поклейка обоев");
+  await expect(inlineField(page, "Название")).toHaveText("Поклейка обоев");
 
   await page.getByRole("button", { name: "Создать ссылку" }).click();
 

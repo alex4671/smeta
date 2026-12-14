@@ -1,20 +1,23 @@
 import {
   Anchor,
   Badge,
+  Box,
   Button,
-  Container,
+  Divider,
   FileInput,
   Group,
   NativeSelect,
-  Paper,
   Stack,
   Text,
-  Title,
 } from "@mantine/core";
 import { data, Form, Link, redirect } from "react-router";
 
 import type { Route } from "./+types/_app.price-list.import";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { requireUser } from "../lib/auth/session.server";
 import {
   IMPORT_MAX_BYTES,
@@ -27,6 +30,15 @@ import {
 import { priceImportStateLabel } from "../lib/price-list/import-view";
 import { isPriceItemKind } from "../lib/price-list/price-items";
 import { formatRuDate } from "../lib/utils/dates";
+
+const JOB_STATE_COLORS: Record<string, string> = {
+  pending: "gray",
+  processing: "blue",
+  ready: "teal",
+  writing: "blue",
+  completed: "green",
+  failed: "red",
+};
 
 export function meta() {
   return [
@@ -100,32 +112,22 @@ export default function PriceImport({
   const { jobs, canceled } = loaderData;
 
   return (
-    <Container size="lg" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
-          <Stack gap={2}>
-            <Title order={1} size="h3">
-              Импорт прайса
-            </Title>
-            <Text c="dimmed" size="sm">
-              Загрузите CSV или Excel, сверьте строки и только потом запишите их
-              в прайс-лист.
-            </Text>
-          </Stack>
-          <Button
-            component={Link}
-            to="/price-list"
-            variant="default"
-            style={{ minHeight: 44 }}
-          >
-            К прайс-листу
-          </Button>
-        </Group>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Импорт прайса"
+          description="Загрузите CSV или Excel, сверьте строки и только потом запишите их в прайс-лист."
+          actions={
+            <Button component={Link} to="/price-list" variant="default">
+              К прайс-листу
+            </Button>
+          }
+        />
 
         {canceled ? (
-          <Paper withBorder p="md" radius="md">
+          <DataPanel title="Статус импорта">
             <Text size="sm">Импорт отменён, в прайс ничего не записано.</Text>
-          </Paper>
+          </DataPanel>
         ) : null}
 
         {actionData && "error" in actionData ? (
@@ -136,18 +138,18 @@ export default function PriceImport({
           />
         ) : null}
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel title="Загрузка файла">
           <Form method="post" encType="multipart/form-data">
             <input type="hidden" name="intent" value="upload" />
-            <Stack gap="md">
+            <Stack gap="sm">
               <FileInput
                 label="Файл прайса"
                 name="file"
+                size="sm"
                 accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 description={`CSV или Excel (.xlsx), до ${Math.round(IMPORT_MAX_BYTES / (1024 * 1024))} МБ. Заголовки колонок — в первой строке.`}
                 placeholder="Выберите файл"
                 required
-                styles={{ input: { minHeight: 44 } }}
               />
               <Anchor
                 href="/templates/price-list-example.csv"
@@ -159,30 +161,23 @@ export default function PriceImport({
               <NativeSelect
                 label="Вид по умолчанию"
                 name="defaultKind"
+                size="sm"
                 description="Используется, только если в файле нет колонки с видом."
                 defaultValue="work"
                 data={[
                   { value: "work", label: "Работа" },
                   { value: "material", label: "Материал" },
                 ]}
-                styles={{ input: { minHeight: 44 } }}
               />
-              <Button
-                type="submit"
-                style={{ minHeight: 44 }}
-                w={{ base: "100%", sm: "auto" }}
-              >
+              <Button type="submit" size="sm" w={{ base: "100%", sm: "auto" }}>
                 Загрузить и показать предпросмотр
               </Button>
             </Stack>
           </Form>
-        </Paper>
+        </DataPanel>
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel title="Как это работает">
           <Stack gap="sm">
-            <Title order={2} size="h5">
-              Как это работает
-            </Title>
             <Text size="sm" c="dimmed">
               После загрузки вы сопоставите колонки файла с названием, единицей,
               ценой, себестоимостью, категорией, артикулом, поставщиком и видом.
@@ -194,24 +189,27 @@ export default function PriceImport({
               сама покажет, когда предпросмотр будет готов.
             </Text>
           </Stack>
-        </Paper>
+        </DataPanel>
 
         {jobs.length > 0 ? (
-          <Paper withBorder p="md" radius="md">
-            <Stack gap="sm">
-              <Title order={2} size="h5">
-                Последние импорты
-              </Title>
-              {jobs.map((job) => (
-                <Paper key={job.id} withBorder p="sm" radius="sm">
+          <DataPanel title="Последние импорты">
+            <Stack gap={0}>
+              {jobs.map((job, index) => (
+                <Box key={job.id}>
+                  {index === 0 ? null : <Divider />}
                   <Group
                     justify="space-between"
                     align="flex-start"
                     wrap="wrap"
                     gap="sm"
+                    py="sm"
                   >
-                    <Stack gap={2} style={{ minWidth: 0 }}>
-                      <Text fw={600} style={{ overflowWrap: "anywhere" }}>
+                    <Stack gap={2} style={{ minWidth: 0, flex: "1 1 240px" }}>
+                      <Text
+                        size="sm"
+                        fw={600}
+                        style={{ overflowWrap: "anywhere" }}
+                      >
                         {job.fileName}
                       </Text>
                       <Text size="sm" c="dimmed">
@@ -226,24 +224,28 @@ export default function PriceImport({
                       ) : null}
                     </Stack>
                     <Group gap="sm" wrap="wrap">
-                      <Badge variant="light">{job.stateLabel}</Badge>
+                      <Badge
+                        variant="light"
+                        color={JOB_STATE_COLORS[job.state] ?? "gray"}
+                      >
+                        {job.stateLabel}
+                      </Badge>
                       <Button
                         component={Link}
                         to={"/price-list/import/" + job.id}
                         variant="default"
                         size="sm"
-                        style={{ minHeight: 44 }}
                       >
                         Открыть
                       </Button>
                     </Group>
                   </Group>
-                </Paper>
+                </Box>
               ))}
             </Stack>
-          </Paper>
+          </DataPanel>
         ) : null}
-      </Stack>
-    </Container>
+      </PageGrid>
+    </PageShell>
   );
 }

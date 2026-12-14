@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import Database from "better-sqlite3";
 
 import { E2E_DATABASE_URL } from "./env";
+import { fillInlineField, openTab } from "./helpers";
 import { signUpOnPlan } from "./plan-helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
@@ -100,18 +101,18 @@ test("schedule, manual payment, dashboard and client debt stay in sync", async (
   await page.getByRole("button", { name: "Добавить раздел" }).click();
   await sectionAdded;
   await page.getByRole("button", { name: "Добавить позицию" }).click();
-  await page.getByLabel("Название", { exact: true }).fill("Поклейка обоев");
-  await page.getByRole("combobox", { name: /Единица/ }).fill("м²");
-  await page.getByLabel("Количество", { exact: true }).fill("12,5");
-  await page.getByLabel("Цена, ₽", { exact: true }).fill("1000");
+  await fillInlineField(page, "Название", "Поклейка обоев");
+  await fillInlineField(page, "Единица", "м²");
+  await fillInlineField(page, "Количество", "12,5");
   const itemSaved = waitForAction(page, estimateUrl, "save-item");
-  await page.getByLabel("Цена, ₽", { exact: true }).blur();
+  await fillInlineField(page, "Цена, ₽", "1000");
   await itemSaved;
   await expect(page.getByTestId("estimate-client-total")).toHaveText(
     "12 500 ₽",
   );
 
   // The plan deliberately does not add up to the estimate: 12 000 vs 12 500.
+  await openTab(page, "Деньги");
   await page.getByTestId("payments-panel").scrollIntoViewIfNeeded();
   await page.getByLabel("Вид этапа", { exact: true }).selectOption("advance");
   await page.getByLabel("Сумма этапа", { exact: true }).fill("5000");
@@ -185,6 +186,7 @@ test("schedule, manual payment, dashboard and client debt stay in sync", async (
   // The panel stays readable on a 360 px phone.
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(estimateUrl);
+  await openTab(page, "Деньги");
   await expect(page.getByTestId("payments-panel")).toBeVisible();
   await expect(page.getByTestId("milestone-row")).toHaveCount(2);
   expect(await hasHorizontalOverflow(page)).toBeLessThanOrEqual(1);

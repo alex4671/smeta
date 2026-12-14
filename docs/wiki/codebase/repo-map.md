@@ -11,15 +11,15 @@
 | Framework   | React Router 8.5.3, framework mode, `ssr: true` (`react-router.config.ts`), файловые маршруты через `flatRoutes()` (`app/routes.ts`)                                                  |
 | UI          | React 19.3.1, Mantine 10.0.0-alpha.0 (`@mantine/core`, `@mantine/notifications`), `@tabler/icons-react` 3.53.0                                                                        |
 | Язык        | TypeScript 7.0.2, strict, `verbatimModuleSyntax`, алиасы `~/*` → `./app/*`, `@emails/*` → `./emails/*`                                                                                |
-| Сборка      | Vite 8.4.0 + `@react-router/dev` + React Compiler; `npm run build` → `build/client`, `build/server`                                                                                   |
+| Сборка      | Vite 8.4.0 + `@react-router/dev` + React Compiler; `bun run build` → `build/client`, `build/server`                                                                                   |
 | Прод-сервер | `server.js` → `srvx.serve` с `trustProxy: true`; middleware из `server/app.js`: статика `/assets/*` (immutable, 1 год), прочие файлы `build/client` (1 час), лог, gzip для SSR/данных |
-| Node        | `>=24 <25`, npm `>=11`                                                                                                                                                                |
+| Node        | `>=24 <25`, Bun exact canary in `.bun-version`                                                                                                                                        |
 | БД          | SQLite (better-sqlite3 13.2.0) + Drizzle 0.45.4; `DATABASE_URL` по умолчанию `./data/app.db`                                                                                          |
 | Auth        | Better Auth 1.7.28 (email/пароль, Яндекс OAuth, верификация, сброс), drizzle-адаптер                                                                                                  |
 | Биллинг     | YooKassa через собственный `fetch`-шлюз, без SDK (ADR-0002)                                                                                                                           |
 | Почта       | Nightmail + React Email (`emails/`)                                                                                                                                                   |
 | Валидация   | zod 4.6.7                                                                                                                                                                             |
-| Тесты       | Vitest 5.1.2 + fast-check 4.11.0, Playwright 1.65.1 (chromium)                                                                                                                        |
+| Тесты       | Bun test 5.1.2 + fast-check 4.11.0, Playwright 1.65.1 (chromium)                                                                                                                      |
 
 Рантайм-допущения:
 
@@ -47,7 +47,7 @@
 Типы — из сгенерированных `./+types/<route-id>` (`Route.LoaderArgs`,
 `Route.ActionArgs`, `Route.ComponentProps`, `Route.MiddlewareFunction`,
 `Route.ErrorBoundaryProps`); генерация — `react-router typegen` внутри
-`npm run typecheck`, каталог `.react-router/types` подключён в `tsconfig.json`.
+`bun run typecheck`, каталог `.react-router/types` подключён в `tsconfig.json`.
 
 | URL                      | Файл                                       | Guard                                   |
 | ------------------------ | ------------------------------------------ | --------------------------------------- |
@@ -253,14 +253,14 @@ boolean. Кэша нет — вызывать один раз на страни�
 ## 4. Конвенции БД
 
 - Схема: `app/lib/db/schema.ts` (auth, **перезаписывается целиком** командой
-  `npm run auth:generate`) и `app/lib/db/billing-schema.ts` (домен биллинга).
+  `bun run auth:generate`) и `app/lib/db/billing-schema.ts` (домен биллинга).
   `app/lib/db/db.server.ts` экспортирует `schema = { ...authSchema, ...billingSchema }`
   и `db = drizzle({ client, schema })`.
 - Новая таблица → новый файл `app/lib/db/<domain>-schema.ts` + добавить в
   `schema` в `db.server.ts` + путь в `schema: [...]` в `drizzle.config.ts`.
   **Никогда** не писать домен в `schema.ts` — генератор auth это удалит.
-- Миграции: `npm run db:generate` (drizzle-kit generate) → SQL в `drizzle/` +
-  `drizzle/meta/_journal.json`; применяются `npm run db:migrate` локально и
+- Миграции: `bun run db:generate` (drizzle-kit generate) → SQL в `drizzle/` +
+  `drizzle/meta/_journal.json`; применяются `bun run db:migrate` локально и
   `node scripts/migrate.mjs` в Docker/e2e (`migrate(db, { migrationsFolder: "./drizzle" })`).
   `db:push` — только для быстрой локальной итерации, в поставку не идёт.
 - Идентификаторы: `text("id").primaryKey()`; приложение генерирует
@@ -351,7 +351,7 @@ boolean. Кэша нет — вызывать один раз на страни�
 
 ## 7. Тесты и верификация
 
-- `tests/unit/*.test.ts` — Vitest, `environment: "node"`, `DATABASE_URL=:memory:`
+- `tests/unit/*.test.ts` — Bun test, `environment: "node"`, `DATABASE_URL=:memory:`
   (`vitest.config.ts`, env задаётся до импорта модулей), `retry: 0`,
   `hookTimeout: 30_000`. Биллинговые сьюты в `beforeAll` импортируют `db` и
   вызывают `migrate(db, { migrationsFolder: "./drizzle" })`, в `beforeEach`
@@ -359,7 +359,7 @@ boolean. Кэша нет — вызывать один раз на страни�
   `vi.mock("../../app/lib/billing/gateway.server", ...)`.
 - Свойства — fast-check в тех же файлах (деньги, даты, refund, ошибки).
 - `tests/e2e/*.spec.ts` — Playwright, chromium, `baseURL http://127.0.0.1:3100`;
-  `webServer` сам делает `node scripts/migrate.mjs && npm run build && npm run start`
+  `webServer` сам делает `node scripts/migrate.mjs && bun run build && bun run start`
   с `BILLING_RENEWALS_ENABLED=false`; `retries` только в CI; трейс/скрин при падении.
 - Хелперы: `tests/e2e/helpers.ts` — `signUp/signIn/signOut`, `userIdFor`,
   `seedResetToken`, `removePasswordCredential`; каждый credential-flow получает
@@ -370,10 +370,10 @@ boolean. Кэша нет — вызывать один раз на страни�
 - Часы: общего «fixed clock» хелпера нет. Чистые функции принимают `now: Date`
   параметром (`hasProAccess`, `getBillingState`, `entitlementPhase`,
   `settleSubscriptions` и т. д.); e2e считает даты от `Date.now()`.
-- Один тест: `npm test -- tests/unit/billing-plans.test.ts` (или
-  `npx vitest run <path>`); e2e — `npm run test:e2e -- tests/e2e/billing-checkout.spec.ts`.
-- Гейт: `npm run verify:fast` (typegen+tsc, oxlint, oxfmt --check, Vitest) →
-  `npm run verify` один раз в конце (+ build + Playwright), он же пишет
+- Один тест: `bun test tests/unit/billing-plans.test.ts` (или
+  `bun x vitest run <path>`); e2e — `bun run test:e2e -- tests/e2e/billing-checkout.spec.ts`.
+- Гейт: `bun run verify:fast` (typegen+tsc, bun lint, bun fmt --check, Bun test) →
+  `bun run verify` один раз в конце (+ build + Playwright), он же пишет
   `.verify/last-run.json` и `Verified:`-трейлер. `.githooks/pre-commit` сначала
   спрашивает `node scripts/verification.mjs stamp-valid`, иначе гоняет
   `verify:fast`; `.githooks/commit-msg` вызывает `verification.mjs gate`.

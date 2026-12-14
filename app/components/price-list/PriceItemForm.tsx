@@ -9,8 +9,6 @@ import { Form } from "react-router";
 
 import { COMMON_UNITS } from "../../lib/estimates/inputs";
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 export const PRICE_ITEM_CATEGORY_LIST_ID = "price-item-categories";
 export const PRICE_ITEM_UNIT_LIST_ID = "price-item-units";
 
@@ -59,7 +57,6 @@ export function PriceItemForm({
               { value: "work", label: "Работа" },
               { value: "material", label: "Материал" },
             ]}
-            styles={TOUCH_INPUT}
             required
           />
           <TextInput
@@ -68,7 +65,6 @@ export function PriceItemForm({
             defaultValue={values.category ?? ""}
             placeholder="Например, Плитка"
             list={PRICE_ITEM_CATEGORY_LIST_ID}
-            styles={TOUCH_INPUT}
           />
         </SimpleGrid>
 
@@ -77,7 +73,6 @@ export function PriceItemForm({
           name="name"
           defaultValue={values.name ?? ""}
           placeholder="Например, Укладка плитки"
-          styles={TOUCH_INPUT}
           required
         />
 
@@ -88,7 +83,6 @@ export function PriceItemForm({
             defaultValue={values.unit ?? ""}
             placeholder="м²"
             list={PRICE_ITEM_UNIT_LIST_ID}
-            styles={TOUCH_INPUT}
             required
           />
           <TextInput
@@ -96,7 +90,6 @@ export function PriceItemForm({
             name="price"
             inputMode="decimal"
             defaultValue={values.price ?? "0"}
-            styles={TOUCH_INPUT}
             required
           />
           <TextInput
@@ -104,7 +97,6 @@ export function PriceItemForm({
             name="cost"
             inputMode="decimal"
             defaultValue={values.cost ?? "0"}
-            styles={TOUCH_INPUT}
           />
         </SimpleGrid>
 
@@ -113,13 +105,11 @@ export function PriceItemForm({
             label="Артикул"
             name="sku"
             defaultValue={values.sku ?? ""}
-            styles={TOUCH_INPUT}
           />
           <TextInput
             label="Поставщик"
             name="supplier"
             defaultValue={values.supplier ?? ""}
-            styles={TOUCH_INPUT}
           />
         </SimpleGrid>
 
@@ -138,11 +128,7 @@ export function PriceItemForm({
           ))}
         </datalist>
 
-        <Button
-          type="submit"
-          style={{ minHeight: 44 }}
-          w={{ base: "100%", sm: "auto" }}
-        >
+        <Button type="submit" w={{ base: "100%", sm: "auto" }}>
           {submitLabel}
         </Button>
       </Stack>

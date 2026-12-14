@@ -51,7 +51,6 @@ export function TemplateStartCards() {
                   variant="light"
                   fullWidth
                   aria-label={"Создать из шаблона «" + template.title + "»"}
-                  style={{ minHeight: 44 }}
                 >
                   Создать
                 </Button>

@@ -15,7 +15,7 @@
 - Биллинг ЮKassa: каталог планов, checkout, вебхуки, продления, dunning,
   возвраты, письма, страницы `/billing` и `/pro`.
 - SQLite + Drizzle, миграции в `drizzle/`.
-- Проверка: `npm run verify:fast`, `npm run verify`, Playwright, Vitest,
+- Проверка: `bun run verify:fast`, `bun run verify`, Playwright, Bun test,
   fast-check; pre-commit hook и `Verified:` трейлер.
 
 ## Что не относится к продукту

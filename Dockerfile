@@ -1,42 +1,52 @@
 # One base image reference for every stage, so all layers share the same base.
 ARG NODE_IMAGE=public.ecr.aws/docker/library/node:24-slim
+ARG BUN_VERSION=1.4.5-canary.20261214.1
 
 # ---------------------------------------------------------------------------
 # Full dependencies (for the build)
 # The only inputs are package.json + the lockfile, so app-code edits keep this
 # layer cached.
 # ---------------------------------------------------------------------------
-FROM ${NODE_IMAGE} AS deps
+FROM ${NODE_IMAGE} AS bun
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates curl \
+  && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /tmp/bun \
+  && curl -fsSL "https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-${BUN_VERSION}.tgz" | tar -xz -C /tmp/bun \
+  && install -m 0755 /tmp/bun/package/bin/bun /usr/local/bin/bun \
+  && rm -rf /tmp/bun
+
+FROM bun AS deps
 WORKDIR /app
-COPY package.json package-lock.json ./
-# better-sqlite3 13 ships prebuilt binaries for this platform, but npm's
-# implicit node-gyp fallback would still demand Python and a C++ toolchain
+COPY package.json bun.lock ./
+# better-sqlite3 13 ships prebuilt binaries for this platform, but the
+# package-manager fallback would still demand Python and a C++ toolchain
 # (absent from the -slim image). esbuild resolves its binary from its
 # platform package, so its postinstall is not needed either.
-RUN --mount=type=cache,target=/root/.npm \
-    npm ci --ignore-scripts --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile --ignore-scripts
 
 # ---------------------------------------------------------------------------
 # Build
 # node_modules comes from the deps stage as a plain COPY, so a source change
 # never triggers a reinstall.
 # ---------------------------------------------------------------------------
-FROM ${NODE_IMAGE} AS build
+FROM bun AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run build
+RUN bun run build
 
 # ---------------------------------------------------------------------------
 # Production dependencies only
 # Kept separate so the runtime stage gets node_modules as a deterministic COPY
-# keyed on the lockfile instead of running npm again.
+# keyed on the lockfile instead of installing again.
 # ---------------------------------------------------------------------------
-FROM ${NODE_IMAGE} AS prod-deps
+FROM bun AS prod-deps
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm \
-    npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+COPY package.json bun.lock ./
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile --production --ignore-scripts
 
 # ---------------------------------------------------------------------------
 # Runtime

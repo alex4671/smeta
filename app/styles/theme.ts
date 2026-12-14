@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   Anchor,
   Badge,
   Button,
@@ -93,12 +94,18 @@ export const theme = createTheme({
       light: "white",
     }),
   },
+  // Shade 8 in light and 7 in dark are the designer's base color: #0f766e and
+  // #2dd4bf. The shade also sets the filled, outline and text shade of every
+  // other Mantine color.
   primaryShade: { light: 8, dark: 7 },
   primaryColor: "brand",
   cursorType: "pointer",
 
+  // Mantine's default luminance threshold (0.3): the bright #2dd4bf of the
+  // dark scheme is light enough to need dark labels, and a higher threshold
+  // would put white text on it.
   autoContrast: true,
-  luminanceThreshold: 0.7,
+  luminanceThreshold: 0.3,
   defaultRadius: "sm",
   components: {
     Checkbox: Checkbox.extend({
@@ -125,6 +132,13 @@ export const theme = createTheme({
     NavLink: NavLink.extend({
       defaultProps: {
         c: "bright",
+      },
+    }),
+    // An icon button next to a 36px input is 36px too, so a row of controls
+    // shares one baseline. Mantine's own default is 28px.
+    ActionIcon: ActionIcon.extend({
+      defaultProps: {
+        size: "input-sm",
       },
     }),
     Button: Button.extend({

@@ -3,7 +3,6 @@ import {
   Badge,
   Button,
   Checkbox,
-  Container,
   Group,
   Paper,
   SimpleGrid,
@@ -11,7 +10,6 @@ import {
   Text,
   Textarea,
   TextInput,
-  Title,
 } from "@mantine/core";
 import IconArrowLeft from "@tabler/icons-react/icons/IconArrowLeft";
 import IconSparkles from "@tabler/icons-react/icons/IconSparkles";
@@ -23,6 +21,10 @@ import type { Route } from "./+types/_app.estimates.ai";
 import { EstimatePaywall } from "../components/EstimatePaywall";
 import { VoiceInputButton } from "../components/estimate/VoiceInputButton";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import {
   getAiQuota,
   runAiDraft,
@@ -299,6 +301,7 @@ function DescribeStep({
           minRows={6}
           maxLength={DESCRIPTION_MAX}
           required
+          size="sm"
           data-testid="ai-description"
         />
         <Group gap="sm" wrap="wrap" align="center">
@@ -321,10 +324,10 @@ function DescribeStep({
         <Group gap="sm" wrap="wrap">
           <Button
             type="submit"
+            size="sm"
             loading={submitting}
             disabled={quota.remaining <= 0}
             leftSection={<IconSparkles size={18} stroke={2} />}
-            style={{ minHeight: 44 }}
           >
             Продолжить
           </Button>
@@ -352,12 +355,15 @@ function QuestionsStep({
       <Stack gap="md">
         <input type="hidden" name="intent" value="draft" />
         <input type="hidden" name="description" value={payload.description} />
-        <Paper withBorder p="md" radius="md">
+        <Paper withBorder p="sm" radius="md">
           <Stack gap={4}>
             <Text size="xs" c="dimmed">
               Описание
             </Text>
-            <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
+            <Text
+              size="sm"
+              style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+            >
               {payload.description}
             </Text>
           </Stack>
@@ -368,6 +374,7 @@ function QuestionsStep({
             name={"answer" + index}
             label={question}
             minRows={2}
+            size="sm"
             data-testid={"ai-answer-" + index}
           />
         ))}
@@ -375,18 +382,13 @@ function QuestionsStep({
         <Group gap="sm" wrap="wrap">
           <Button
             type="submit"
+            size="sm"
             loading={submitting}
             leftSection={<IconSparkles size={18} stroke={2} />}
-            style={{ minHeight: 44 }}
           >
             Собрать черновик
           </Button>
-          <Button
-            component={Link}
-            to={AI_PATH}
-            variant="default"
-            style={{ minHeight: 44 }}
-          >
+          <Button component={Link} to={AI_PATH} variant="default" size="sm">
             Изменить описание
           </Button>
         </Group>
@@ -426,6 +428,7 @@ function PreviewStep({
           defaultValue={payload.title}
           maxLength={200}
           required
+          size="sm"
           data-testid="ai-title"
         />
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
@@ -454,7 +457,7 @@ function PreviewStep({
               <Paper
                 key={prefix}
                 withBorder
-                p="md"
+                p="sm"
                 radius="md"
                 data-testid="ai-preview-line"
               >
@@ -536,6 +539,7 @@ function PreviewStep({
                           defaultValue={line.name}
                           maxLength={500}
                           required
+                          size="sm"
                         />
                         <TextInput
                           name={prefix + "unit"}
@@ -543,6 +547,7 @@ function PreviewStep({
                           defaultValue={line.unit}
                           maxLength={50}
                           required
+                          size="sm"
                         />
                         <TextInput
                           name={prefix + "price"}
@@ -554,6 +559,7 @@ function PreviewStep({
                           }
                           inputMode="decimal"
                           placeholder="Укажите свою цену"
+                          size="sm"
                           data-testid={"ai-new-price-" + index}
                         />
                         <input
@@ -574,6 +580,7 @@ function PreviewStep({
                       defaultValue={formatQuantityMilli(line.quantityMilli)}
                       inputMode="decimal"
                       required
+                      size="sm"
                       data-testid={"ai-quantity-" + index}
                     />
                     <input
@@ -595,15 +602,10 @@ function PreviewStep({
           })}
         </Stack>
         <Group gap="sm" wrap="wrap">
-          <Button type="submit" loading={submitting} style={{ minHeight: 44 }}>
+          <Button type="submit" size="sm" loading={submitting}>
             Сохранить черновик
           </Button>
-          <Button
-            component={Link}
-            to={AI_PATH}
-            variant="default"
-            style={{ minHeight: 44 }}
-          >
+          <Button component={Link} to={AI_PATH} variant="default" size="sm">
             Начать заново
           </Button>
         </Group>
@@ -618,30 +620,30 @@ export default function AiEstimate({
 }: Route.ComponentProps) {
   const payload = (actionData as AiActionData | undefined) ?? null;
   const quota = payload?.quota ?? loaderData.quota;
+  const stepTitle =
+    payload === null || payload.stage === "describe"
+      ? "Описание объекта"
+      : payload.stage === "questions"
+        ? "Уточняющие вопросы"
+        : "Черновик сметы";
 
   return (
-    <Container size="md" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
-          <Stack gap={2}>
-            <Title order={1} size="h3">
-              Собрать смету с ИИ
-            </Title>
-            <Text c="dimmed" size="sm">
-              Опишите объект — получите черновик из своего прайса. Проверьте и
-              сохраните: заказчику ничего не уйдёт автоматически.
-            </Text>
-          </Stack>
-          <Button
-            component={Link}
-            to="/estimates"
-            variant="default"
-            leftSection={<IconArrowLeft size={18} stroke={2} />}
-            style={{ minHeight: 44 }}
-          >
-            К сметам
-          </Button>
-        </Group>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Собрать смету с ИИ"
+          description="Опишите объект — получите черновик из своего прайса. Проверьте и сохраните: заказчику ничего не уйдёт автоматически."
+          actions={
+            <Button
+              component={Link}
+              to="/estimates"
+              variant="default"
+              leftSection={<IconArrowLeft size={18} stroke={2} />}
+            >
+              К сметам
+            </Button>
+          }
+        />
 
         {payload && "error" in payload && payload.error ? (
           <Notification
@@ -658,7 +660,7 @@ export default function AiEstimate({
           />
         ) : null}
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel title={stepTitle}>
           {payload === null || payload.stage === "describe" ? (
             <DescribeStep actionData={payload ?? undefined} quota={quota} />
           ) : payload.stage === "questions" ? (
@@ -666,8 +668,8 @@ export default function AiEstimate({
           ) : (
             <PreviewStep data={payload} />
           )}
-        </Paper>
-      </Stack>
-    </Container>
+        </DataPanel>
+      </PageGrid>
+    </PageShell>
   );
 }

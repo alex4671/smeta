@@ -19,8 +19,6 @@ import {
 } from "../../lib/estimates/terms";
 import { Notification } from "../Notification";
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 type DocumentTermsPanelProps = {
   action: string;
   values: Partial<DocumentTermsInput>;
@@ -70,7 +68,6 @@ export function DocumentTermsPanel({
                 placeholder={hints[field.field]}
                 defaultValue={values[field.field] ?? ""}
                 maxLength={field.max}
-                styles={TOUCH_INPUT}
               />
             ))}
           </SimpleGrid>
@@ -92,7 +89,7 @@ export function DocumentTermsPanel({
           ))}
 
           <Group justify="flex-end">
-            <Button type="submit" loading={busy} style={{ minHeight: 44 }}>
+            <Button type="submit" loading={busy}>
               Сохранить условия
             </Button>
           </Group>

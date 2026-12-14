@@ -6,7 +6,7 @@
  * actual quantities, prices, the act total, the advance received and the
  * balance due. Prices are example-only.
  *
- *   npm run template:akt
+ *   bun run template:akt
  */
 import { mkdir, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";

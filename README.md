@@ -10,42 +10,42 @@ SQLite через Drizzle и Better Auth.
 
 ## Локальный запуск
 
-Нужны Node.js 24 и npm 11.
+Нужны Node.js 24 и Bun (точная canary в `.bun-version`).
 
 ```bash
-npm install
+bun install
 cp .env.example .env.local   # заполните BETTER_AUTH_SECRET и DATABASE_URL
-npm run db:migrate
-npm run dev
+bun run db:migrate
+bun run dev
 ```
 
 Приложение откроется на <http://localhost:5173>. Минимально нужны
 `DATABASE_URL` (по умолчанию `./data/app.db`) и `BETTER_AUTH_SECRET`
-(сгенерировать: `npm run auth:secret`). ЮKassa, Яндекс OAuth и Nightmail
+(сгенерировать: `bun run auth:secret`). ЮKassa, Яндекс OAuth и Nightmail
 необязательны для локальной работы: без их ключей соответствующие кнопки
 возвращают понятную ошибку, а остальное приложение работает.
 
 Проверить production-сборку локально:
 
 ```bash
-npm run build
-PORT=3000 npm start
+bun run build
+PORT=3000 bun run start
 ```
 
-`npm start` не читает `.env.local` — переменные нужно задать в окружении.
+`bun run start` не читает `.env.local` — переменные нужно задать в окружении.
 В Docker образ собирается из `Dockerfile`; шрифты PDF лежат в `assets/fonts`
 и копируются отдельным слоем.
 
 ## Проверки
 
 ```bash
-npm run verify:fast   # typegen, tsc, oxlint, oxfmt и unit-тесты
-npm run verify        # то же + production build + Playwright
-npm run test:e2e -- tests/e2e/mvp-journey.spec.ts   # один сценарий
+bun run verify:fast   # typegen, bun check, bun lint, bun fmt и unit-тесты на bun test
+bun run verify        # то же + production build + Playwright
+bun run test:e2e -- tests/e2e/mvp-journey.spec.ts   # один сценарий
 ```
 
-`npm run verify` запускается один раз перед коммитом и пишет штамп
-`.verify/last-run.json`. Хуки включаются командой `npm run hooks:install`:
+`bun run verify` запускается один раз перед коммитом и пишет штамп
+`.verify/last-run.json`. Хуки включаются командой `bun run hooks:install`:
 pre-commit прогоняет `verify:fast`, commit-msg добавляет trailer `Verified:`.
 
 ## Структура

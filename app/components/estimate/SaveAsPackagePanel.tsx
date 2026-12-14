@@ -33,7 +33,6 @@ export function SaveAsPackagePanel({
     <details>
       <summary
         style={{
-          minHeight: 44,
           display: "flex",
           alignItems: "center",
           cursor: "pointer",
@@ -70,7 +69,6 @@ export function SaveAsPackagePanel({
                       label:
                         section.title + " · строк: " + section.items.length,
                     }))}
-                    styles={{ input: { minHeight: 44 } }}
                     required
                   />
                   <TextInput
@@ -80,7 +78,6 @@ export function SaveAsPackagePanel({
                       "Например, " + (sections[0]?.title ?? "Ванная под ключ")
                     }
                     maxLength={120}
-                    styles={{ input: { minHeight: 44 } }}
                   />
                   <Text size="xs" c="dimmed">
                     Пустое название заменится названием выбранного раздела.
@@ -88,7 +85,6 @@ export function SaveAsPackagePanel({
                   <Button
                     type="submit"
                     variant="default"
-                    style={{ minHeight: 44 }}
                     w={{ base: "100%", sm: "auto" }}
                   >
                     Сохранить раздел как пакет
@@ -135,13 +131,11 @@ export function SaveAsPackagePanel({
                     placeholder="Выбранные работы"
                     required
                     maxLength={120}
-                    styles={{ input: { minHeight: 44 } }}
                   />
                   <Group>
                     <Button
                       type="submit"
                       variant="default"
-                      style={{ minHeight: 44 }}
                       w={{ base: "100%", sm: "auto" }}
                     >
                       Сохранить строки как пакет

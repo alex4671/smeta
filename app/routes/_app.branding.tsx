@@ -3,20 +3,22 @@ import {
   Badge,
   Button,
   Code,
-  Container,
   Group,
   Image,
-  Paper,
   Stack,
   Text,
   TextInput,
-  Title,
 } from "@mantine/core";
 import { data, Form, Link, useNavigation } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/_app.branding";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { EmptyState } from "../components/layout/EmptyState";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { requireUser } from "../lib/auth/session.server";
 import {
   brandDomainPhase,
@@ -264,41 +266,31 @@ export default function BrandingSettings({
 
   if (!allowed) {
     return (
-      <Container size="sm" py={{ base: "xl", sm: 80 }}>
-        <Paper withBorder p="xl" radius="md">
-          <Stack gap="md">
-            <Title order={1} size="h3">
-              White-label входит в «Бизнес»
-            </Title>
-            <Text>
-              Свой бренд, акцентный цвет и домен доступны на тарифе «Бизнес». На
-              младших тарифах документы и клиентские страницы работают как
-              раньше.
-            </Text>
-            <Button component={Link} to="/billing" w="fit-content">
-              Посмотреть тарифы
-            </Button>
-          </Stack>
-        </Paper>
-      </Container>
+      <PageShell>
+        <PageGrid>
+          <EmptyState
+            title="White-label входит в «Бизнес»"
+            description="Свой бренд, акцентный цвет и домен доступны на тарифе «Бизнес». На младших тарифах документы и клиентские страницы работают как раньше."
+            actions={
+              <Button component={Link} to="/billing">
+                Посмотреть тарифы
+              </Button>
+            }
+          />
+        </PageGrid>
+      </PageShell>
     );
   }
 
   const phase = settings?.domainPhase ?? "none";
 
   return (
-    <Container size="md" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Stack gap={2}>
-          <Title order={1} size="h3">
-            Бренд и домен
-          </Title>
-          <Text c="dimmed" size="sm">
-            Название, цвет и логотип применяются к публичной странице сметы,
-            порталу, странице бригады и PDF. На тарифе «Бизнес» подпись сервиса
-            не показывается.
-          </Text>
-        </Stack>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Бренд и домен"
+          description="Название, цвет и логотип применяются к публичной странице сметы, порталу, странице бригады и PDF. На тарифе «Бизнес» подпись сервиса не показывается."
+        />
 
         {result?.ok ? (
           <Notification type="success" message={result.ok} resetKey={result} />
@@ -307,13 +299,10 @@ export default function BrandingSettings({
           <Notification type="error" message={result.error} resetKey={result} />
         ) : null}
 
-        <Paper withBorder p="md" radius="md" data-testid="brand-settings">
+        <DataPanel title="Название и цвет" data-testid="brand-settings">
           <Form method="post">
-            <Stack gap="md">
+            <Stack gap="sm">
               <input type="hidden" name="intent" value="save-brand" />
-              <Title order={2} size="h5">
-                Название и цвет
-              </Title>
               <TextInput
                 name="brandName"
                 label="Название бренда"
@@ -321,6 +310,7 @@ export default function BrandingSettings({
                 placeholder={profile?.displayName ?? "СтройМастер"}
                 defaultValue={settings?.brandName ?? ""}
                 maxLength={brandNameMax}
+                size="sm"
               />
               <Group align="flex-end" gap="md" wrap="wrap">
                 <div>
@@ -358,235 +348,219 @@ export default function BrandingSettings({
               <Group justify="flex-end">
                 <Button
                   type="submit"
+                  size="sm"
                   loading={submitting("save-brand")}
-                  style={{ minHeight: 44 }}
                 >
                   Сохранить бренд
                 </Button>
               </Group>
             </Stack>
           </Form>
-        </Paper>
+        </DataPanel>
 
-        <Paper withBorder p="md" radius="md">
-          <Stack gap="md">
-            <Stack gap={2}>
-              <Title order={2} size="h5">
-                Логотип
-              </Title>
-              <Text size="sm" c="dimmed">
-                PNG или JPEG до {Math.round(LOGO_MAX_BYTES / 1024)} КБ. Тот же
-                логотип печатается в PDF и показывается на клиентских страницах.
-              </Text>
-            </Stack>
-            {profile?.logoDataUrl ? (
-              <Group gap="md" align="flex-start" wrap="wrap">
-                <Image
-                  src={profile.logoDataUrl}
-                  alt="Текущий логотип бренда"
-                  h={80}
-                  w="auto"
-                  fit="contain"
-                />
-                <Form method="post">
-                  <input type="hidden" name="intent" value="delete-logo" />
-                  <Button
-                    type="submit"
-                    variant="light"
-                    color="red"
-                    loading={submitting("delete-logo")}
-                    style={{ minHeight: 44 }}
-                  >
-                    Удалить логотип
-                  </Button>
-                </Form>
-              </Group>
-            ) : (
-              <Text size="sm" c="dimmed">
-                Логотип пока не загружен.
-              </Text>
-            )}
-            <Form method="post" encType="multipart/form-data">
-              <Stack gap="sm">
-                <input type="hidden" name="intent" value="upload-logo" />
-                <Text
-                  component="label"
-                  htmlFor="brand-logo-file"
-                  size="sm"
-                  fw={500}
-                >
-                  Новый файл
-                </Text>
-                <input
-                  id="brand-logo-file"
-                  type="file"
-                  name="logo"
-                  accept="image/png,image/jpeg"
-                  required
-                />
-                <Group justify="flex-end">
-                  <Button
-                    type="submit"
-                    variant="default"
-                    loading={submitting("upload-logo")}
-                    style={{ minHeight: 44 }}
-                  >
-                    Загрузить логотип
-                  </Button>
-                </Group>
-              </Stack>
-            </Form>
-          </Stack>
-        </Paper>
-
-        <Paper withBorder p="md" radius="md">
-          <Stack gap="sm">
-            <Title order={2} size="h5">
-              Контакты, подпись и печать
-            </Title>
-            <Text size="sm" c="dimmed">
-              Название компании в PDF и на страницах берётся из бренда, а
-              контакты, подпись и печать — из профиля исполнителя.
-            </Text>
-            <Text size="sm">
-              {profile?.phone ?? "Телефон не заполнен"} ·{" "}
-              {profile?.email ?? "Почта не заполнена"}
-            </Text>
-            <Text size="sm" c="dimmed">
-              Подпись: {profile?.hasSignature ? "загружена" : "нет"} · Печать:{" "}
-              {profile?.hasStamp ? "загружена" : "нет"}
-            </Text>
-            <Button
-              component={Link}
-              to="/profile"
-              variant="default"
-              w="fit-content"
-              style={{ minHeight: 44 }}
-            >
-              Открыть профиль
-            </Button>
-          </Stack>
-        </Paper>
-
-        <Paper withBorder p="md" radius="md" data-testid="brand-domain">
-          <Stack gap="md">
-            <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-              <Title order={2} size="h5">
-                Свой домен
-              </Title>
-              <Badge color={DOMAIN_PHASE_COLOR[phase]} variant="light">
-                {DOMAIN_PHASE_LABEL[phase]}
-              </Badge>
-            </Group>
-            <Text size="sm" c="dimmed">
-              Подключите домен, которым владеете. Он откроет вашу публичную
-              страницу; ссылки на сметы продолжают работать на этом же домене.
-            </Text>
-
-            <Form method="post">
-              <Stack gap="sm">
-                <input type="hidden" name="intent" value="save-domain" />
-                <Group align="flex-end" gap="sm" wrap="wrap">
-                  <TextInput
-                    name="domain"
-                    label="Домен"
-                    placeholder="master.ru"
-                    defaultValue={settings?.customDomain ?? ""}
-                    maxLength={domainMax}
-                    style={{ flex: 1, minWidth: 220 }}
-                  />
-                  <Button
-                    type="submit"
-                    loading={submitting("save-domain")}
-                    style={{ minHeight: 44 }}
-                  >
-                    Сохранить домен
-                  </Button>
-                </Group>
-              </Stack>
-            </Form>
-
-            {instructions && phase !== "verified" ? (
-              <Alert color="blue" title="Как подтвердить владение">
-                <Stack gap="sm">
-                  <Text size="sm">
-                    Добавьте TXT-запись{" "}
-                    <Code>{instructions.dnsRecordName}</Code> со значением{" "}
-                    <Code>{instructions.dnsRecordValue}</Code>.
-                  </Text>
-                  <Text size="sm">
-                    Или положите файл <Code>{instructions.filePath}</Code> с
-                    этим же кодом по адресу <Code>{instructions.fileUrl}</Code>.
-                  </Text>
-                  <Text size="xs" c="dimmed">
-                    Проверка выполняется по запросу. Автоматического обновления
-                    DNS нет: после изменения записи нажмите кнопку ещё раз.
-                  </Text>
-                  <Group gap="sm" wrap="wrap">
-                    <Form method="post">
-                      <input
-                        type="hidden"
-                        name="intent"
-                        value="verify-domain-dns"
-                      />
-                      <Button
-                        type="submit"
-                        variant="light"
-                        loading={submitting("verify-domain-dns")}
-                        style={{ minHeight: 44 }}
-                      >
-                        Проверить DNS
-                      </Button>
-                    </Form>
-                    <Form method="post">
-                      <input
-                        type="hidden"
-                        name="intent"
-                        value="verify-domain-file"
-                      />
-                      <Button
-                        type="submit"
-                        variant="light"
-                        loading={submitting("verify-domain-file")}
-                        style={{ minHeight: 44 }}
-                      >
-                        Проверить файл
-                      </Button>
-                    </Form>
-                  </Group>
-                </Stack>
-              </Alert>
-            ) : null}
-
-            {phase === "verified" ? (
-              <Alert color="green" title="Домен подтверждён">
-                <Text size="sm">
-                  {settings?.customDomain} открывает публичную страницу бригады.
-                  Домен работает и с приставкой www.
-                  {settings?.verifiedAtLabel
-                    ? " Подтверждён " + settings.verifiedAtLabel + "."
-                    : ""}
-                </Text>
-              </Alert>
-            ) : null}
-
-            {settings?.customDomain ? (
+        <DataPanel
+          title="Логотип"
+          description={
+            "PNG или JPEG до " +
+            Math.round(LOGO_MAX_BYTES / 1024) +
+            " КБ. Тот же логотип печатается в PDF и показывается на клиентских страницах."
+          }
+        >
+          {profile?.logoDataUrl ? (
+            <Group gap="md" align="flex-start" wrap="wrap">
+              <Image
+                src={profile.logoDataUrl}
+                alt="Текущий логотип бренда"
+                h={80}
+                w="auto"
+                fit="contain"
+              />
               <Form method="post">
-                <input type="hidden" name="intent" value="remove-domain" />
+                <input type="hidden" name="intent" value="delete-logo" />
                 <Button
                   type="submit"
-                  variant="subtle"
+                  variant="light"
                   color="red"
-                  loading={submitting("remove-domain")}
-                  style={{ minHeight: 44 }}
+                  size="sm"
+                  loading={submitting("delete-logo")}
                 >
-                  Отключить домен
+                  Удалить логотип
                 </Button>
               </Form>
-            ) : null}
-          </Stack>
-        </Paper>
-      </Stack>
-    </Container>
+            </Group>
+          ) : (
+            <Text size="sm" c="dimmed">
+              Логотип пока не загружен.
+            </Text>
+          )}
+          <Form method="post" encType="multipart/form-data">
+            <Stack gap="sm">
+              <input type="hidden" name="intent" value="upload-logo" />
+              <Text
+                component="label"
+                htmlFor="brand-logo-file"
+                size="sm"
+                fw={500}
+              >
+                Новый файл
+              </Text>
+              <input
+                id="brand-logo-file"
+                type="file"
+                name="logo"
+                accept="image/png,image/jpeg"
+                required
+              />
+              <Group justify="flex-end">
+                <Button
+                  type="submit"
+                  variant="default"
+                  size="sm"
+                  loading={submitting("upload-logo")}
+                >
+                  Загрузить логотип
+                </Button>
+              </Group>
+            </Stack>
+          </Form>
+        </DataPanel>
+
+        <DataPanel
+          title="Контакты, подпись и печать"
+          description="Название компании в PDF и на страницах берётся из бренда, а контакты, подпись и печать — из профиля исполнителя."
+        >
+          <Text size="sm">
+            {profile?.phone ?? "Телефон не заполнен"} ·{" "}
+            {profile?.email ?? "Почта не заполнена"}
+          </Text>
+          <Text size="sm" c="dimmed">
+            Подпись: {profile?.hasSignature ? "загружена" : "нет"} · Печать:{" "}
+            {profile?.hasStamp ? "загружена" : "нет"}
+          </Text>
+          <Button
+            component={Link}
+            to="/profile"
+            variant="default"
+            size="sm"
+            w="fit-content"
+          >
+            Открыть профиль
+          </Button>
+        </DataPanel>
+
+        <DataPanel
+          title="Свой домен"
+          description="Подключите домен, которым владеете. Он откроет вашу публичную страницу; ссылки на сметы продолжают работать на этом же домене."
+          actions={
+            <Badge color={DOMAIN_PHASE_COLOR[phase]} variant="light">
+              {DOMAIN_PHASE_LABEL[phase]}
+            </Badge>
+          }
+          data-testid="brand-domain"
+        >
+          <Form method="post">
+            <Stack gap="sm">
+              <input type="hidden" name="intent" value="save-domain" />
+              <Group align="flex-end" gap="sm" wrap="wrap">
+                <TextInput
+                  name="domain"
+                  label="Домен"
+                  placeholder="master.ru"
+                  defaultValue={settings?.customDomain ?? ""}
+                  maxLength={domainMax}
+                  size="sm"
+                  style={{ flex: 1, minWidth: 220 }}
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  loading={submitting("save-domain")}
+                >
+                  Сохранить домен
+                </Button>
+              </Group>
+            </Stack>
+          </Form>
+
+          {instructions && phase !== "verified" ? (
+            <Alert color="blue" title="Как подтвердить владение">
+              <Stack gap="sm">
+                <Text size="sm">
+                  Добавьте TXT-запись <Code>{instructions.dnsRecordName}</Code>{" "}
+                  со значением <Code>{instructions.dnsRecordValue}</Code>.
+                </Text>
+                <Text size="sm">
+                  Или положите файл <Code>{instructions.filePath}</Code> с этим
+                  же кодом по адресу <Code>{instructions.fileUrl}</Code>.
+                </Text>
+                <Text size="xs" c="dimmed">
+                  Проверка выполняется по запросу. Автоматического обновления
+                  DNS нет: после изменения записи нажмите кнопку ещё раз.
+                </Text>
+                <Group gap="sm" wrap="wrap">
+                  <Form method="post">
+                    <input
+                      type="hidden"
+                      name="intent"
+                      value="verify-domain-dns"
+                    />
+                    <Button
+                      type="submit"
+                      variant="light"
+                      size="sm"
+                      loading={submitting("verify-domain-dns")}
+                    >
+                      Проверить DNS
+                    </Button>
+                  </Form>
+                  <Form method="post">
+                    <input
+                      type="hidden"
+                      name="intent"
+                      value="verify-domain-file"
+                    />
+                    <Button
+                      type="submit"
+                      variant="light"
+                      size="sm"
+                      loading={submitting("verify-domain-file")}
+                    >
+                      Проверить файл
+                    </Button>
+                  </Form>
+                </Group>
+              </Stack>
+            </Alert>
+          ) : null}
+
+          {phase === "verified" ? (
+            <Alert color="green" title="Домен подтверждён">
+              <Text size="sm">
+                {settings?.customDomain} открывает публичную страницу бригады.
+                Домен работает и с приставкой www.
+                {settings?.verifiedAtLabel
+                  ? " Подтверждён " + settings.verifiedAtLabel + "."
+                  : ""}
+              </Text>
+            </Alert>
+          ) : null}
+
+          {settings?.customDomain ? (
+            <Form method="post">
+              <input type="hidden" name="intent" value="remove-domain" />
+              <Button
+                type="submit"
+                variant="subtle"
+                color="red"
+                size="sm"
+                loading={submitting("remove-domain")}
+              >
+                Отключить домен
+              </Button>
+            </Form>
+          ) : null}
+        </DataPanel>
+      </PageGrid>
+    </PageShell>
   );
 }

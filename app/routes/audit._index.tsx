@@ -144,9 +144,7 @@ export async function action({ request }: Route.ActionArgs) {
   const regionCode = findRegion(formText(formData, "region"))?.code ?? null;
   const session = await optionalSession(request);
 
-  let input: Awaited<ReturnType<typeof parseAuditUpload>> | null = null;
-  let failure: string | null = null;
-  let lineErrors: Array<{ rowNumber: number; message: string }> | undefined;
+  let input: Awaited<ReturnType<typeof parseAuditUpload>> | null;
 
   if (intent === "text") {
     const text = formText(formData, "text");
@@ -226,10 +224,8 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   if (!input.ok) {
-    failure = input.error;
-    lineErrors = input.lineErrors;
     return data<AuditCreateData>(
-      { error: failure, lineErrors, title },
+      { error: input.error, lineErrors: input.lineErrors, title },
       { status: 400 },
     );
   }
@@ -267,7 +263,6 @@ function RegionSelect({
         { value: "", label: "Не сравнивать с регионом" },
         ...regionOptions,
       ]}
-      styles={{ input: { minHeight: 44 } }}
     />
   );
 }
@@ -296,7 +291,6 @@ export default function AuditLanding({
                 to="/"
                 variant="default"
                 leftSection={<IconArrowLeft size={18} stroke={2} />}
-                style={{ minHeight: 44 }}
               >
                 На главную
               </Button>
@@ -377,7 +371,6 @@ export default function AuditLanding({
                 <Button
                   type="submit"
                   leftSection={<IconSearch size={18} stroke={2} />}
-                  style={{ minHeight: 44 }}
                   w={{ base: "100%", sm: "auto" }}
                   data-testid="audit-text-submit"
                 >
@@ -438,14 +431,12 @@ export default function AuditLanding({
                   description={`CSV или .xlsx, до ${Math.round(AUDIT_MAX_BYTES / (1024 * 1024))} МБ. PDF и фото пока не распознаются.`}
                   placeholder="Выберите файл"
                   required
-                  styles={{ input: { minHeight: 44 } }}
                   data-testid="audit-file"
                 />
                 <Button
                   type="submit"
                   variant="default"
                   leftSection={<IconSearch size={18} stroke={2} />}
-                  style={{ minHeight: 44 }}
                   w={{ base: "100%", sm: "auto" }}
                   data-testid="audit-file-submit"
                 >
@@ -480,17 +471,12 @@ export default function AuditLanding({
                       value: estimate.id,
                       label: estimate.label,
                     }))}
-                    styles={{ input: { minHeight: 44 } }}
                   />
                   <RegionSelect
                     regionOptions={loaderData.regionOptions}
                     defaultRegion={loaderData.defaultRegion}
                   />
-                  <Button
-                    type="submit"
-                    style={{ minHeight: 44 }}
-                    w={{ base: "100%", sm: "auto" }}
-                  >
+                  <Button type="submit" w={{ base: "100%", sm: "auto" }}>
                     Проверить сохранённую смету
                   </Button>
                 </Stack>

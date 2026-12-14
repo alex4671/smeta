@@ -29,8 +29,6 @@ import {
 import { PriceItemPicker, type PriceItemPickerEntry } from "./PriceItemPicker";
 import { SaveStatus } from "./SaveStatus";
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 export type EstimateSectionView = {
   id: string;
   title: string;
@@ -73,15 +71,22 @@ export function EstimateSectionCard({
   const fetcher = useFetcher<EditorActionData>();
   const sectionAction = useFetcher<EditorActionData>();
   const addItemAction = useFetcher<EditorActionData>();
-  const autosave = useAutosave(fetcher);
+  const {
+    dirtyRef: autosaveDirtyRef,
+    formRef: autosaveFormRef,
+    markDirty: autosaveMarkDirty,
+    saving: autosaveSaving,
+    schedule: autosaveSchedule,
+    submitNow: autosaveSubmitNow,
+  } = useAutosave(fetcher);
   const error = fetcher.data?.error;
 
   const change = () => {
-    autosave.markDirty();
-    autosave.schedule();
+    autosaveMarkDirty();
+    autosaveSchedule();
   };
   const blur = () => {
-    if (autosave.dirtyRef.current) autosave.submitNow();
+    if (autosaveDirtyRef.current) autosaveSubmitNow();
   };
 
   const actionButton = (
@@ -104,7 +109,6 @@ export function EstimateSectionCard({
         aria-label={label}
         title={label}
         color={intent === "delete-section" ? "red" : undefined}
-        style={{ minHeight: 44, minWidth: 44 }}
       >
         {icon}
       </ActionIcon>
@@ -117,12 +121,12 @@ export function EstimateSectionCard({
         <Stack gap={4}>
           <Group justify="space-between" align="flex-end" gap="sm" wrap="wrap">
             <form
-              ref={autosave.formRef}
+              ref={autosaveFormRef}
               method="post"
               action={action}
               onSubmit={(event) => {
                 event.preventDefault();
-                autosave.submitNow();
+                autosaveSubmitNow();
               }}
               style={{ flex: 1, minWidth: 0 }}
             >
@@ -135,7 +139,6 @@ export function EstimateSectionCard({
                 defaultValue={section.title}
                 onChange={change}
                 onBlur={blur}
-                styles={TOUCH_INPUT}
                 required
               />
               <Button
@@ -172,7 +175,7 @@ export function EstimateSectionCard({
               </Group>
             </Group>
           </Group>
-          <SaveStatus saving={autosave.saving} error={error} />
+          <SaveStatus saving={autosaveSaving} error={error} />
         </Stack>
 
         {error ? (
@@ -231,7 +234,6 @@ export function EstimateSectionCard({
               variant="default"
               leftSection={<IconPlus size={18} stroke={2} />}
               loading={addItemAction.state !== "idle"}
-              style={{ minHeight: 44 }}
             >
               Добавить позицию
             </Button>

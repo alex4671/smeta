@@ -37,7 +37,7 @@ function PlanCards({ cards }: { cards: LandingPlanCard[] }) {
           >
             <Stack gap="xs" h="100%">
               <Text fw={700}>{card.name}</Text>
-              <Text size="sm" c="dimmed" style={{ minHeight: 40 }}>
+              <Text size="sm" c="dimmed">
                 {card.description}
               </Text>
               <Text fw={700} size="lg">

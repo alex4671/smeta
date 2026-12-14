@@ -1,4 +1,0 @@
-#!/bin/sh
-# Verification gate: adds a "Verified:" trailer or blocks the commit.
-# Modes are set in .verify-gate.json (off / observe / enforce).
-exec node "$(git rev-parse --show-toplevel)/scripts/verification.mjs" gate "$1"

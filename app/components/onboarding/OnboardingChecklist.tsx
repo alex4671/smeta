@@ -85,7 +85,6 @@ export function OnboardingChecklist({ status }: { status: OnboardingStatus }) {
                   to={step.href}
                   variant="default"
                   size="compact-md"
-                  style={{ minHeight: 44 }}
                 >
                   {step.action}
                 </Button>

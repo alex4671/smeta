@@ -1,7 +1,21 @@
-import { Container, Stack, Text, Title } from "@mantine/core";
+import { Badge, Button, Divider, Menu } from "@mantine/core";
+import { Form, Link, useNavigation } from "react-router";
 
 import type { Route } from "./+types/_app.dashboard";
 import { Notification } from "~/components/Notification";
+import { DataPanel } from "~/components/layout/DataPanel";
+import { PageGrid } from "~/components/layout/PageGrid";
+import { PageShell } from "~/components/layout/PageShell";
+import { PageTabs, usePageTabs } from "~/components/layout/PageTabs";
+import {
+  SidebarActionRow,
+  SidebarActions,
+  SidebarOverflow,
+  SidebarPanel,
+  SidebarStats,
+  SidebarTitleBlock,
+  type SidebarStat,
+} from "~/components/layout/SidebarPanel";
 import { DemoResumeCard } from "~/components/onboarding/DemoResumeCard";
 import { OnboardingChecklist } from "~/components/onboarding/OnboardingChecklist";
 import { MoneyOverview } from "~/components/payments/MoneyOverview";
@@ -14,6 +28,7 @@ import { emailVerificationRequired } from "~/lib/auth/verification-policy.server
 import { getOnboardingStatus } from "~/lib/onboarding/onboarding.server";
 import { withoutOnboardingStep } from "~/lib/onboarding/onboarding";
 import { getMoneyOverview } from "~/lib/payments/payments.server";
+import { submissionPhase } from "~/lib/utils/forms";
 import { formatRub } from "~/lib/utils/money";
 
 export function meta() {
@@ -77,20 +92,130 @@ export async function loader({ context }: Route.LoaderArgs) {
   };
 }
 
+const DASHBOARD_TABS = [
+  { key: "start", label: "Старт" },
+  { key: "overview", label: "Обзор" },
+] as const;
+
+type DashboardTab = (typeof DASHBOARD_TABS)[number]["key"];
+
+/**
+ * The dashboard has two concerns for a new account: the way in (templates)
+ * and the overview (money). Tabs split them until the first estimate exists;
+ * from then on the overview is the only view, exactly as before, when the
+ * templates used to disappear from the page. The tab is URL state, so a
+ * reload and a link land on the same block.
+ */
 export default function Dashboard({ loaderData }: Route.ComponentProps) {
   const user = useUser();
+  const navigation = useNavigation();
+  const { canViewMoney, money, onboarding, verification } = loaderData;
+  const hasEstimates = onboarding.hasEstimates;
+  const { tab, selectTab } = usePageTabs({
+    tabs: DASHBOARD_TABS,
+    defaultTab: hasEstimates ? "overview" : "start",
+  });
+  // A returning account keeps the overview whatever the URL says: the
+  // templates tab no longer exists there.
+  const activeTab: DashboardTab = hasEstimates ? "overview" : (tab ?? "start");
+  const creating =
+    submissionPhase(navigation, { path: "/estimates", intent: "create" })
+      .phase === "submitting";
+  const stats: SidebarStat[] = [
+    ...(onboarding.complete
+      ? []
+      : [
+          {
+            label: "Первый запуск",
+            value: onboarding.completed + " из " + onboarding.total,
+          },
+        ]),
+    ...(canViewMoney
+      ? [
+          { label: "Получено", value: money.receivedLabel },
+          { label: "Ожидается", value: money.expectedLabel },
+          { label: "Просрочено", value: money.overdueLabel },
+          { label: "Остаток долга", value: money.debtLabel },
+        ]
+      : []),
+  ];
 
   return (
-    <Container size="lg" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Stack gap={2}>
-          <Title order={1} size="h3">
-            Добро пожаловать, {user.name || "Аноним"}
-          </Title>
-          <Text c="dimmed">{user.email}</Text>
-        </Stack>
+    <PageShell>
+      <PageGrid
+        sidebar={
+          <SidebarPanel>
+            <SidebarTitleBlock
+              title={"Добро пожаловать, " + (user.name || "Аноним")}
+              badges={
+                <Badge variant="light" color="gray">
+                  {user.workspace.roleLabel}
+                </Badge>
+              }
+              meta={user.email}
+            />
 
-        {loaderData.verification !== "verified" ? (
+            {stats.length > 0 ? (
+              <>
+                <Divider />
+                <SidebarStats items={stats} />
+              </>
+            ) : null}
+
+            <Divider />
+
+            <SidebarActions>
+              {/* `?index` targets the index action; a bare /estimates is the layout route with no action. */}
+              <Form method="post" action="/estimates?index">
+                <input type="hidden" name="intent" value="create" />
+                <Button type="submit" size="sm" fullWidth loading={creating}>
+                  Создать смету
+                </Button>
+              </Form>
+              <SidebarActionRow>
+                <Button
+                  component={Link}
+                  to="/estimates"
+                  size="xs"
+                  variant="default"
+                >
+                  К сметам
+                </Button>
+                <SidebarOverflow label="Другие действия">
+                  <Menu.Item component={Link} to="/estimates/new">
+                    Создать из шаблона
+                  </Menu.Item>
+                  <Menu.Item component={Link} to="/estimates/ai">
+                    Собрать смету с ИИ
+                  </Menu.Item>
+                  <Menu.Item component={Link} to="/estimates/import">
+                    Импорт старой сметы
+                  </Menu.Item>
+                  <Menu.Item component={Link} to="/floor-plans">
+                    Планировка по фото
+                  </Menu.Item>
+                  <Menu.Item component={Link} to="/audit">
+                    Проверить смету
+                  </Menu.Item>
+                </SidebarOverflow>
+              </SidebarActionRow>
+            </SidebarActions>
+
+            {hasEstimates ? null : (
+              <>
+                <Divider />
+                <PageTabs
+                  tabs={DASHBOARD_TABS}
+                  active={activeTab}
+                  onSelect={selectTab}
+                  label="Разделы панели"
+                />
+              </>
+            )}
+          </SidebarPanel>
+        }
+      >
+        {verification !== "verified" ? (
           <Notification
             type="warning"
             title="Почта не подтверждена"
@@ -99,29 +224,21 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
           />
         ) : null}
 
-        {loaderData.canViewMoney ? (
-          <MoneyOverview money={loaderData.money} />
-        ) : null}
-
-        <OnboardingChecklist status={loaderData.onboarding} />
-
         <DemoResumeCard />
 
-        {loaderData.onboarding.hasEstimates ? null : (
-          <Stack gap="md">
-            <Stack gap={2}>
-              <Title order={2} size="h4">
-                Начните с шаблона
-              </Title>
-              <Text size="sm" c="dimmed">
-                Шаблон создаст разделы и примерные цены — их можно сразу
-                поправить под свой объект.
-              </Text>
-            </Stack>
+        <OnboardingChecklist status={onboarding} />
+
+        {activeTab === "start" ? (
+          <DataPanel
+            title="Начните с шаблона"
+            description="Шаблон создаст разделы и примерные цены — их можно сразу поправить под свой объект."
+          >
             <TemplateStartCards />
-          </Stack>
-        )}
-      </Stack>
-    </Container>
+          </DataPanel>
+        ) : canViewMoney ? (
+          <MoneyOverview money={money} />
+        ) : null}
+      </PageGrid>
+    </PageShell>
   );
 }

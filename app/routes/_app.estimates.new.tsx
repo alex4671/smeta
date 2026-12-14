@@ -1,7 +1,6 @@
 import {
   Badge,
   Button,
-  Container,
   Group,
   List,
   Paper,
@@ -19,6 +18,9 @@ import { z } from "zod";
 import type { Route } from "./+types/_app.estimates.new";
 import { EstimatePaywall } from "../components/EstimatePaywall";
 import { Notification } from "../components/Notification";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { requireUser } from "../lib/auth/session.server";
 import { estimatePaywallFrom } from "../lib/estimates/access-view";
 import {
@@ -127,29 +129,22 @@ export default function NewEstimate({
   };
 
   return (
-    <Container size="xl" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
-          <Stack gap={2} style={{ minWidth: 0 }}>
-            <Title order={1} size="h3">
-              Новая смета
-            </Title>
-            <Text c="dimmed" size="sm">
-              Шаблон создаст готовые разделы и позиции с примерными ценами — их
-              можно сразу править. Или начните с пустой сметы.
-            </Text>
-          </Stack>
-
-          <Button
-            component={Link}
-            to="/estimates"
-            variant="default"
-            leftSection={<IconArrowLeft size={18} stroke={2} />}
-            style={{ minHeight: 44 }}
-          >
-            К списку
-          </Button>
-        </Group>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Новая смета"
+          description="Шаблон создаст готовые разделы и позиции с примерными ценами — их можно сразу править. Или начните с пустой сметы."
+          actions={
+            <Button
+              component={Link}
+              to="/estimates"
+              variant="default"
+              leftSection={<IconArrowLeft size={18} stroke={2} />}
+            >
+              К списку
+            </Button>
+          }
+        />
 
         {actionData && "error" in actionData && !paywall ? (
           <Notification
@@ -213,9 +208,9 @@ export default function NewEstimate({
                       type="submit"
                       variant="light"
                       fullWidth
+                      size="sm"
                       aria-label={"Создать из шаблона «" + template.title + "»"}
                       loading={templateSubmitting(template.id)}
-                      style={{ minHeight: 44 }}
                     >
                       Создать из шаблона
                     </Button>
@@ -243,9 +238,9 @@ export default function NewEstimate({
                   type="submit"
                   variant="default"
                   fullWidth
+                  size="sm"
                   leftSection={<IconPlus size={18} stroke={2} />}
                   loading={creatingBlank}
-                  style={{ minHeight: 44 }}
                 >
                   Создать пустую смету
                 </Button>
@@ -254,14 +249,14 @@ export default function NewEstimate({
           </Paper>
         </SimpleGrid>
 
-        <Group gap="xs" align="center">
+        <Group gap="xs" align="flex-start" wrap="nowrap">
           <IconLayoutList size={18} stroke={2} aria-hidden />
-          <Text size="sm" c="dimmed">
+          <Text size="sm" c="dimmed" style={{ minWidth: 0 }}>
             Все шаблоны — это примерные цены без нормативной базы. Проверьте
             суммы под свой объект перед отправкой заказчику.
           </Text>
         </Group>
-      </Stack>
-    </Container>
+      </PageGrid>
+    </PageShell>
   );
 }

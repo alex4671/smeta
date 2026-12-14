@@ -18,22 +18,22 @@ the wait.
 From the integration branch:
 
 ```bash
-npm run worktree:add -- ticket-03-templates
+bun run worktree:add -- ticket-03-templates
 ```
 
 It creates `feat/ticket-03-templates` in the temp directory, links the
 installed `node_modules`, copies `.env`, and prints absolute paths. A fresh
-`npm ci` is not needed.
+`bun install --frozen-lockfile` is not needed.
 
 ## Ports and databases
 
 Each worktree must use its own port and database:
 
 ```bash
-E2E_PORT=3117 npm run test:e2e -- tests/e2e/estimate-editor.spec.ts
+E2E_PORT=3117 bun run test:e2e -- tests/e2e/estimate-editor.spec.ts
 ```
 
-A full `npm run verify` starts `E2E_SHARDS` processes on `E2E_PORT + n`. Give
+A full `bun run verify` starts `E2E_SHARDS` processes on `E2E_PORT + n`. Give
 worktrees spaced base ports (3117, 3127, 3137) so two sharded runs never
 overlap.
 

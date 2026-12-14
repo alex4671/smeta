@@ -1,16 +1,17 @@
 import {
   Anchor,
+  Box,
   Button,
-  Container,
+  Divider,
   Group,
   NativeSelect,
-  Paper,
   SimpleGrid,
   Stack,
   Text,
   TextInput,
-  Title,
 } from "@mantine/core";
+import IconFileText from "@tabler/icons-react/icons/IconFileText";
+import IconSearchOff from "@tabler/icons-react/icons/IconSearchOff";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
 
@@ -20,6 +21,11 @@ import { EstimateStatusBadge } from "../components/estimate/EstimateStatusBadge"
 import { EstimateDeleteButton } from "../components/EstimateDeleteButton";
 import { EstimatePaywall } from "../components/EstimatePaywall";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { EmptyState } from "../components/layout/EmptyState";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { TemplateStartCards } from "../components/onboarding/TemplateStartCards";
 import { requireUser } from "../lib/auth/session.server";
 import {
@@ -176,70 +182,42 @@ export default function Estimates({
   const showingFrom = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const showingTo = Math.min(total, page * pageSize);
 
-  return (
-    <Container size="xl" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
-          <Stack gap={2}>
-            <Title order={1} size="h3">
-              Сметы
-            </Title>
-            <Text c="dimmed" size="sm">
-              Здесь собраны ваши сметы. Откройте смету, чтобы посмотреть итог.
-            </Text>
-          </Stack>
+  // The same controls the list always had: a blank estimate, then the ways to
+  // start from a template, an AI draft, an old document or a floor plan.
+  const createActions = (
+    <>
+      <Form method="post">
+        <input type="hidden" name="intent" value="create" />
+        <Button type="submit" loading={creating}>
+          Создать смету
+        </Button>
+      </Form>
+      <Button component={Link} to="/estimates/new" variant="default">
+        Создать из шаблона
+      </Button>
+      <Button component={Link} to="/estimates/ai" variant="light">
+        Собрать смету с ИИ
+      </Button>
+      <Button component={Link} to="/estimates/import" variant="default">
+        Импорт старой сметы
+      </Button>
+      <Button component={Link} to="/floor-plans" variant="default">
+        Планировка по фото
+      </Button>
+      <Button component={Link} to="/audit" variant="default">
+        Проверить смету
+      </Button>
+    </>
+  );
 
-          {estimates.length > 0 || filtered ? (
-            <Group gap="sm" wrap="wrap">
-              <Form method="post">
-                <input type="hidden" name="intent" value="create" />
-                <Button type="submit" loading={creating}>
-                  Создать смету
-                </Button>
-              </Form>
-              <Button
-                component={Link}
-                to="/estimates/new"
-                variant="default"
-                style={{ minHeight: 44 }}
-              >
-                Создать из шаблона
-              </Button>
-              <Button
-                component={Link}
-                to="/estimates/ai"
-                variant="light"
-                style={{ minHeight: 44 }}
-              >
-                Собрать смету с ИИ
-              </Button>
-              <Button
-                component={Link}
-                to="/estimates/import"
-                variant="default"
-                style={{ minHeight: 44 }}
-              >
-                Импорт старой сметы
-              </Button>
-              <Button
-                component={Link}
-                to="/floor-plans"
-                variant="default"
-                style={{ minHeight: 44 }}
-              >
-                Планировка по фото
-              </Button>
-              <Button
-                component={Link}
-                to="/audit"
-                variant="default"
-                style={{ minHeight: 44 }}
-              >
-                Проверить смету
-              </Button>
-            </Group>
-          ) : null}
-        </Group>
+  return (
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Сметы"
+          description="Здесь собраны ваши сметы. Откройте смету, чтобы посмотреть итог."
+          actions={estimates.length > 0 || filtered ? createActions : undefined}
+        />
 
         {actionData && "ok" in actionData ? (
           <Notification
@@ -264,7 +242,10 @@ export default function Estimates({
           />
         ) : null}
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel
+          title="Фильтры"
+          description="Поиск по названию, клиенту, объекту или номеру — фильтры живут в адресе страницы."
+        >
           {/* Keyed by the filters: a reset link remounts the form, so the
               uncontrolled inputs show the URL's values instead of the text
               the user typed before the reset. */}
@@ -313,19 +294,10 @@ export default function Estimates({
                 />
               </SimpleGrid>
               <Group gap="sm" wrap="wrap">
-                <Button
-                  type="submit"
-                  variant="default"
-                  style={{ minHeight: 44 }}
-                >
+                <Button type="submit" variant="default">
                   Показать
                 </Button>
-                <Button
-                  component={Link}
-                  to="/estimates"
-                  variant="subtle"
-                  style={{ minHeight: 44 }}
-                >
+                <Button component={Link} to="/estimates" variant="subtle">
                   Сбросить
                 </Button>
                 <Text size="sm" c="dimmed" data-testid="estimate-count">
@@ -336,96 +308,102 @@ export default function Estimates({
               </Group>
             </Stack>
           </Form>
-        </Paper>
+        </DataPanel>
 
         {estimates.length > 0 ? (
           <>
-            <Stack gap="sm">
-              {estimates.map((estimate) => (
-                <Paper
-                  key={estimate.id}
-                  withBorder
-                  p="md"
-                  radius="md"
-                  data-testid="estimate-card"
-                >
-                  <Group justify="space-between" wrap="wrap" gap="md">
-                    <Stack gap={3} style={{ minWidth: 0 }}>
-                      <Group gap="sm" wrap="wrap" align="center">
-                        <Anchor
-                          component={Link}
-                          to={"/estimates/" + estimate.id}
-                          fw={600}
+            <DataPanel
+              title="Список"
+              description="Откройте смету, чтобы изменить состав, цены и статус."
+            >
+              <Stack gap={0}>
+                {estimates.map((estimate, index) => (
+                  <Box key={estimate.id} data-testid="estimate-card">
+                    {index === 0 ? null : <Divider />}
+                    <Group
+                      justify="space-between"
+                      align="flex-start"
+                      wrap="wrap"
+                      gap="md"
+                      py="sm"
+                    >
+                      <Stack gap={3} style={{ minWidth: 0, flex: "1 1 260px" }}>
+                        <Group gap="sm" wrap="wrap" align="center">
+                          <Anchor
+                            component={Link}
+                            to={"/estimates/" + estimate.id}
+                            fw={600}
+                            style={{ overflowWrap: "anywhere" }}
+                          >
+                            {estimate.title}
+                          </Anchor>
+                          <EstimateStatusBadge status={estimate.status} />
+                        </Group>
+                        <Text
+                          size="xs"
+                          c="dimmed"
                           style={{ overflowWrap: "anywhere" }}
                         >
-                          {estimate.title}
-                        </Anchor>
-                        <EstimateStatusBadge status={estimate.status} />
-                      </Group>
-                      <Text
-                        size="xs"
-                        c="dimmed"
-                        style={{ overflowWrap: "anywhere" }}
-                      >
-                        {estimate.number ? `№ ${estimate.number} · ` : null}
-                        Создана {formatRuDate(estimate.createdAt)}
-                        {estimate.clientId ? (
-                          <>
-                            {" · "}
-                            <Anchor
-                              component={Link}
-                              to={"/clients/" + estimate.clientId}
-                            >
-                              {estimate.clientName ?? "Клиент"}
-                            </Anchor>
-                          </>
-                        ) : estimate.clientName ? (
-                          " · " + estimate.clientName
-                        ) : null}
-                        {estimate.objectId ? (
-                          <>
-                            {" · "}
-                            <Anchor
-                              component={Link}
-                              to={"/objects/" + estimate.objectId}
-                            >
-                              {estimate.objectName ?? "Объект"}
-                            </Anchor>
-                          </>
-                        ) : estimate.objectName ? (
-                          " · " + estimate.objectName
-                        ) : null}
-                      </Text>
-                    </Stack>
+                          {estimate.number ? `№ ${estimate.number} · ` : null}
+                          Создана {formatRuDate(estimate.createdAt)}
+                          {estimate.clientId ? (
+                            <>
+                              {" · "}
+                              <Anchor
+                                component={Link}
+                                to={"/clients/" + estimate.clientId}
+                              >
+                                {estimate.clientName ?? "Клиент"}
+                              </Anchor>
+                            </>
+                          ) : estimate.clientName ? (
+                            " · " + estimate.clientName
+                          ) : null}
+                          {estimate.objectId ? (
+                            <>
+                              {" · "}
+                              <Anchor
+                                component={Link}
+                                to={"/objects/" + estimate.objectId}
+                              >
+                                {estimate.objectName ?? "Объект"}
+                              </Anchor>
+                            </>
+                          ) : estimate.objectName ? (
+                            " · " + estimate.objectName
+                          ) : null}
+                        </Text>
+                      </Stack>
 
-                    <Group gap="sm" wrap="wrap">
-                      <Text fw={600} style={{ whiteSpace: "nowrap" }}>
-                        {estimate.totalLabel}
-                      </Text>
-                      <Button
-                        component="a"
-                        href={"/estimates/" + estimate.id + "/pdf"}
-                        variant="default"
-                        size="compact-md"
-                      >
-                        PDF
-                      </Button>
-                      <EstimateArchiveButton
-                        estimateId={estimate.id}
-                        title={estimate.title}
-                        archived={estimate.status === "archived"}
-                        action="/estimates"
-                      />
-                      <EstimateDeleteButton
-                        estimateId={estimate.id}
-                        title={estimate.title}
-                        action="/estimates"
-                      />
+                      <Group gap="sm" wrap="wrap" align="center">
+                        <Text fw={600} style={{ whiteSpace: "nowrap" }}>
+                          {estimate.totalLabel}
+                        </Text>
+                        <Button
+                          component="a"
+                          href={"/estimates/" + estimate.id + "/pdf"}
+                          variant="default"
+                          size="compact-md"
+                        >
+                          PDF
+                        </Button>
+                        <EstimateArchiveButton
+                          estimateId={estimate.id}
+                          title={estimate.title}
+                          archived={estimate.status === "archived"}
+                          action="/estimates"
+                        />
+                        <EstimateDeleteButton
+                          estimateId={estimate.id}
+                          title={estimate.title}
+                          action="/estimates"
+                        />
+                      </Group>
                     </Group>
-                  </Group>
-                </Paper>
-              ))}
-            </Stack>
+                  </Box>
+                ))}
+              </Stack>
+            </DataPanel>
 
             {pageCount > 1 ? (
               <Group justify="center" gap="sm" wrap="wrap">
@@ -434,7 +412,6 @@ export default function Estimates({
                   to={estimateListHref(filters, { page: page - 1 })}
                   variant="default"
                   disabled={page <= 1}
-                  style={{ minHeight: 44 }}
                 >
                   Назад
                 </Button>
@@ -446,7 +423,6 @@ export default function Estimates({
                   to={estimateListHref(filters, { page: page + 1 })}
                   variant="default"
                   disabled={page >= pageCount}
-                  style={{ minHeight: 44 }}
                 >
                   Дальше
                 </Button>
@@ -454,94 +430,34 @@ export default function Estimates({
             ) : null}
           </>
         ) : filtered ? (
-          <Paper withBorder p="xl" radius="md">
-            <Stack align="flex-start" gap="md">
-              <Title order={2} size="h5">
-                Ничего не найдено
-              </Title>
-              <Text size="sm" c="dimmed">
-                Измените запрос или сбросьте фильтры — сметы не удалены.
-              </Text>
-              <Button
-                component={Link}
-                to="/estimates"
-                variant="default"
-                style={{ minHeight: 44 }}
-              >
+          <EmptyState
+            icon={<IconSearchOff size={22} stroke={1.75} />}
+            title="Ничего не найдено"
+            description="Измените запрос или сбросьте фильтры — сметы не удалены."
+            actions={
+              <Button component={Link} to="/estimates" variant="default">
                 Сбросить фильтры
               </Button>
-            </Stack>
-          </Paper>
+            }
+          />
         ) : (
-          <Stack gap="md">
-            <Paper withBorder p="xl" radius="md">
-              <Stack align="flex-start" gap="md">
-                <Title order={2} size="h5">
-                  Пока нет смет
-                </Title>
-                <Text size="sm" c="dimmed">
-                  Начните с готового шаблона или с чистого листа. Шаблон создаст
-                  разделы и примерные цены — их можно сразу поправить под свой
-                  объект.
-                </Text>
-                <Group gap="sm" wrap="wrap">
-                  <Form method="post">
-                    <input type="hidden" name="intent" value="create" />
-                    <Button type="submit" loading={creating}>
-                      Создать смету
-                    </Button>
-                  </Form>
-                  <Button
-                    component={Link}
-                    to="/estimates/new"
-                    variant="default"
-                    style={{ minHeight: 44 }}
-                  >
-                    Создать из шаблона
-                  </Button>
-                  <Button
-                    component={Link}
-                    to="/estimates/ai"
-                    variant="light"
-                    style={{ minHeight: 44 }}
-                  >
-                    Собрать смету с ИИ
-                  </Button>
-                  <Button
-                    component={Link}
-                    to="/estimates/import"
-                    variant="default"
-                    style={{ minHeight: 44 }}
-                  >
-                    Импорт старой сметы
-                  </Button>
-                  <Button
-                    component={Link}
-                    to="/floor-plans"
-                    variant="default"
-                    style={{ minHeight: 44 }}
-                  >
-                    Планировка по фото
-                  </Button>
-                </Group>
-              </Stack>
-            </Paper>
+          <>
+            <EmptyState
+              icon={<IconFileText size={22} stroke={1.75} />}
+              title="Пока нет смет"
+              description="Начните с готового шаблона или с чистого листа. Шаблон создаст разделы и примерные цены — их можно сразу поправить под свой объект."
+              actions={createActions}
+            />
 
-            <Stack gap="md">
-              <Stack gap={2}>
-                <Title order={2} size="h4">
-                  Начните с шаблона
-                </Title>
-                <Text size="sm" c="dimmed">
-                  Три готовых набора работ. Цены примерные — проверьте их под
-                  свой объект перед отправкой заказчику.
-                </Text>
-              </Stack>
+            <DataPanel
+              title="Начните с шаблона"
+              description="Три готовых набора работ. Цены примерные — проверьте их под свой объект перед отправкой заказчику."
+            >
               <TemplateStartCards />
-            </Stack>
-          </Stack>
+            </DataPanel>
+          </>
         )}
-      </Stack>
-    </Container>
+      </PageGrid>
+    </PageShell>
   );
 }

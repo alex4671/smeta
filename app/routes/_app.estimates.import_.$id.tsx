@@ -3,7 +3,6 @@ import {
   Badge,
   Button,
   Checkbox,
-  Container,
   Group,
   NativeSelect,
   Paper,
@@ -12,7 +11,6 @@ import {
   Stack,
   Text,
   TextInput,
-  Title,
 } from "@mantine/core";
 import IconArrowLeft from "@tabler/icons-react/icons/IconArrowLeft";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
@@ -21,6 +19,10 @@ import { z } from "zod";
 import type { Route } from "./+types/_app.estimates.import_.$id";
 import { EstimatePaywall } from "../components/EstimatePaywall";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { requireUser } from "../lib/auth/session.server";
 import {
   ESTIMATE_IMPORT_DEFAULT_SECTION,
@@ -271,29 +273,34 @@ function RowCard({
             label="Название"
             defaultValue={row.name}
             maxLength={500}
+            size="sm"
           />
           <TextInput
             name={prefix + "unit"}
             label="Единица"
             defaultValue={row.unit}
             maxLength={50}
+            size="sm"
           />
           <TextInput
             name={prefix + "quantity"}
             label="Количество"
             defaultValue={row.quantity}
             inputMode="decimal"
+            size="sm"
           />
           <TextInput
             name={prefix + "price"}
             label="Цена за единицу, ₽"
             defaultValue={row.price}
             inputMode="decimal"
+            size="sm"
           />
           <NativeSelect
             name={prefix + "kind"}
             label="Вид"
             defaultValue={row.kind}
+            size="sm"
             data={[
               { value: "work", label: "Работа" },
               { value: "material", label: "Материал" },
@@ -304,6 +311,7 @@ function RowCard({
             label="Раздел"
             defaultValue={row.section || ESTIMATE_IMPORT_DEFAULT_SECTION}
             maxLength={200}
+            size="sm"
           />
         </SimpleGrid>
         <input type="hidden" name={prefix + "number"} value={row.rowNumber} />
@@ -334,29 +342,28 @@ export default function EstimateImportPreview({
   ).length;
 
   return (
-    <Container size="lg" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
-          <Stack gap={2}>
-            <Title order={1} size="h3">
-              Предпросмотр импорта
-            </Title>
-            <Text c="dimmed" size="sm">
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Предпросмотр импорта"
+          description={
+            <span style={{ display: "block", overflowWrap: "anywhere" }}>
               {loaderData.job.fileName} · строк: {rows.length}. Проверьте
               названия, единицы, количества и цены. Запишутся только отмеченные
               строки.
-            </Text>
-          </Stack>
-          <Button
-            component={Link}
-            to="/estimates/import"
-            variant="default"
-            leftSection={<IconArrowLeft size={18} stroke={2} />}
-            style={{ minHeight: 44 }}
-          >
-            Другой файл
-          </Button>
-        </Group>
+            </span>
+          }
+          actions={
+            <Button
+              component={Link}
+              to="/estimates/import"
+              variant="default"
+              leftSection={<IconArrowLeft size={18} stroke={2} />}
+            >
+              Другой файл
+            </Button>
+          }
+        />
 
         <Alert color="yellow" title="Черновик, проверьте">
           Строки с ошибками и дубликаты видны построчно. ИИ не придумывает цены:
@@ -365,9 +372,11 @@ export default function EstimateImportPreview({
         </Alert>
 
         {loaderData.job.note ? (
-          <Paper withBorder p="md" radius="md">
-            <Text size="sm">{loaderData.job.note}</Text>
-          </Paper>
+          <DataPanel title="Примечание к файлу">
+            <Text size="sm" style={{ overflowWrap: "anywhere" }}>
+              {loaderData.job.note}
+            </Text>
+          </DataPanel>
         ) : null}
 
         {actionData?.error ? (
@@ -385,37 +394,37 @@ export default function EstimateImportPreview({
           />
         ) : null}
 
-        <Group gap="sm" wrap="wrap">
-          <Badge variant="light">Всего: {rows.length}</Badge>
-          <Badge color="green" variant="light">
-            Новых: {rows.filter((row) => row.status === "ok").length}
-          </Badge>
-          <Badge color="yellow" variant="light">
-            Дубликатов:{" "}
-            {rows.filter((row) => row.status === "duplicate").length}
-          </Badge>
-          <Badge color="red" variant="light">
-            Ошибок: {rows.filter((row) => row.status === "error").length}
-          </Badge>
-          <Text size="sm" c="dimmed">
-            ИИ-импорты: {quota.used} из {quota.limit}
-          </Text>
-        </Group>
+        <DataPanel title="Сводка">
+          <Group gap="sm" wrap="wrap">
+            <Badge variant="light">Всего: {rows.length}</Badge>
+            <Badge color="green" variant="light">
+              Новых: {rows.filter((row) => row.status === "ok").length}
+            </Badge>
+            <Badge color="yellow" variant="light">
+              Дубликатов:{" "}
+              {rows.filter((row) => row.status === "duplicate").length}
+            </Badge>
+            <Badge color="red" variant="light">
+              Ошибок: {rows.filter((row) => row.status === "error").length}
+            </Badge>
+            <Text size="sm" c="dimmed">
+              ИИ-импорты: {quota.used} из {quota.limit}
+            </Text>
+          </Group>
+        </DataPanel>
 
         <Form method="post">
-          <Stack gap="md">
+          <Stack gap="lg">
             <input type="hidden" name="rowCount" value={rows.length} />
 
-            <Paper withBorder p="md" radius="md">
-              <Stack gap="md">
-                <Title order={2} size="h5">
-                  Куда перенести
-                </Title>
+            <DataPanel title="Куда перенести">
+              <Stack gap="sm">
                 <Checkbox
                   name="targetEstimate"
                   value="1"
                   label="В смету"
                   defaultChecked
+                  size="sm"
                 />
                 <Checkbox
                   name="targetPriceList"
@@ -423,17 +432,20 @@ export default function EstimateImportPreview({
                   label="В прайс-лист"
                   description="Позиции добавятся в справочник. Дубликаты потребуют решения."
                   defaultChecked={false}
+                  size="sm"
                 />
                 <TextInput
                   name="title"
                   label="Название новой сметы"
                   defaultValue={loaderData.job.title}
                   maxLength={ESTIMATE_IMPORT_TITLE_MAX}
+                  size="sm"
                 />
                 <NativeSelect
                   name="existingEstimateId"
                   label="Или добавьте в существующий черновик"
                   defaultValue=""
+                  size="sm"
                   data={[
                     { value: "", label: "Создать новую смету" },
                     ...loaderData.targets.map((target) => ({
@@ -454,7 +466,7 @@ export default function EstimateImportPreview({
                   </Radio.Group>
                 ) : null}
               </Stack>
-            </Paper>
+            </DataPanel>
 
             <Stack gap="sm">
               {rows.map((row, index) => (
@@ -467,8 +479,8 @@ export default function EstimateImportPreview({
                 type="submit"
                 name="intent"
                 value="confirm"
+                size="sm"
                 loading={confirming}
-                style={{ minHeight: 44 }}
                 data-testid="estimate-import-confirm"
               >
                 Перенести отмеченные строки
@@ -478,8 +490,8 @@ export default function EstimateImportPreview({
                 name="intent"
                 value="revalidate"
                 variant="default"
+                size="sm"
                 loading={revalidating}
-                style={{ minHeight: 44 }}
               >
                 Проверить правки
               </Button>
@@ -489,16 +501,11 @@ export default function EstimateImportPreview({
 
         <Form method="post">
           <input type="hidden" name="intent" value="cancel" />
-          <Button
-            type="submit"
-            variant="subtle"
-            color="red"
-            style={{ minHeight: 44 }}
-          >
+          <Button type="submit" variant="subtle" color="red" size="sm">
             Отменить импорт
           </Button>
         </Form>
-      </Stack>
-    </Container>
+      </PageGrid>
+    </PageShell>
   );
 }

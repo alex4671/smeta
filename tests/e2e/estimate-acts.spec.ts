@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { fillInlineField, openTab } from "./helpers";
 import { signUpOnPlan } from "./plan-helpers";
 import { pdfText } from "./pdf-text";
 
@@ -26,12 +27,11 @@ async function createEstimateWithLine(page: Page): Promise<string> {
   await sectionAdded;
 
   await page.getByRole("button", { name: "Добавить позицию" }).click();
-  await page.getByLabel("Название", { exact: true }).fill("Поклейка обоев");
-  await page.getByRole("combobox", { name: /Единица/ }).fill("м²");
-  await page.getByLabel("Количество", { exact: true }).fill("12,5");
-  await page.getByLabel("Цена, ₽", { exact: true }).fill("1000");
+  await fillInlineField(page, "Название", "Поклейка обоев");
+  await fillInlineField(page, "Единица", "м²");
+  await fillInlineField(page, "Количество", "12,5");
   const itemSaved = waitForAction(page, estimateUrl, "save-item");
-  await page.getByLabel("Цена, ₽", { exact: true }).blur();
+  await fillInlineField(page, "Цена, ₽", "1000");
   await itemSaved;
   await expect(page.getByTestId("estimate-client-total")).toHaveText(
     "12 500 ₽",
@@ -65,6 +65,7 @@ test("issue acts, warn about a duplicate period and show progress publicly", asy
   const estimateUrl = await createEstimateWithLine(page);
   const factInput = page.getByLabel("Факт: Поклейка обоев");
 
+  await openTab(page, "Деньги");
   await page.getByTestId("acts-panel").scrollIntoViewIfNeeded();
   await page.getByLabel("Начало периода", { exact: true }).fill("2026-12-01");
   await page.getByLabel("Конец периода", { exact: true }).fill("2026-12-15");
@@ -124,7 +125,7 @@ test("issue acts, warn about a duplicate period and show progress publicly", asy
   expect(text).toContain("Подпись заказчика");
 
   // The customer opens the same living link and sees the billed progress.
-  await page.getByTestId("acts-panel").scrollIntoViewIfNeeded();
+  await openTab(page, "Смета");
   const shareUrl = await page
     .getByLabel("Ссылка для заказчика", { exact: true })
     .inputValue();

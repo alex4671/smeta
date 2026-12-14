@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { fillInlineField, inlineField, signUp } from "./helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
@@ -62,21 +62,18 @@ test("creates an estimate from a template and keeps the copy editable", async ({
   ).toBeVisible();
 
   // The template's four sections and their lines arrived as real rows.
-  const sections = page.getByRole("textbox", { name: "Раздел", exact: true });
+  const sections = page.getByRole("button", { name: "Раздел", exact: true });
   await expect(sections).toHaveCount(4);
-  await expect(sections.first()).toHaveValue("Демонтаж");
+  await expect(sections.first()).toHaveText("Демонтаж");
 
-  const names = page.getByRole("textbox", { name: "Название", exact: true });
+  const names = page.getByRole("button", { name: "Название", exact: true });
   await expect(names).toHaveCount(14);
-  await expect(names.first()).toHaveValue("Демонтаж старых обоев");
+  await expect(names.first()).toHaveText("Демонтаж старых обоев");
   await expect(page.getByText("225 000 ₽").first()).toBeVisible();
 
   // The copy is a normal estimate: edit a price, save and read it back.
-  const firstPrice = page.getByLabel("Цена, ₽", { exact: true }).first();
-  await firstPrice.fill("150");
-
   const saved = waitForSave(page, page.url());
-  await firstPrice.blur();
+  await fillInlineField(page, "Цена, ₽", "150");
   await saved;
 
   await expect(page.getByText("226 800 ₽").first()).toBeVisible();
@@ -85,9 +82,7 @@ test("creates an estimate from a template and keeps the copy editable", async ({
   await expect(
     page.getByRole("heading", { name: "Ремонт квартиры" }),
   ).toBeVisible();
-  await expect(page.getByLabel("Цена, ₽", { exact: true }).first()).toHaveValue(
-    "150",
-  );
+  await expect(inlineField(page, "Цена, ₽")).toHaveText("150");
   await expect(page.getByText("226 800 ₽").first()).toBeVisible();
 });
 
@@ -103,13 +98,17 @@ test("offers a previous item in the datalist and fills the empty fields", async 
   await page.getByRole("button", { name: "Добавить раздел" }).click();
   await page.getByRole("button", { name: "Добавить позицию" }).click();
 
-  await page.getByLabel("Название", { exact: true }).fill("Поклейка обоев");
-  await page.getByRole("combobox", { name: /Единица/ }).fill("м²");
-  await page.getByLabel("Количество", { exact: true }).fill("10");
-  await page.getByLabel("Цена, ₽", { exact: true }).fill("450");
-
+  const nameSaved = waitForSave(page, firstUrl);
+  await fillInlineField(page, "Название", "Поклейка обоев");
+  await nameSaved;
+  const unitSaved = waitForSave(page, firstUrl);
+  await fillInlineField(page, "Единица", "м²");
+  await unitSaved;
+  const quantitySaved = waitForSave(page, firstUrl);
+  await fillInlineField(page, "Количество", "10");
+  await quantitySaved;
   const saved = waitForSave(page, firstUrl);
-  await page.getByLabel("Цена, ₽", { exact: true }).blur();
+  await fillInlineField(page, "Цена, ₽", "450");
   await saved;
   await expect(page.getByText("4 500 ₽").first()).toBeVisible();
 
@@ -130,11 +129,9 @@ test("offers a previous item in the datalist and fills the empty fields", async 
 
   // The new line starts with an empty unit and a zero price; the known name
   // supplies both, so the user only types the quantity.
-  await page.getByLabel("Название", { exact: true }).fill("Поклейка обоев");
-  await expect(page.getByRole("combobox", { name: /Единица/ })).toHaveValue(
-    "м²",
-  );
-  await expect(page.getByLabel("Цена, ₽", { exact: true })).toHaveValue("450");
+  await fillInlineField(page, "Название", "Поклейка обоев");
+  await expect(inlineField(page, "Единица")).toHaveText("м²");
+  await expect(inlineField(page, "Цена, ₽")).toHaveText("450");
 });
 
 test("the fourth free estimate is blocked when created from a template", async ({

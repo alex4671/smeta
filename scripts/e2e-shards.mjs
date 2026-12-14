@@ -87,13 +87,9 @@ if (process.env.SKIP_E2E_BUILD !== "1") {
   console.log("[e2e] building once for every shard...");
 
   const code = await new Promise((resolve) => {
-    const child = spawn(
-      process.platform === "win32" ? "cmd.exe" : "npm",
-      process.platform === "win32"
-        ? ["/d", "/s", "/c", "npm run build"]
-        : ["run", "build"],
-      { stdio: "inherit" },
-    );
+    const child = spawn(process.execPath, ["run", "build"], {
+      stdio: "inherit",
+    });
 
     child.on("error", (error) => {
       console.error(`[e2e] build failed: ${error.message}`);

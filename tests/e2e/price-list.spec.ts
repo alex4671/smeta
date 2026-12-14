@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signOut, signUp } from "./helpers";
+import { fillInlineField, inlineField, signOut, signUp } from "./helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
-function hasHorizontalOverflow(page: Page) {
+export function hasHorizontalOverflow(page: Page) {
   return page.evaluate(
     () =>
       document.documentElement.scrollWidth -
@@ -96,37 +96,28 @@ test("creates a price item, finds it and inserts it into an estimate", async ({
     .getByLabel("Название нового раздела", { exact: true })
     .fill("Работы");
   await page.getByRole("button", { name: "Добавить раздел" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Раздел", exact: true }),
-  ).toHaveValue("Работы");
+  await expect(inlineField(page, "Раздел")).toHaveText("Работы");
 
   // Two clicks: open the picker, insert the line.
   await page.locator("summary", { hasText: "Вставить из прайса" }).click();
   await page.getByLabel("Поиск по прайсу", { exact: true }).fill("плитк");
   await page.getByRole("button", { name: "Вставить Укладка плитки" }).click();
 
-  await expect(page.getByLabel("Название", { exact: true })).toHaveValue(
-    "Укладка плитки",
-  );
-  await expect(page.getByLabel("Единица", { exact: true })).toHaveValue("м²");
-  await expect(page.getByLabel("Количество", { exact: true })).toHaveValue("1");
-  await expect(page.getByLabel("Цена, ₽", { exact: true })).toHaveValue("1200");
+  await expect(inlineField(page, "Название")).toHaveText("Укладка плитки");
+  await expect(inlineField(page, "Единица")).toHaveText("м²");
+  await expect(inlineField(page, "Количество")).toHaveText("1");
+  await expect(inlineField(page, "Цена, ₽")).toHaveText("1200");
   await expect(page.getByText("1 200 ₽").first()).toBeVisible();
 
   // The inserted line is a normal editable line: change it, save and reload.
-  await page.getByLabel("Количество", { exact: true }).fill("12");
   const itemSaved = waitForSave(page, estimateUrl);
-  await page.getByLabel("Цена, ₽", { exact: true }).blur();
+  await fillInlineField(page, "Количество", "12");
   await itemSaved;
   await expect(page.getByText("14 400 ₽").first()).toBeVisible();
 
   await page.reload();
-  await expect(page.getByLabel("Название", { exact: true })).toHaveValue(
-    "Укладка плитки",
-  );
-  await expect(page.getByLabel("Количество", { exact: true })).toHaveValue(
-    "12",
-  );
+  await expect(inlineField(page, "Название")).toHaveText("Укладка плитки");
+  await expect(inlineField(page, "Количество")).toHaveText("12");
   await expect(page.getByText("14 400 ₽").first()).toBeVisible();
 
   // The catalogue shows where the position is used now.
@@ -143,9 +134,7 @@ test("creates a price item, finds it and inserts it into an estimate", async ({
   await expect(
     page.getByText("В прайсе пока нет активных позиций."),
   ).toBeVisible();
-  await expect(page.getByLabel("Название", { exact: true })).toHaveValue(
-    "Укладка плитки",
-  );
+  await expect(inlineField(page, "Название")).toHaveText("Укладка плитки");
 });
 
 test("a foreign price item is answered with 404, not a permission error", async ({
@@ -167,18 +156,4 @@ test("a foreign price item is answered with 404, not a permission error", async 
 
   expect(foreign?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
-});
-
-test("the price list and the picker fit a 360 px phone", async ({ page }) => {
-  await signUp(page);
-  await addPriceItem(page);
-
-  await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto("/price-list");
-
-  expect(await hasHorizontalOverflow(page)).toBeLessThanOrEqual(1);
-  await expect(
-    page.getByRole("link", { name: "Укладка плитки", exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "В архив" })).toBeVisible();
 });

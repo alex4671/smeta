@@ -1,0 +1,28 @@
+/* A plan gate is one collapsed line until the owner asks why it is there. */
+.plan-gate > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  padding: 6px var(--mantine-spacing-sm);
+  cursor: pointer;
+  list-style: none;
+}
+
+.plan-gate > summary::-webkit-details-marker {
+  display: none;
+}
+
+.plan-gate-chevron {
+  flex: 0 0 auto;
+  color: var(--mantine-color-dimmed);
+  transition: transform 120ms ease;
+}
+
+.plan-gate[open] .plan-gate-chevron {
+  transform: rotate(90deg);
+}
+
+.plan-gate-title {
+  flex: 1;
+  min-width: 0;
+}

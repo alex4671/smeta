@@ -4,10 +4,15 @@
   --a-ink: #17202d;
   --a-muted: #5a6370;
   --a-line: rgb(23 32 45 / 16%);
-  --a-deep: #1e3a8a;
-  --a-deep-hover: #2b4aa0;
+  --a-deep: #27504c;
+  --a-deep-hover: #0f766e;
   --a-warm: #8b3f4d;
-  --a-green: #1f6f4a;
+  --a-green: #0f766e;
+
+  /* The landing is a light-only editorial surface. Mantine's `bright` is
+     white in the dark scheme, which would paint the hero title white on the
+     paper background. */
+  --mantine-color-bright: var(--a-ink);
   background: var(--a-paper);
   color: var(--a-ink);
   font-family: "Figtree Variable", sans-serif;

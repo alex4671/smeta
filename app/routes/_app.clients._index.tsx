@@ -1,22 +1,28 @@
 import {
   Alert,
   Anchor,
+  Box,
   Button,
-  Container,
+  Divider,
   Group,
-  Paper,
   SimpleGrid,
   Stack,
   Text,
   TextInput,
   Textarea,
-  Title,
 } from "@mantine/core";
+import IconSearchOff from "@tabler/icons-react/icons/IconSearchOff";
+import IconUsers from "@tabler/icons-react/icons/IconUsers";
 import { data, Form, Link } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/_app.clients._index";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { EmptyState } from "../components/layout/EmptyState";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { requireUser } from "../lib/auth/session.server";
 import { duplicateNameGroups, parseClientInput } from "../lib/clients/clients";
 import { createClient, listClients } from "../lib/clients/clients.server";
@@ -85,36 +91,22 @@ export default function Clients({
   const { clients, duplicates, search } = loaderData;
 
   return (
-    <Container size="xl" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
-          <Stack gap={2}>
-            <Title order={1} size="h3">
-              Клиенты
-            </Title>
-            <Text c="dimmed" size="sm">
-              История смет, долг и следующее действие по каждому заказчику.
-            </Text>
-          </Stack>
-          <Group gap="sm" wrap="wrap">
-            <Button
-              component={Link}
-              to="/objects"
-              variant="default"
-              style={{ minHeight: 44 }}
-            >
-              Объекты
-            </Button>
-            <Button
-              component={Link}
-              to="/estimates"
-              variant="default"
-              style={{ minHeight: 44 }}
-            >
-              К сметам
-            </Button>
-          </Group>
-        </Group>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Клиенты"
+          description="История смет, долг и следующее действие по каждому заказчику."
+          actions={
+            <>
+              <Button component={Link} to="/objects" variant="default">
+                Объекты
+              </Button>
+              <Button component={Link} to="/estimates" variant="default">
+                К сметам
+              </Button>
+            </>
+          }
+        />
 
         {actionData && "ok" in actionData ? (
           <Notification
@@ -149,44 +141,40 @@ export default function Clients({
           </Alert>
         ) : null}
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel
+          title="Фильтры"
+          description="Поиск по имени или телефону — запрос остаётся в адресе страницы."
+        >
           <Form method="get" action="/clients" key={search}>
             <Group gap="sm" align="flex-end" wrap="wrap">
               <TextInput
                 label="Поиск"
                 name="q"
+                size="sm"
                 defaultValue={search}
                 placeholder="Имя или телефон"
                 style={{ flex: 1, minWidth: 220 }}
               />
-              <Button type="submit" variant="default" style={{ minHeight: 44 }}>
+              <Button type="submit" variant="default" size="sm">
                 Показать
               </Button>
-              <Button
-                component={Link}
-                to="/clients"
-                variant="subtle"
-                style={{ minHeight: 44 }}
-              >
+              <Button component={Link} to="/clients" variant="subtle" size="sm">
                 Сбросить
               </Button>
             </Group>
           </Form>
-        </Paper>
+        </DataPanel>
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel title="Новый клиент">
           <Form method="post">
-            <Stack gap="md">
-              <Title order={2} size="h5">
-                Новый клиент
-              </Title>
+            <Stack gap="sm">
               <input type="hidden" name="intent" value="create" />
-              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
                 <TextInput
                   label="Имя клиента"
                   name="name"
+                  size="sm"
                   required
-                  styles={{ input: { minHeight: 44 } }}
                   placeholder="Имя или организация"
                 />
                 <TextInput
@@ -194,100 +182,114 @@ export default function Clients({
                   name="phone"
                   type="tel"
                   inputMode="tel"
-                  styles={{ input: { minHeight: 44 } }}
+                  size="sm"
                   placeholder="+7 900 000-00-00"
                 />
               </SimpleGrid>
               <Textarea
                 label="Следующее действие"
                 name="nextAction"
+                size="sm"
                 autosize
                 minRows={1}
                 maxRows={3}
-                styles={{ input: { minHeight: 44 } }}
                 placeholder="Позвонить, отправить смету, встретиться"
               />
               <Button
                 type="submit"
-                style={{ minHeight: 44, alignSelf: "flex-start" }}
+                size="sm"
+                style={{ alignSelf: "flex-start" }}
               >
                 Создать клиента
               </Button>
             </Stack>
           </Form>
-        </Paper>
+        </DataPanel>
 
-        {clients.length === 0 ? (
-          <Paper withBorder p="xl" radius="md">
-            <Stack gap="sm" align="flex-start">
-              <Title order={2} size="h5">
-                {search ? "Ничего не найдено" : "Пока нет клиентов"}
-              </Title>
-              <Text size="sm" c="dimmed">
-                {search
-                  ? "Измените запрос или сбросьте поиск."
-                  : "Создайте клиента здесь или прямо в смете — карточка появится в этом списке."}
-              </Text>
-            </Stack>
-          </Paper>
-        ) : (
-          <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-            {clients.map((entry) => (
-              <Paper
-                key={entry.id}
-                withBorder
-                p="md"
-                radius="md"
-                data-testid="client-card"
-              >
-                <Stack gap="xs">
+        {clients.length > 0 ? (
+          <DataPanel
+            title="Список"
+            description="Откройте карточку клиента, чтобы изменить данные и увидеть историю смет."
+          >
+            <Stack gap={0}>
+              {clients.map((entry, index) => (
+                <Box key={entry.id} data-testid="client-card">
+                  {index === 0 ? null : <Divider />}
                   <Group
                     justify="space-between"
-                    gap="sm"
-                    wrap="wrap"
                     align="flex-start"
+                    wrap="wrap"
+                    gap="md"
+                    py="sm"
                   >
-                    <Anchor
-                      component={Link}
-                      to={"/clients/" + entry.id}
-                      fw={600}
-                      style={{ overflowWrap: "anywhere" }}
-                    >
-                      {entry.name}
-                    </Anchor>
+                    <Stack gap={3} style={{ minWidth: 0, flex: "1 1 260px" }}>
+                      <Group gap="sm" wrap="wrap" align="center">
+                        <Anchor
+                          component={Link}
+                          to={"/clients/" + entry.id}
+                          fw={600}
+                          size="sm"
+                          style={{ overflowWrap: "anywhere" }}
+                        >
+                          {entry.name}
+                        </Anchor>
+                      </Group>
+                      <Text
+                        size="sm"
+                        c="dimmed"
+                        style={{ overflowWrap: "anywhere" }}
+                      >
+                        {entry.phone ?? "Телефон не указан"}
+                      </Text>
+                      <Text size="sm">
+                        Смет: {entry.estimateCount}
+                        {entry.openCount > 0
+                          ? " · открытых: " + entry.openCount
+                          : ""}
+                      </Text>
+                      {entry.nextAction ? (
+                        <Text size="sm" style={{ overflowWrap: "anywhere" }}>
+                          Следующее действие: {entry.nextAction}
+                        </Text>
+                      ) : null}
+                      {entry.lastEstimateLabel ? (
+                        <Text size="xs" c="dimmed">
+                          Последняя смета: {entry.lastEstimateLabel}
+                        </Text>
+                      ) : null}
+                    </Stack>
                     <Text fw={600} style={{ whiteSpace: "nowrap" }}>
                       {entry.debtLabel}
                     </Text>
                   </Group>
-                  <Text
-                    size="sm"
-                    c="dimmed"
-                    style={{ overflowWrap: "anywhere" }}
-                  >
-                    {entry.phone ?? "Телефон не указан"}
-                  </Text>
-                  <Text size="sm">
-                    Смет: {entry.estimateCount}
-                    {entry.openCount > 0
-                      ? " · открытых: " + entry.openCount
-                      : ""}
-                  </Text>
-                  {entry.nextAction ? (
-                    <Text size="sm" style={{ overflowWrap: "anywhere" }}>
-                      Следующее действие: {entry.nextAction}
-                    </Text>
-                  ) : null}
-                  {entry.lastEstimateLabel ? (
-                    <Text size="xs" c="dimmed">
-                      Последняя смета: {entry.lastEstimateLabel}
-                    </Text>
-                  ) : null}
-                </Stack>
-              </Paper>
-            ))}
-          </SimpleGrid>
+                </Box>
+              ))}
+            </Stack>
+          </DataPanel>
+        ) : search ? (
+          <EmptyState
+            icon={<IconSearchOff size={22} stroke={1.75} />}
+            title="Ничего не найдено"
+            description="Измените запрос или сбросьте поиск."
+            actions={
+              <Button
+                component={Link}
+                to="/clients"
+                variant="default"
+                size="sm"
+              >
+                Сбросить поиск
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={<IconUsers size={22} stroke={1.75} />}
+            title="Пока нет клиентов"
+            description="Создайте клиента здесь или прямо в смете — карточка появится в этом списке."
+          />
         )}
-      </Stack>
-    </Container>
+      </PageGrid>
+    </PageShell>
   );
 }

@@ -6,7 +6,7 @@
  * them through Vite's SSR module runner instead of asking Node to strip types.
  * That uses the same renderer the estimate PDF route uses.
  *
- *   npm run sample:pdf
+ *   bun run sample:pdf
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";

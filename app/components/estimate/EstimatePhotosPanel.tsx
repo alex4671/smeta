@@ -101,7 +101,6 @@ function PhotoCard({
                 variant="default"
                 loading={visibility.state !== "idle"}
                 data-testid="photo-toggle"
-                style={{ minHeight: 44 }}
               >
                 {photo.clientVisible ? "Скрыть от клиента" : "Показать клиенту"}
               </Button>
@@ -116,7 +115,6 @@ function PhotoCard({
                 variant="subtle"
                 loading={deletion.state !== "idle"}
                 data-testid="photo-delete"
-                style={{ minHeight: 44 }}
               >
                 Удалить
               </Button>
@@ -187,7 +185,6 @@ export function EstimatePhotosPanel({
                 placeholder="JPEG, PNG или WEBP до 8 МБ"
                 accept="image/jpeg,image/png,image/webp"
                 // The input root is the button the audit measures at 360 px.
-                styles={{ input: { minHeight: 44 } }}
                 required
               />
               <Group align="flex-end" gap="sm" wrap="wrap">
@@ -227,7 +224,7 @@ export function EstimatePhotosPanel({
               <Button
                 type="submit"
                 loading={uploader.state !== "idle"}
-                style={{ minHeight: 44, alignSelf: "flex-start" }}
+                style={{ alignSelf: "flex-start" }}
               >
                 Загрузить фото
               </Button>

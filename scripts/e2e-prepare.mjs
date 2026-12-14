@@ -18,18 +18,12 @@ runNode("scripts/migrate.mjs");
 if (process.env.SKIP_E2E_BUILD === "1") {
   if (!existsSync("build/client") || !existsSync("build/server/index.js")) {
     console.error(
-      "[e2e] SKIP_E2E_BUILD=1 but build/ is missing; run npm run build first.",
+      "[e2e] SKIP_E2E_BUILD=1 but build/ is missing; run bun run build first.",
     );
     process.exit(1);
   }
 
   console.log("[e2e] reusing the existing build/");
 } else {
-  execFileSync(
-    process.platform === "win32" ? "cmd.exe" : "npm",
-    process.platform === "win32"
-      ? ["/d", "/s", "/c", "npm run build"]
-      : ["run", "build"],
-    { stdio: "inherit" },
-  );
+  execFileSync(process.execPath, ["run", "build"], { stdio: "inherit" });
 }

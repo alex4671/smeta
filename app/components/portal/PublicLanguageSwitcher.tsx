@@ -37,11 +37,7 @@ export function PublicLanguageSwitcher({
           underline={language.active ? "always" : "hover"}
           aria-current={language.active ? "true" : undefined}
           data-testid={"public-language-" + language.locale}
-          style={{
-            minHeight: 44,
-            display: "inline-flex",
-            alignItems: "center",
-          }}
+          style={{ display: "inline-flex", alignItems: "center" }}
         >
           {language.label}
         </Anchor>

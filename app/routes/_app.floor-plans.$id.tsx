@@ -3,7 +3,7 @@ import {
   Badge,
   Button,
   Checkbox,
-  Container,
+  Divider,
   FileInput,
   Group,
   Paper,
@@ -11,7 +11,6 @@ import {
   Stack,
   Text,
   TextInput,
-  Title,
 } from "@mantine/core";
 import IconArrowLeft from "@tabler/icons-react/icons/IconArrowLeft";
 import { useState } from "react";
@@ -21,6 +20,16 @@ import { z } from "zod";
 import type { Route } from "./+types/_app.floor-plans.$id";
 import { EstimatePaywall } from "../components/EstimatePaywall";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageShell } from "../components/layout/PageShell";
+import {
+  SidebarActionRow,
+  SidebarActions,
+  SidebarPanel,
+  SidebarStats,
+  SidebarTitleBlock,
+} from "../components/layout/SidebarPanel";
 import { requireUser } from "../lib/auth/session.server";
 import {
   exceedsFloorPlanRequestLimit,
@@ -289,8 +298,8 @@ function RoomsEditor({
           <Paper
             key={index}
             withBorder
-            p="md"
-            radius="md"
+            p="sm"
+            radius="sm"
             data-testid="floor-room-row"
           >
             <Stack gap="sm">
@@ -305,6 +314,7 @@ function RoomsEditor({
                   placeholder="Гостиная"
                   maxLength={80}
                   data-testid={"floor-room-name-" + index}
+                  size="sm"
                 />
                 <TextInput
                   label="Площадь, м²"
@@ -316,6 +326,7 @@ function RoomsEditor({
                   inputMode="decimal"
                   placeholder="20,5"
                   data-testid={"floor-room-area-" + index}
+                  size="sm"
                 />
                 <TextInput
                   label="Двери"
@@ -326,6 +337,7 @@ function RoomsEditor({
                   name={"room-" + index + "-doors"}
                   inputMode="numeric"
                   placeholder="0"
+                  size="sm"
                 />
                 <TextInput
                   label="Окна"
@@ -336,6 +348,7 @@ function RoomsEditor({
                   name={"room-" + index + "-windows"}
                   inputMode="numeric"
                   placeholder="0"
+                  size="sm"
                 />
                 <TextInput
                   label="Арки"
@@ -346,6 +359,7 @@ function RoomsEditor({
                   name={"room-" + index + "-arches"}
                   inputMode="numeric"
                   placeholder="0"
+                  size="sm"
                 />
               </SimpleGrid>
               <Group gap="sm" wrap="wrap">
@@ -353,8 +367,8 @@ function RoomsEditor({
                   type="button"
                   variant="subtle"
                   color="red"
+                  size="compact-sm"
                   onClick={() => remove(index)}
-                  style={{ minHeight: 44 }}
                 >
                   Удалить комнату
                 </Button>
@@ -363,15 +377,10 @@ function RoomsEditor({
           </Paper>
         ))}
         <Group gap="sm" wrap="wrap">
-          <Button
-            type="button"
-            variant="default"
-            onClick={add}
-            style={{ minHeight: 44 }}
-          >
+          <Button type="button" variant="default" size="sm" onClick={add}>
             Добавить комнату
           </Button>
-          <Button type="submit" loading={saving} style={{ minHeight: 44 }}>
+          <Button type="submit" size="sm" loading={saving}>
             Сохранить комнаты
           </Button>
           <Text size="xs" c="dimmed">
@@ -426,8 +435,12 @@ function WorkPicker({
                   value={work.id}
                   disabled={unavailable}
                   label={
-                    <Group gap="xs" wrap="wrap">
-                      <Text size="sm" fw={500}>
+                    <Group gap="xs" wrap="wrap" style={{ minWidth: 0 }}>
+                      <Text
+                        size="sm"
+                        fw={500}
+                        style={{ overflowWrap: "anywhere" }}
+                      >
                         {work.name}
                       </Text>
                       <Badge variant="light">{work.unit}</Badge>
@@ -460,9 +473,9 @@ function WorkPicker({
         <Group gap="sm" wrap="wrap">
           <Button
             type="submit"
+            size="sm"
             loading={creating}
             disabled={works.length === 0}
-            style={{ minHeight: 44 }}
           >
             Создать черновик сметы
           </Button>
@@ -506,53 +519,63 @@ export default function FloorPlanDetail({
   );
 
   return (
-    <Container size="lg" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
-          <Stack gap={2}>
-            <Title order={1} size="h3" style={{ overflowWrap: "anywhere" }}>
-              {loaderData.plan.title}
-            </Title>
-            <Text c="dimmed" size="sm">
-              Проверьте комнаты и проёмы, затем соберите черновик сметы из работ
-              своего прайса.
-            </Text>
-          </Stack>
-          <Group gap="sm" wrap="wrap">
-            <Button
-              component={Link}
-              to="/floor-plans"
-              variant="default"
-              leftSection={<IconArrowLeft size={18} stroke={2} />}
-              style={{ minHeight: 44 }}
-            >
-              К планировкам
-            </Button>
-            <Form
-              method="post"
-              onSubmit={(event) => {
-                if (
-                  !window.confirm(
-                    "Удалить планировку и загруженный файл? Это действие необратимо.",
-                  )
-                ) {
-                  event.preventDefault();
-                }
-              }}
-            >
-              <input type="hidden" name="intent" value="delete" />
-              <Button
-                type="submit"
-                variant="subtle"
-                color="red"
-                style={{ minHeight: 44 }}
-              >
-                Удалить
-              </Button>
-            </Form>
-          </Group>
-        </Group>
+    <PageShell>
+      <PageGrid
+        sidebar={
+          <SidebarPanel>
+            <SidebarTitleBlock
+              title={loaderData.plan.title}
+              meta="Проверьте комнаты и проёмы, затем соберите черновик сметы из работ своего прайса."
+            />
 
+            <Divider />
+
+            <SidebarStats
+              items={[
+                { label: "Комнат", value: loaderData.rooms.length },
+                {
+                  label: "Площадь",
+                  value: formatQuantityMilli(totalAreaMilli) + " м²",
+                },
+                { label: "Проёмов", value: totalOpenings },
+              ]}
+            />
+
+            <Divider />
+
+            <SidebarActions>
+              <Button
+                component={Link}
+                to="/floor-plans"
+                size="sm"
+                fullWidth
+                leftSection={<IconArrowLeft size={16} stroke={2} />}
+              >
+                К планировкам
+              </Button>
+              <SidebarActionRow>
+                <Form
+                  method="post"
+                  onSubmit={(event) => {
+                    if (
+                      !window.confirm(
+                        "Удалить планировку и загруженный файл? Это действие необратимо.",
+                      )
+                    ) {
+                      event.preventDefault();
+                    }
+                  }}
+                >
+                  <input type="hidden" name="intent" value="delete" />
+                  <Button type="submit" variant="subtle" color="red" size="xs">
+                    Удалить
+                  </Button>
+                </Form>
+              </SidebarActionRow>
+            </SidebarActions>
+          </SidebarPanel>
+        }
+      >
         <Alert color="yellow" title="Черновик, проверьте размеры">
           Площади и проёмы вводятся вручную или приходят из провайдера как
           черновик. Перепроверьте их по планировке: смета создаётся черновиком и
@@ -586,35 +609,31 @@ export default function FloorPlanDetail({
           </Text>
         ) : null}
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel
+          title="Файл планировки"
+          description={
+            loaderData.plan.fileName
+              ? loaderData.plan.fileName +
+                " · " +
+                formatFloorPlanBytes(loaderData.plan.sizeBytes)
+              : "Файл не загружен — комнаты можно ввести вручную."
+          }
+          actions={
+            loaderData.fileUrl ? (
+              <Button
+                component="a"
+                href={loaderData.fileUrl}
+                target="_blank"
+                rel="noreferrer"
+                variant="default"
+                size="compact-sm"
+              >
+                Открыть файл
+              </Button>
+            ) : undefined
+          }
+        >
           <Stack gap="sm">
-            <Group justify="space-between" align="flex-start" wrap="wrap">
-              <Stack gap={2}>
-                <Title order={2} size="h5">
-                  Файл планировки
-                </Title>
-                <Text size="sm" c="dimmed">
-                  {loaderData.plan.fileName
-                    ? loaderData.plan.fileName +
-                      " · " +
-                      formatFloorPlanBytes(loaderData.plan.sizeBytes)
-                    : "Файл не загружен — комнаты можно ввести вручную."}
-                </Text>
-              </Stack>
-              {loaderData.fileUrl ? (
-                <Button
-                  component="a"
-                  href={loaderData.fileUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  variant="default"
-                  style={{ minHeight: 44 }}
-                >
-                  Открыть файл
-                </Button>
-              ) : null}
-            </Group>
-
             <Form method="post" encType="multipart/form-data">
               <Stack gap="sm">
                 <input type="hidden" name="intent" value="upload" />
@@ -628,13 +647,14 @@ export default function FloorPlanDetail({
                   placeholder="JPG, PNG, WEBP или PDF"
                   accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
                   required
+                  size="sm"
                 />
                 <Group gap="sm" wrap="wrap">
                   <Button
                     type="submit"
                     variant="default"
                     loading={uploading}
-                    style={{ minHeight: 44 }}
+                    size="sm"
                   >
                     Сохранить файл
                   </Button>
@@ -653,7 +673,7 @@ export default function FloorPlanDetail({
                   variant="light"
                   loading={parsing}
                   disabled={!loaderData.fileUrl || quota.remaining <= 0}
-                  style={{ minHeight: 44 }}
+                  size="sm"
                 >
                   Попробовать распознать
                 </Button>
@@ -669,49 +689,36 @@ export default function FloorPlanDetail({
               тупик.
             </Text>
           </Stack>
-        </Paper>
+        </DataPanel>
 
-        <Paper withBorder p="md" radius="md">
-          <Stack gap="md">
-            <Group justify="space-between" align="flex-start" wrap="wrap">
-              <Stack gap={2}>
-                <Title order={2} size="h5">
-                  Комнаты, площади и проёмы
-                </Title>
-                <Text size="sm" c="dimmed">
-                  Комнат: {loaderData.rooms.length} · площадь{" "}
-                  {formatQuantityMilli(totalAreaMilli)} м² · проёмов{" "}
-                  {totalOpenings}
-                </Text>
-              </Stack>
-            </Group>
-            <RoomsEditor
-              key={JSON.stringify(initialRooms)}
-              initial={initialRooms}
-              path={path}
-              saving={savingRooms}
-            />
-          </Stack>
-        </Paper>
+        <DataPanel
+          title="Комнаты, площади и проёмы"
+          description={
+            <>
+              Комнат: {loaderData.rooms.length} · площадь{" "}
+              {formatQuantityMilli(totalAreaMilli)} м² · проёмов {totalOpenings}
+            </>
+          }
+        >
+          <RoomsEditor
+            key={JSON.stringify(initialRooms)}
+            initial={initialRooms}
+            path={path}
+            saving={savingRooms}
+          />
+        </DataPanel>
 
-        <Paper withBorder p="md" radius="md">
-          <Stack gap="md">
-            <Stack gap={2}>
-              <Title order={2} size="h5">
-                Работы по комнатам
-              </Title>
-              <Text size="sm" c="dimmed">
-                Отметьте работы, которые нужно посчитать в каждой комнате.
-              </Text>
-            </Stack>
-            <WorkPicker
-              works={loaderData.works}
-              rooms={loaderData.rooms}
-              creating={creating}
-            />
-          </Stack>
-        </Paper>
-      </Stack>
-    </Container>
+        <DataPanel
+          title="Работы по комнатам"
+          description="Отметьте работы, которые нужно посчитать в каждой комнате."
+        >
+          <WorkPicker
+            works={loaderData.works}
+            rooms={loaderData.rooms}
+            creating={creating}
+          />
+        </DataPanel>
+      </PageGrid>
+    </PageShell>
   );
 }

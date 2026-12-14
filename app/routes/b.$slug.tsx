@@ -491,18 +491,12 @@ export default function PublicBrigade({
                 </Stack>
 
                 <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-                  <TextInput
-                    label="Имя"
-                    name="name"
-                    required
-                    styles={{ input: { minHeight: 44 } }}
-                  />
+                  <TextInput label="Имя" name="name" required />
                   <TextInput
                     label="Телефон"
                     name="phone"
                     required
                     inputMode="tel"
-                    styles={{ input: { minHeight: 44 } }}
                   />
                 </SimpleGrid>
 
@@ -534,10 +528,7 @@ export default function PublicBrigade({
                   />
                 </div>
 
-                <Button
-                  type="submit"
-                  style={{ minHeight: 44, alignSelf: "flex-start" }}
-                >
+                <Button type="submit" style={{ alignSelf: "flex-start" }}>
                   Отправить заявку
                 </Button>
 

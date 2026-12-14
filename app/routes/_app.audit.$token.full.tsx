@@ -2,21 +2,25 @@ import {
   Alert,
   Badge,
   Button,
-  Container,
+  Divider,
   Group,
   List,
   Paper,
   SimpleGrid,
   Stack,
   Text,
-  Title,
 } from "@mantine/core";
 import IconArrowLeft from "@tabler/icons-react/icons/IconArrowLeft";
 import IconSparkles from "@tabler/icons-react/icons/IconSparkles";
+import { Fragment } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import type { Route } from "./+types/_app.audit.$token.full";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import {
   getEstimateAuditByToken,
   getAiAuditQuota,
@@ -156,69 +160,61 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
 function FactRow({ fact }: { fact: AuditFact }) {
   return (
-    <Paper withBorder p="sm" radius="sm" data-testid="audit-fact">
-      <Stack gap={4}>
-        <Group gap="xs" wrap="wrap">
-          <Badge
-            color={SEVERITY_COLOR[fact.severity]}
-            variant="light"
-            size="sm"
-          >
-            {SEVERITY_LABEL[fact.severity]}
-          </Badge>
-          <Text fw={600} style={{ overflowWrap: "anywhere" }}>
-            {fact.title}
-          </Text>
-          {fact.lineRefs.length > 0 ? (
-            <Text size="xs" c="dimmed">
-              строки: {fact.lineRefs.join(", ")}
-            </Text>
-          ) : null}
-        </Group>
-        <Text size="sm" style={{ overflowWrap: "anywhere" }}>
-          {fact.detail}
+    <Stack gap={4} data-testid="audit-fact">
+      <Group gap="xs" wrap="wrap">
+        <Badge color={SEVERITY_COLOR[fact.severity]} variant="light" size="sm">
+          {SEVERITY_LABEL[fact.severity]}
+        </Badge>
+        <Text fw={600} size="sm" style={{ overflowWrap: "anywhere" }}>
+          {fact.title}
         </Text>
-      </Stack>
-    </Paper>
+        {fact.lineRefs.length > 0 ? (
+          <Text size="xs" c="dimmed">
+            строки: {fact.lineRefs.join(", ")}
+          </Text>
+        ) : null}
+      </Group>
+      <Text size="sm" style={{ overflowWrap: "anywhere" }}>
+        {fact.detail}
+      </Text>
+    </Stack>
   );
 }
 
 function AssumptionRow({ assumption }: { assumption: AuditAssumption }) {
   return (
-    <Paper withBorder p="sm" radius="sm" data-testid="audit-assumption">
-      <Stack gap={4}>
-        <Group gap="xs" wrap="wrap">
-          <Badge
-            color={SEVERITY_COLOR[assumption.severity]}
-            variant="light"
-            size="sm"
-          >
-            {SEVERITY_LABEL[assumption.severity]}
-          </Badge>
-          <Badge variant="outline" size="sm">
-            {SOURCE_LABEL[assumption.source]}
-          </Badge>
-          <Text fw={600} style={{ overflowWrap: "anywhere" }}>
-            {assumption.title}
-          </Text>
-          {assumption.lineRefs.length > 0 ? (
-            <Text size="xs" c="dimmed">
-              строки: {assumption.lineRefs.join(", ")}
-            </Text>
-          ) : null}
-        </Group>
-        <Text size="sm" style={{ overflowWrap: "anywhere" }}>
-          {assumption.detail}
+    <Stack gap={4} data-testid="audit-assumption">
+      <Group gap="xs" wrap="wrap">
+        <Badge
+          color={SEVERITY_COLOR[assumption.severity]}
+          variant="light"
+          size="sm"
+        >
+          {SEVERITY_LABEL[assumption.severity]}
+        </Badge>
+        <Badge variant="outline" size="sm">
+          {SOURCE_LABEL[assumption.source]}
+        </Badge>
+        <Text fw={600} size="sm" style={{ overflowWrap: "anywhere" }}>
+          {assumption.title}
         </Text>
-        {assumption.evidence ? (
-          <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
-            {assumption.evidence.referenceLabel}:{" "}
-            {formatRub(assumption.evidence.referenceMinor)} · разница{" "}
-            {formatRub(Math.abs(assumption.evidence.differenceMinor))}
+        {assumption.lineRefs.length > 0 ? (
+          <Text size="xs" c="dimmed">
+            строки: {assumption.lineRefs.join(", ")}
           </Text>
         ) : null}
-      </Stack>
-    </Paper>
+      </Group>
+      <Text size="sm" style={{ overflowWrap: "anywhere" }}>
+        {assumption.detail}
+      </Text>
+      {assumption.evidence ? (
+        <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
+          {assumption.evidence.referenceLabel}:{" "}
+          {formatRub(assumption.evidence.referenceMinor)} · разница{" "}
+          {formatRub(Math.abs(assumption.evidence.differenceMinor))}
+        </Text>
+      ) : null}
+    </Stack>
   );
 }
 
@@ -242,28 +238,29 @@ export default function AuditFullReport({
     loaderData;
 
   return (
-    <Container size="md" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
-          <Stack gap={2}>
-            <Title order={1} size="h3" style={{ overflowWrap: "anywhere" }}>
-              Полный отчёт: {title}
-            </Title>
-            <Text size="sm" c="dimmed">
-              {summary.lineCount} позиций · {summary.factCount} фактов ·{" "}
-              {summary.assumptionCount} предположений
-            </Text>
-          </Stack>
-          <Button
-            component={Link}
-            to={"/audit/" + token}
-            variant="default"
-            leftSection={<IconArrowLeft size={18} stroke={2} />}
-            style={{ minHeight: 44 }}
-          >
-            К сводке
-          </Button>
-        </Group>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title={"Полный отчёт: " + title}
+          description={
+            summary.lineCount +
+            " позиций · " +
+            summary.factCount +
+            " фактов · " +
+            summary.assumptionCount +
+            " предположений"
+          }
+          actions={
+            <Button
+              component={Link}
+              to={"/audit/" + token}
+              variant="default"
+              leftSection={<IconArrowLeft size={18} stroke={2} />}
+            >
+              К сводке
+            </Button>
+          }
+        />
 
         {actionData && "error" in actionData ? (
           <Notification
@@ -274,35 +271,27 @@ export default function AuditFullReport({
         ) : null}
 
         {paywall ? (
-          <Paper withBorder p="md" radius="md" data-testid="audit-paywall">
-            <Stack gap="md">
-              <Alert color="yellow" title="Полный отчёт — по подписке">
-                На бесплатном тарифе остаётся сводка. Полный отчёт со всеми
-                фактами, предположениями и вопросами входит в Старт, Про,
-                Бригаду и Бизнес.
-              </Alert>
-              <Group gap="sm" wrap="wrap">
-                <Button
-                  component={Link}
-                  to="/billing"
-                  style={{ minHeight: 44 }}
-                >
-                  Посмотреть тарифы
-                </Button>
-                <Button
-                  component={Link}
-                  to={"/audit/" + token}
-                  variant="default"
-                  style={{ minHeight: 44 }}
-                >
-                  Вернуться к сводке
-                </Button>
-              </Group>
-            </Stack>
-          </Paper>
+          <DataPanel
+            title="Доступ к полному отчёту"
+            data-testid="audit-paywall"
+          >
+            <Alert color="yellow" title="Полный отчёт — по подписке">
+              На бесплатном тарифе остаётся сводка. Полный отчёт со всеми
+              фактами, предположениями и вопросами входит в Старт, Про, Бригаду
+              и Бизнес.
+            </Alert>
+            <Group gap="sm" wrap="wrap">
+              <Button component={Link} to="/billing">
+                Посмотреть тарифы
+              </Button>
+              <Button component={Link} to={"/audit/" + token} variant="default">
+                Вернуться к сводке
+              </Button>
+            </Group>
+          </DataPanel>
         ) : report ? (
           <>
-            <Paper withBorder p="md" radius="md">
+            <DataPanel title="Сводка">
               <Stack gap="xs">
                 <Text size="sm">
                   Сумма строк: <strong>{formatRub(summary.totalMinor)}</strong>
@@ -320,19 +309,13 @@ export default function AuditFullReport({
                   вашего прайса и регионального индекса; предположения помечены.
                 </Text>
               </Stack>
-            </Paper>
+            </DataPanel>
 
             {!generated ? (
-              <Paper withBorder p="md" radius="md">
+              <DataPanel title="Добавить вопросы ИИ">
                 <Form method="post">
                   <input type="hidden" name="intent" value="generate" />
-                  <Stack gap="md">
-                    <Group gap="sm" wrap="wrap">
-                      <IconSparkles size={20} stroke={2} />
-                      <Title order={2} size="h5">
-                        Добавить вопросы ИИ
-                      </Title>
-                    </Group>
+                  <Stack gap="sm">
                     <Text size="sm" c="dimmed">
                       ИИ посмотрит на состав работ и добавит возможные пропуски
                       и вопросы подрядчику. Цены он не называет: все суммы уже
@@ -340,9 +323,9 @@ export default function AuditFullReport({
                     </Text>
                     <Button
                       type="submit"
+                      size="sm"
                       loading={submitting}
                       leftSection={<IconSparkles size={18} stroke={2} />}
-                      style={{ minHeight: 44 }}
                       w={{ base: "100%", sm: "auto" }}
                       data-testid="audit-generate"
                     >
@@ -354,7 +337,7 @@ export default function AuditFullReport({
                     </Text>
                   </Stack>
                 </Form>
-              </Paper>
+              </DataPanel>
             ) : (
               <Badge color="green" variant="light" w="fit-content">
                 Полный отчёт сформирован
@@ -396,72 +379,62 @@ export default function AuditFullReport({
               </Paper>
             </SimpleGrid>
 
-            <Paper withBorder p="md" radius="md">
-              <Stack gap="sm">
-                <Group justify="space-between" wrap="wrap">
-                  <Title order={2} size="h5">
-                    Факты
-                  </Title>
-                  <Badge variant="light">проверяемо по документу</Badge>
-                </Group>
-                {report.facts.length > 0 ? (
-                  <Stack gap="sm" data-testid="audit-facts">
-                    {report.facts.map((fact) => (
-                      <FactRow key={fact.id} fact={fact} />
-                    ))}
-                  </Stack>
-                ) : (
-                  <Text size="sm">
-                    Арифметика и дубли в порядке — ошибок не нашли.
-                  </Text>
-                )}
-              </Stack>
-            </Paper>
+            <DataPanel
+              title="Факты"
+              actions={<Badge variant="light">проверяемо по документу</Badge>}
+            >
+              {report.facts.length > 0 ? (
+                <Stack gap="sm" data-testid="audit-facts">
+                  {report.facts.map((fact, index) => (
+                    <Fragment key={fact.id}>
+                      {index === 0 ? null : <Divider />}
+                      <FactRow fact={fact} />
+                    </Fragment>
+                  ))}
+                </Stack>
+              ) : (
+                <Text size="sm">
+                  Арифметика и дубли в порядке — ошибок не нашли.
+                </Text>
+              )}
+            </DataPanel>
 
-            <Paper withBorder p="md" radius="md">
-              <Stack gap="sm">
-                <Group justify="space-between" wrap="wrap">
-                  <Title order={2} size="h5">
-                    Предположения
-                  </Title>
-                  <Badge color="yellow" variant="light">
-                    ориентиры, требуют проверки
-                  </Badge>
-                </Group>
-                {report.assumptions.length > 0 ? (
-                  <Stack gap="sm" data-testid="audit-assumptions">
-                    {report.assumptions.map((assumption) => (
-                      <AssumptionRow
-                        key={assumption.id}
-                        assumption={assumption}
-                      />
-                    ))}
-                  </Stack>
-                ) : (
-                  <Text size="sm">
-                    Явных отклонений от прайса и региона не нашли. Проверьте
-                    состав работ вручную.
-                  </Text>
-                )}
-              </Stack>
-            </Paper>
+            <DataPanel
+              title="Предположения"
+              actions={
+                <Badge color="yellow" variant="light">
+                  ориентиры, требуют проверки
+                </Badge>
+              }
+            >
+              {report.assumptions.length > 0 ? (
+                <Stack gap="sm" data-testid="audit-assumptions">
+                  {report.assumptions.map((assumption, index) => (
+                    <Fragment key={assumption.id}>
+                      {index === 0 ? null : <Divider />}
+                      <AssumptionRow assumption={assumption} />
+                    </Fragment>
+                  ))}
+                </Stack>
+              ) : (
+                <Text size="sm">
+                  Явных отклонений от прайса и региона не нашли. Проверьте
+                  состав работ вручную.
+                </Text>
+              )}
+            </DataPanel>
 
-            <Paper withBorder p="md" radius="md">
-              <Stack gap="sm">
-                <Title order={2} size="h5">
-                  Вопросы подрядчику
-                </Title>
-                {report.questions.length > 0 ? (
-                  <List spacing={6} size="sm" data-testid="audit-questions">
-                    {report.questions.map((question) => (
-                      <QuestionRow key={question.id} question={question} />
-                    ))}
-                  </List>
-                ) : (
-                  <Text size="sm">Вопросов не возникло.</Text>
-                )}
-              </Stack>
-            </Paper>
+            <DataPanel title="Вопросы подрядчику">
+              {report.questions.length > 0 ? (
+                <List spacing={6} size="sm" data-testid="audit-questions">
+                  {report.questions.map((question) => (
+                    <QuestionRow key={question.id} question={question} />
+                  ))}
+                </List>
+              ) : (
+                <Text size="sm">Вопросов не возникло.</Text>
+              )}
+            </DataPanel>
 
             <Alert color="gray" title="Что это значит">
               Факты можно проверить по самому документу. Предположения — это
@@ -471,7 +444,7 @@ export default function AuditFullReport({
             </Alert>
           </>
         ) : null}
-      </Stack>
-    </Container>
+      </PageGrid>
+    </PageShell>
   );
 }

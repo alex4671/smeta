@@ -102,24 +102,14 @@ export default function RegionPage({ loaderData }: Route.ComponentProps) {
 
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
         {categories.map((category) => (
-          <Card
-            key={category.slug}
-            withBorder
-            radius="md"
-            padding="lg"
-            style={{ minHeight: 44 }}
-          >
+          <Card key={category.slug} withBorder radius="md" padding="lg">
             <Stack gap="xs">
               {category.published ? (
                 <Anchor
                   component={Link}
                   to={"/ceny/" + loaderData.code + "/" + category.slug}
                   fw={600}
-                  style={{
-                    minHeight: 44,
-                    display: "flex",
-                    alignItems: "center",
-                  }}
+                  style={{ display: "flex", alignItems: "center" }}
                 >
                   {category.label}
                 </Anchor>

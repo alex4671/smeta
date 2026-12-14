@@ -30,3 +30,8 @@
 /mobile/android/keystore.properties
 /mobile/android/*.jks
 /mobile/android/*.keystore
+
+# CI selection and timing scratch files
+/.ci-timings/
+/selected-*.json
+/*-timings-*.json

@@ -11,9 +11,9 @@
   --a-ink: #17202d;
   --a-muted: #616a77;
   --a-line: rgb(23 32 45 / 16%);
-  --a-deep: #24463c;
+  --a-deep: #27504c;
   --a-warm: #8b3f4d;
-  --a-green: #1f6f4a;
+  --a-green: #0f766e;
 
   --mantine-color-body: var(--a-surface);
   --mantine-color-text: var(--a-ink);

@@ -33,8 +33,6 @@ import {
 import { notify } from "../../lib/utils/notifications";
 import { Notification } from "../Notification";
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 type ShareLinkPanelProps = {
   action: string;
   /** Whether the plan includes approval; the link itself always works. */
@@ -138,7 +136,6 @@ export function ShareLinkPanel({
               value={shareUrl}
               readOnly
               onFocus={(event) => event.currentTarget.select()}
-              styles={TOUCH_INPUT}
             />
             <Group gap="sm" wrap="wrap">
               <Button
@@ -146,7 +143,6 @@ export function ShareLinkPanel({
                 variant="default"
                 leftSection={<IconCopy size={18} stroke={2} />}
                 onClick={copy}
-                style={{ minHeight: 44 }}
               >
                 Скопировать
               </Button>
@@ -157,7 +153,6 @@ export function ShareLinkPanel({
                 rel="noopener noreferrer"
                 variant="default"
                 leftSection={<IconBrandWhatsapp size={18} stroke={2} />}
-                style={{ minHeight: 44 }}
               >
                 Отправить в WhatsApp
               </Button>
@@ -168,7 +163,6 @@ export function ShareLinkPanel({
                 rel="noopener noreferrer"
                 variant="default"
                 leftSection={<IconBrandTelegram size={18} stroke={2} />}
-                style={{ minHeight: 44 }}
               >
                 Отправить в Telegram
               </Button>
@@ -217,7 +211,6 @@ export function ShareLinkPanel({
                 label,
               }))}
               defaultValue={DEFAULT_SHARE_LINK_EXPIRY}
-              styles={TOUCH_INPUT}
             />
             <input type="hidden" name="intent" value="create-share-link" />
             <Group gap="sm" wrap="wrap">
@@ -231,7 +224,6 @@ export function ShareLinkPanel({
                     <IconLink size={18} stroke={2} />
                   )
                 }
-                style={{ minHeight: 44 }}
               >
                 {active ? "Перевыпустить" : "Создать ссылку"}
               </Button>
@@ -247,7 +239,7 @@ export function ShareLinkPanel({
               color="red"
               leftSection={<IconTrash size={18} stroke={2} />}
               onClick={() => setRevokeOpened(true)}
-              style={{ minHeight: 44, alignSelf: "flex-start" }}
+              style={{ alignSelf: "flex-start" }}
             >
               Отозвать
             </Button>
@@ -273,7 +265,6 @@ export function ShareLinkPanel({
                   <Button
                     type="button"
                     variant="default"
-                    style={{ minHeight: 44 }}
                     onClick={() => setRevokeOpened(false)}
                   >
                     Отмена
@@ -288,7 +279,6 @@ export function ShareLinkPanel({
                       type="submit"
                       color="red"
                       loading={busy && submittingIntent === "revoke-share-link"}
-                      style={{ minHeight: 44 }}
                     >
                       Отозвать ссылку
                     </Button>

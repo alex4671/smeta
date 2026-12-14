@@ -435,9 +435,12 @@ export function parseReorderDirection(value: unknown): "up" | "down" | null {
   return value === "up" || value === "down" ? value : null;
 }
 
+/** The unit a fresh line starts with until the owner picks another. */
+export const DEFAULT_ITEM_UNIT = "шт.";
+
 /** One common unit list for the autocomplete; any other unit is still accepted. */
 export const COMMON_UNITS = [
-  "шт.",
+  DEFAULT_ITEM_UNIT,
   "м²",
   "м.п.",
   "м³",

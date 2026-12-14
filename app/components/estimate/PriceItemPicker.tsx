@@ -38,10 +38,14 @@ export function PriceItemPicker({
   const visible = matched.slice(0, INSERT_LIMIT);
 
   return (
-    <details style={{ width: "100%" }}>
+    <details
+      style={{
+        width: "100%",
+        marginTop: "var(--mantine-spacing-sm)",
+      }}
+    >
       <summary
         style={{
-          minHeight: 44,
           display: "flex",
           alignItems: "center",
           cursor: "pointer",
@@ -59,7 +63,6 @@ export function PriceItemPicker({
             value={query}
             onChange={(event) => setQuery(event.currentTarget.value)}
             placeholder="Название или категория"
-            styles={{ input: { minHeight: 44 } }}
           />
 
           {items.length === 0 ? (
@@ -109,7 +112,6 @@ export function PriceItemPicker({
                     <Button
                       type="submit"
                       variant="light"
-                      style={{ minHeight: 44 }}
                       aria-label={`Вставить ${item.name}`}
                     >
                       Вставить

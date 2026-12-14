@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { fillInlineField, openTab } from "./helpers";
 import { signUpOnPlan } from "./plan-helpers";
 import { pdfText } from "./pdf-text";
 
@@ -26,12 +27,11 @@ async function createEstimateWithLine(page: Page): Promise<string> {
   await sectionAdded;
 
   await page.getByRole("button", { name: "Добавить позицию" }).click();
-  await page.getByLabel("Название", { exact: true }).fill("Поклейка обоев");
-  await page.getByRole("combobox", { name: /Единица/ }).fill("м²");
-  await page.getByLabel("Количество", { exact: true }).fill("12,5");
-  await page.getByLabel("Цена, ₽", { exact: true }).fill("1000");
+  await fillInlineField(page, "Название", "Поклейка обоев");
+  await fillInlineField(page, "Единица", "м²");
+  await fillInlineField(page, "Количество", "12,5");
   const itemSaved = waitForAction(page, estimateUrl, "save-item");
-  await page.getByLabel("Цена, ₽", { exact: true }).blur();
+  await fillInlineField(page, "Цена, ₽", "1000");
   await itemSaved;
   await expect(page.getByTestId("estimate-client-total")).toHaveText(
     "12 500 ₽",
@@ -64,6 +64,7 @@ test("issue, download and cancel invoices with unique numbers", async ({
   await signUpOnPlan(page, "pro-monthly");
   const estimateUrl = await createEstimateWithLine(page);
 
+  await openTab(page, "Деньги");
   await page.getByTestId("invoices-panel").scrollIntoViewIfNeeded();
   await page
     .getByLabel("Назначение платежа", { exact: true })
@@ -128,6 +129,7 @@ test("issue, download and cancel invoices with unique numbers", async ({
   // Print-ready and readable from a 360 px phone.
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(estimateUrl);
+  await openTab(page, "Деньги");
   await expect(page.getByTestId("invoices-panel")).toBeVisible();
   await expect(page.getByTestId("invoice-row")).toHaveCount(2);
   expect(await hasHorizontalOverflow(page)).toBeLessThanOrEqual(1);

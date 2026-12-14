@@ -62,6 +62,53 @@ export async function signIn(
   await page.waitForLoadState("networkidle");
 }
 
+/**
+ * An inline field (Mantine Editable) is plain text until clicked, so a test
+ * clicks the text first, types into the field and confirms with Enter — the
+ * same three steps a person takes.
+ */
+export async function fillInlineField(
+  page: Page,
+  label: string,
+  value: string,
+  options: { index?: number; last?: boolean } = {},
+): Promise<void> {
+  const previews = page.getByRole("button", { name: label, exact: true });
+  const preview = options.last
+    ? previews.last()
+    : previews.nth(options.index ?? 0);
+
+  await preview.click();
+
+  // The preview is a div with role button, so the editing control is the only
+  // text field with this label. A datalist makes the input a combobox; an
+  // unedited row keeps its preview's aria-label, which is not a text field.
+  const input = page
+    .getByRole("textbox", { name: label, exact: true })
+    .or(page.getByRole("combobox", { name: label, exact: true }));
+
+  await input.fill(value);
+  await input.press("Enter");
+}
+
+/** The rail is the page's only navigation: a tab is a button. */
+export async function openTab(page: Page, name: string): Promise<void> {
+  // A click before hydration is a no-op: the tab is client state, not a link.
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name, exact: true }).click();
+}
+
+/** The text an inline field shows while it is not being edited. */
+export function inlineField(
+  page: Page,
+  label: string,
+  options: { index?: number; last?: boolean } = {},
+) {
+  const previews = page.getByRole("button", { name: label, exact: true });
+
+  return options.last ? previews.last() : previews.nth(options.index ?? 0);
+}
+
 export async function signOut(page: Page): Promise<void> {
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Выйти" }).click();

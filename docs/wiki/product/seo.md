@@ -78,7 +78,7 @@
 - 301 с trailing slash; title/H1 категорий индекса цен исправлены с
   «Цены на Укладка плитки» на «Укладка плитки в Москве — цены за м²».
 
-Проверка 2026-12-05: `npm run verify` с `E2E_SHARDS=1` — typecheck, lint,
+Проверка 2026-12-05: `bun run verify` с `E2E_SHARDS=1` — typecheck, lint,
 format, unit, build и **178/178 Playwright**; штамп записан на `d7bb967`.
 Шардированный прогон на 3 шарда дважды упал на `price-import` по таймауту
 редиректа; изолированно тест проходит за 3,4 с. Это нагрузочный флак трёх
@@ -106,7 +106,7 @@ consent-гейтом, контентный конвейер, шаблоны и �
 собираются из тех же данных, sitemap получает пять URL с `lastmod`.
 Лендинг и футер ведут на `/shablony` и `/smeta-na-remont`.
 
-Проверка: `npm run verify` — 185/185 Playwright, 3 шарда; `verify:fast`
+Проверка: `bun run verify` — 185/185 Playwright, 3 шарда; `verify:fast`
 повторно зелёный, штамп валиден. Примерные цены в текстах и Excel помечены
 «пример, подставьте свои»; перед публикацией человеку нужно утвердить цифры,
 формулировки тарифных гейтов, автора и даты.
@@ -126,16 +126,16 @@ consent-гейтом, контентный конвейер, шаблоны и �
   цифры — из `research-market.md` с датой 04.12.2026; где тариф не был
   опубликован, стоит «не проверяли». Свои ограничения перечислены отдельно.
 - `/shablony/kp-na-remont` — `public/templates/kp-na-remont.xlsx`
-  (`npm run template:kp`);
+  (`bun run template:kp`);
 - `/shablony/akt-vypolnennyh-rabot` — `public/templates/akt-vypolnennyh-rabot.xlsx`
-  (`npm run template:akt`);
+  (`bun run template:akt`);
 - `/shablony/dogovor-podryada` — `public/templates/dogovor-podryada.pdf`
-  (`npm run template:dogovor`, TSX-документ через react-pdf).
+  (`bun run template:dogovor`, TSX-документ через react-pdf).
 - Хаб `/shablony` больше не помечает КП, акт и договор «скоро»: все пять
   файлов доступны. Sitemap собирается из `GUIDES` (10 URL), футер и лендинг
   ведут на новые страницы.
 
-Проверка: `npm run verify` — 185/185 Playwright (60 + 65 + 60, 3 шарда),
+Проверка: `bun run verify` — 185/185 Playwright (60 + 65 + 60, 3 шарда),
 `verify:fast` зелёный, штамп валиден. Первый полный прогон упал на
 `estimate-revisions` в шарде 2 (версия 2 не появилась за 10 с); изолированно
 спек прошёл за 5,5 с, второй полный прогон — зелёный. Это нагрузочный флак
@@ -170,7 +170,7 @@ sitemap и JSON-LD (`Article`, `FAQPage`, `BreadcrumbList`) берут их из
 по РФ и выдуманных медиан нет. Related ведут на шаблон Excel,
 `/sostavit-smetu`, хаб и `/dlya-brigad`.
 
-Проверка: `npm run verify` с `E2E_SHARDS=1` — typecheck, lint, format,
+Проверка: `bun run verify` с `E2E_SHARDS=1` — typecheck, lint, format,
 unit и E2E зелёные, штамп записан. Первый полный прогон на трёх шардах упал
 на `estimate-import` (PDF не успел прикрепиться на загруженной машине);
 изолированно спек прошёл 3/3, второй полный прогон на одном шарде — зелёный.

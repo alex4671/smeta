@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { and, asc, eq, sum } from "drizzle-orm";
+import { and, asc, eq, sql, sum } from "drizzle-orm";
 
 import { db } from "../db/db.server";
 import {
@@ -216,7 +216,11 @@ export async function listPhotosForEstimate(
     .select()
     .from(estimateAttachment)
     .where(eq(estimateAttachment.estimateId, estimateId))
-    .orderBy(asc(estimateAttachment.createdAt), asc(estimateAttachment.id));
+    .orderBy(
+      asc(estimateAttachment.createdAt),
+      asc(estimateAttachment.id),
+      asc(sql`rowid`),
+    );
 }
 
 /** What the public share page may show; hidden photos never reach this list. */
@@ -232,7 +236,11 @@ export async function listClientVisiblePhotos(
         eq(estimateAttachment.clientVisible, true),
       ),
     )
-    .orderBy(asc(estimateAttachment.createdAt), asc(estimateAttachment.id));
+    .orderBy(
+      asc(estimateAttachment.createdAt),
+      asc(estimateAttachment.id),
+      asc(sql`rowid`),
+    );
 }
 
 export async function getPhotoForOwner(

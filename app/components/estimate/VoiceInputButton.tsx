@@ -133,7 +133,6 @@ export function VoiceInputButton({
         leftSection={<IconMicrophone size={18} stroke={2} />}
         onClick={start}
         loading={listening}
-        style={{ minHeight: 44 }}
       >
         {listening ? "Слушаю…" : "Надиктовать"}
       </Button>
