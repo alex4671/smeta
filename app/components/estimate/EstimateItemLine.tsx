@@ -27,6 +27,7 @@ import { useFetcher } from "react-router";
 
 import { useAutosave } from "../../hooks/useAutosave";
 import type { EditorActionData } from "../../lib/estimates/editor-types";
+import { DEFAULT_ITEM_UNIT } from "../../lib/estimates/inputs";
 import {
   BUDGET_VARIANTS,
   BUDGET_VARIANT_LABELS,
@@ -147,6 +148,7 @@ export function EstimateItemLine({
     undoRestore?.revision ?? 0,
   );
   const handledUndoRef = useRef(seenUndoRevision);
+  const [unitEdited, setUnitEdited] = useState(false);
   const itemKey = "item:" + item.id;
   const error = fetcher.data?.error;
   const isMaterial = item.kind === "material";
@@ -209,6 +211,7 @@ export function EstimateItemLine({
     if (undoRestore.key === itemKey) {
       const restored = undoRestore.values;
 
+      if (restored.unit !== undefined) setUnitEdited(true);
       setDraft((current) => ({
         ...current,
         name: restored.name ?? current.name,
@@ -262,7 +265,9 @@ export function EstimateItemLine({
       return;
     }
 
-    const unitEmpty = draft.unit.trim().length === 0;
+    const unitEmpty =
+      draft.unit.trim().length === 0 ||
+      (!unitEdited && draft.unit.trim() === DEFAULT_ITEM_UNIT);
     const priceIsPlaceholder =
       draft.unitPrice.trim().length === 0 ||
       parseRubMinor(draft.unitPrice) === 0;
@@ -494,7 +499,10 @@ export function EstimateItemLine({
               label="Единица"
               placeholder="ед."
               list={ITEM_UNIT_LIST_ID}
-              onChange={(value) => update({ unit: value })}
+              onChange={(value) => {
+                setUnitEdited(true);
+                update({ unit: value });
+              }}
               onCommit={commit}
             />
           </div>

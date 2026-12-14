@@ -33,10 +33,11 @@ import {
   photoStorageKeysForEstimate,
 } from "../photos/photos.server";
 import { assertEstimateCreationAllowedInTransaction } from "./estimate-access.server";
-import type {
-  EstimateItemInput,
-  EstimateMetaInput,
-  MaterialAttachmentInput,
+import {
+  DEFAULT_ITEM_UNIT,
+  type EstimateItemInput,
+  type EstimateMetaInput,
+  type MaterialAttachmentInput,
 } from "./inputs";
 import {
   DEFAULT_ESTIMATE_LIST_QUERY,
@@ -1254,7 +1255,7 @@ export async function addItem(
   sectionId: string,
   input: EstimateItemInput = {
     name: "Новая позиция",
-    unit: "шт.",
+    unit: DEFAULT_ITEM_UNIT,
     quantityMilli: 0,
     unitPriceMinor: 0,
   },
