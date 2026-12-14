@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { fillInlineField, inlineField, openTab, signUp } from "./helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
@@ -34,31 +34,38 @@ test("saves versions, compares line changes and restores without losing history"
   await page.getByRole("button", { name: "Добавить раздел" }).click();
   await page.getByRole("button", { name: "Добавить позицию" }).click();
 
-  await page.getByLabel("Название", { exact: true }).fill("Поклейка обоев");
-  await page.getByRole("combobox", { name: /Единица/ }).fill("м²");
-  await page.getByLabel("Количество", { exact: true }).fill("10");
-  await page.getByLabel("Цена, ₽", { exact: true }).fill("1000");
-
+  const nameSaved = waitForSave(page, estimateUrl);
+  await fillInlineField(page, "Название", "Поклейка обоев");
+  await nameSaved;
+  const unitSaved = waitForSave(page, estimateUrl);
+  await fillInlineField(page, "Единица", "м²");
+  await unitSaved;
+  const quantitySaved = waitForSave(page, estimateUrl);
+  await fillInlineField(page, "Количество", "10");
+  await quantitySaved;
   const itemSaved = waitForSave(page, estimateUrl);
-  await page.getByLabel("Цена, ₽", { exact: true }).blur();
+  await fillInlineField(page, "Цена, ₽", "1000");
   await itemSaved;
   await expect(page.getByText("10 000 ₽").first()).toBeVisible();
 
   // The first immutable version is the starting point for the comparison.
+  await openTab(page, "Документ");
   await page.getByLabel("Название версии", { exact: true }).fill("До правки");
   await page.getByRole("button", { name: "Сохранить версию" }).click();
   await expect(page.getByText("Версия 1", { exact: true })).toBeVisible();
   await expect(page.getByText("До правки", { exact: true })).toBeVisible();
 
   // Edit the line: quantity and price both move.
-  await page.getByLabel("Количество", { exact: true }).fill("12,5");
-  await page.getByLabel("Цена, ₽", { exact: true }).fill("1200");
-
+  await openTab(page, "Смета");
+  const editQuantitySaved = waitForSave(page, estimateUrl);
+  await fillInlineField(page, "Количество", "12,5");
+  await editQuantitySaved;
   const editSaved = waitForSave(page, estimateUrl);
-  await page.getByLabel("Цена, ₽", { exact: true }).blur();
+  await fillInlineField(page, "Цена, ₽", "1200");
   await editSaved;
   await expect(page.getByText("15 000 ₽").first()).toBeVisible();
 
+  await openTab(page, "Документ");
   await page
     .getByLabel("Название версии", { exact: true })
     .fill("После правки");
@@ -92,18 +99,17 @@ test("saves versions, compares line changes and restores without losing history"
   await expect(
     page.getByText("Восстановление версии 1", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByLabel("Количество", { exact: true })).toHaveValue(
-    "10",
-  );
-  await expect(page.getByLabel("Цена, ₽", { exact: true })).toHaveValue("1000");
+  await openTab(page, "Смета");
+  await expect(inlineField(page, "Количество")).toHaveText("10");
+  await expect(inlineField(page, "Цена, ₽")).toHaveText("1000");
   await expect(page.getByText("10 000 ₽").first()).toBeVisible();
 
   // The history is still there after a reload.
   await page.reload();
+  await openTab(page, "Документ");
   await expect(page.getByText("Версия 1", { exact: true })).toBeVisible();
   await expect(page.getByText("Версия 2", { exact: true })).toBeVisible();
   await expect(page.getByText("Версия 3", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Количество", { exact: true })).toHaveValue(
-    "10",
-  );
+  await openTab(page, "Смета");
+  await expect(inlineField(page, "Количество")).toHaveText("10");
 });

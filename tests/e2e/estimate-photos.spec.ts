@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { inlineField, openTab } from "./helpers";
 import { signUpOnPlan } from "./plan-helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
@@ -37,9 +38,7 @@ async function createEstimateWithSection(page: Page): Promise<string> {
     .getByLabel("Название нового раздела", { exact: true })
     .fill("Санузел");
   await page.getByRole("button", { name: "Добавить раздел" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Раздел", exact: true }),
-  ).toHaveValue("Санузел");
+  await expect(inlineField(page, "Раздел")).toHaveText("Санузел");
 
   return estimateUrl;
 }
@@ -74,6 +73,7 @@ test("an uploaded photo reaches the client only when it is visible", async ({
   await signUpOnPlan(page, "pro-monthly");
   const estimateUrl = await createEstimateWithSection(page);
 
+  await openTab(page, "Работы");
   await uploadPhoto(page, estimateUrl, {
     kind: "После",
     visible: true,
@@ -98,6 +98,7 @@ test("an uploaded photo reaches the client only when it is visible", async ({
 
   expect(hiddenId).toBeTruthy();
 
+  await openTab(page, "Смета");
   await page.getByRole("button", { name: "Создать ссылку" }).click();
 
   const shareInput = page.getByLabel("Ссылка для заказчика", { exact: true });
@@ -139,6 +140,7 @@ test("an uploaded photo reaches the client only when it is visible", async ({
   expect(hiddenRequest.status()).toBe(404);
 
   // The owner can publish it later; the same token then serves it.
+  await openTab(page, "Работы");
   await page
     .locator('[data-testid="photo-card"][data-visible="0"]')
     .getByTestId("photo-toggle")

@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import Database from "better-sqlite3";
 
 import { E2E_DATABASE_URL } from "./env";
-import { signOut, signUp } from "./helpers";
+import { fillInlineField, signOut, signUp } from "./helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
@@ -131,12 +131,17 @@ test("creates a client, links it to an estimate and shows the card history", asy
     .fill("Работы");
   await page.getByRole("button", { name: "Добавить раздел" }).click();
   await page.getByRole("button", { name: "Добавить позицию" }).click();
-  await page.getByLabel("Название", { exact: true }).fill("Поклейка обоев");
-  await page.getByRole("combobox", { name: /Единица/ }).fill("м²");
-  await page.getByLabel("Количество", { exact: true }).fill("12,5");
-  await page.getByLabel("Цена, ₽", { exact: true }).fill("1000");
+  const nameSaved = waitForSave(page, estimateUrl, "save-item");
+  await fillInlineField(page, "Название", "Поклейка обоев");
+  await nameSaved;
+  const unitSaved = waitForSave(page, estimateUrl, "save-item");
+  await fillInlineField(page, "Единица", "м²");
+  await unitSaved;
+  const quantitySaved = waitForSave(page, estimateUrl, "save-item");
+  await fillInlineField(page, "Количество", "12,5");
+  await quantitySaved;
   const itemSaved = waitForPriceSave(page, estimateUrl);
-  await page.getByLabel("Цена, ₽", { exact: true }).blur();
+  await fillInlineField(page, "Цена, ₽", "1000");
   await itemSaved;
   await expect(page.getByText("12 500 ₽").first()).toBeVisible();
 

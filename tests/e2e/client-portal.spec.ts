@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { fillInlineField, openTab } from "./helpers";
 import { signUpOnPlan } from "./plan-helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
@@ -56,16 +57,22 @@ async function createPortalEstimate(page: Page): Promise<string> {
   await sectionAdded;
 
   await page.getByRole("button", { name: "Добавить позицию" }).click();
-  await page.getByLabel("Название", { exact: true }).fill("Поклейка обоев");
-  await page.getByRole("combobox", { name: /Единица/ }).fill("м²");
-  await page.getByLabel("Количество", { exact: true }).fill("12,5");
-  await page.getByLabel("Цена, ₽", { exact: true }).fill("1000");
+  const nameSaved = waitForAction(page, estimateUrl, "save-item");
+  await fillInlineField(page, "Название", "Поклейка обоев");
+  await nameSaved;
+  const unitSaved = waitForAction(page, estimateUrl, "save-item");
+  await fillInlineField(page, "Единица", "м²");
+  await unitSaved;
+  const quantitySaved = waitForAction(page, estimateUrl, "save-item");
+  await fillInlineField(page, "Количество", "12,5");
+  await quantitySaved;
   const itemSaved = waitForAction(page, estimateUrl, "save-item");
-  await page.getByLabel("Цена, ₽", { exact: true }).blur();
+  await fillInlineField(page, "Цена, ₽", "1000");
   await itemSaved;
 
   // One visible photo and one payment stage make the portal's other sections
   // part of the same client visit rather than separate smoke tests.
+  await openTab(page, "Работы");
   const photoForm = page.getByTestId("photo-upload");
 
   await photoForm
@@ -78,6 +85,7 @@ async function createPortalEstimate(page: Page): Promise<string> {
   await photoForm.getByRole("button", { name: "Загрузить фото" }).click();
   await photoSaved;
 
+  await openTab(page, "Деньги");
   await page.getByTestId("payments-panel").scrollIntoViewIfNeeded();
   await page.getByLabel("Вид этапа", { exact: true }).selectOption("advance");
   await page.getByLabel("Сумма этапа", { exact: true }).fill("5000");
@@ -98,6 +106,7 @@ test("a customer returns to one portal, writes, hears back and loses access on r
   await signUpOnPlan(page, "pro-monthly");
   await createPortalEstimate(page);
 
+  await openTab(page, "Смета");
   await page.getByRole("button", { name: "Создать ссылку" }).click();
 
   const shareInput = page.getByLabel("Ссылка для заказчика", { exact: true });
@@ -152,6 +161,7 @@ test("a customer returns to one portal, writes, hears back and loses access on r
 
   // The owner sees the customer's words in the editor and answers there.
   await page.reload();
+  await openTab(page, "Доступ");
   const ownerThread = page.locator("#portal-messages");
 
   await expect(
@@ -189,6 +199,7 @@ test("a customer returns to one portal, writes, hears back and loses access on r
   expect(overflow).toBeLessThanOrEqual(1);
 
   // Revoking the link asks first, then closes the page, messages included.
+  await openTab(page, "Смета");
   await page.getByRole("button", { name: "Отозвать", exact: true }).click();
 
   const revokeDialog = page.getByRole("dialog");

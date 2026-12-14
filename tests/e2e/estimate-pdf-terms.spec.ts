@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { fillInlineField, inlineField, openTab } from "./helpers";
 import { signUpOnPlan } from "./plan-helpers";
 import { pdfText } from "./pdf-text";
 
@@ -89,22 +90,25 @@ async function createEstimate(page: Page): Promise<string> {
     .getByLabel("Название нового раздела", { exact: true })
     .fill("Работы");
   await page.getByRole("button", { name: "Добавить раздел" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Раздел", exact: true }),
-  ).toHaveValue("Работы");
+  await expect(inlineField(page, "Раздел")).toHaveText("Работы");
 
   await page.getByRole("button", { name: "Добавить позицию" }).click();
-  await page.getByLabel("Название", { exact: true }).fill("Поклейка обоев");
-  await page.getByRole("combobox", { name: /Единица/ }).fill("м²");
-  await page.getByLabel("Количество", { exact: true }).fill("12,5");
-  await page.getByLabel("Цена, ₽", { exact: true }).fill("1000");
-
+  const nameSaved = waitForSave(page, estimateUrl);
+  await fillInlineField(page, "Название", "Поклейка обоев");
+  await nameSaved;
+  const unitSaved = waitForSave(page, estimateUrl);
+  await fillInlineField(page, "Единица", "м²");
+  await unitSaved;
+  const quantitySaved = waitForSave(page, estimateUrl);
+  await fillInlineField(page, "Количество", "12,5");
+  await quantitySaved;
   const itemSaved = waitForSave(page, estimateUrl);
-  await page.getByLabel("Цена, ₽", { exact: true }).blur();
+  await fillInlineField(page, "Цена, ₽", "1000");
   await itemSaved;
   await expect(page.getByText("12 500 ₽").first()).toBeVisible();
 
   // A per-estimate override wins over the profile wording.
+  await openTab(page, "Документ");
   await page
     .getByLabel("Порядок оплаты")
     .fill("Оплата по этапам: 30%, 40%, 30%.");
@@ -124,6 +128,7 @@ test("owner downloads a 2-page PDF with terms, approval and a working QR", async
   await fillProfile(page);
   const estimateUrl = await createEstimate(page);
 
+  await openTab(page, "Смета");
   await page.getByRole("button", { name: "Создать ссылку" }).click();
 
   const shareInput = page.getByLabel("Ссылка для заказчика", { exact: true });

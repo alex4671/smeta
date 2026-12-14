@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { inlineField, signUp } from "./helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
@@ -75,20 +75,19 @@ test("builds an AI draft, edits lines and saves it as a draft estimate", async (
   await expect(page).toHaveURL(ESTIMATE_URL);
   await expect(page.getByTestId("estimate-status")).toHaveText("Черновик");
   await expect(
-    page.getByRole("textbox", { name: "Название", exact: true }),
+    page.getByRole("button", { name: "Название", exact: true }),
   ).toHaveCount(2);
-  await expect(
-    page.getByRole("textbox", { name: "Название", exact: true }).first(),
-  ).toHaveValue("Шпаклёвка стен");
+  await expect(inlineField(page, "Название")).toHaveText("Шпаклёвка стен");
   await expect(page.getByText("19 000 ₽").first()).toBeVisible();
+  await page.getByRole("button", { name: "Действия со сметой" }).click();
   await expect(
-    page.getByRole("link", { name: "Собрать смету с ИИ" }),
+    page.getByRole("menuitem", { name: "Собрать смету с ИИ" }),
   ).toBeVisible();
 
   // The saved lines are real rows and survive a reload.
   await page.reload();
   await expect(
-    page.getByRole("textbox", { name: "Название", exact: true }),
+    page.getByRole("button", { name: "Название", exact: true }),
   ).toHaveCount(2);
   await expect(page.getByText("19 000 ₽").first()).toBeVisible();
 

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { fillInlineField, inlineField, openTab } from "./helpers";
 import { signUpOnPlan } from "./plan-helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
@@ -38,9 +39,7 @@ async function createEstimate(page: Page): Promise<string> {
     .getByLabel("Название нового раздела", { exact: true })
     .fill("Работы");
   await page.getByRole("button", { name: "Добавить раздел" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Раздел", exact: true }),
-  ).toHaveValue("Работы");
+  await expect(inlineField(page, "Раздел")).toHaveText("Работы");
 
   return estimateUrl;
 }
@@ -52,28 +51,42 @@ async function addLine(
   price: string,
   group: "Общий для всех" | "Стандарт" | "Комфорт" | "Премиум",
 ) {
-  const before = await page.getByLabel("Цена, ₽", { exact: true }).count();
+  const before = await page
+    .getByRole("button", { name: "Цена, ₽", exact: true })
+    .count();
 
   await page.getByRole("button", { name: "Добавить позицию" }).click();
-  await expect(page.getByLabel("Цена, ₽", { exact: true })).toHaveCount(
-    before + 1,
-  );
+  await expect(
+    page.getByRole("button", { name: "Цена, ₽", exact: true }),
+  ).toHaveCount(before + 1);
 
-  const nameInputs = page.getByLabel("Название", { exact: true });
-  const unitInputs = page.getByRole("combobox", { name: /Единица/ });
-  const quantityInputs = page.getByLabel("Количество", { exact: true });
-  const priceInputs = page.getByLabel("Цена, ₽", { exact: true });
-  const groupSelects = page.getByLabel("Вариант бюджета", { exact: true });
+  const nameSaved = waitForSave(page, estimateUrl);
+  await fillInlineField(page, "Название", name, { last: true });
+  await nameSaved;
+  const unitSaved = waitForSave(page, estimateUrl);
+  await fillInlineField(page, "Единица", "м²", { last: true });
+  await unitSaved;
+  const quantitySaved = waitForSave(page, estimateUrl);
+  await fillInlineField(page, "Количество", "1", { last: true });
+  await quantitySaved;
+  const priceSaved = waitForSave(page, estimateUrl);
+  await fillInlineField(page, "Цена, ₽", price, { last: true });
+  await priceSaved;
 
-  await nameInputs.last().fill(name);
-  await unitInputs.last().fill("м²");
-  await quantityInputs.last().fill("1");
-  await priceInputs.last().fill(price);
-  await groupSelects.last().selectOption({ label: group });
-
-  const saved = waitForSave(page, estimateUrl);
-  await priceInputs.last().blur();
-  await saved;
+  await page
+    .locator('summary[aria-label="Дополнительные поля позиции"]')
+    .last()
+    .click();
+  const groupSaved = waitForSave(page, estimateUrl);
+  await page
+    .getByLabel("Вариант бюджета", { exact: true })
+    .last()
+    .selectOption({ label: group });
+  await groupSaved;
+  await page
+    .locator('summary[aria-label="Дополнительные поля позиции"]')
+    .last()
+    .click();
 }
 
 test("three variants, the customer's choice and the approval evidence", async ({
@@ -176,11 +189,13 @@ test("three variants, the customer's choice and the approval evidence", async ({
   // The approved variant is part of the evidence the owner sees.
   await page.reload();
   await expect(page.getByTestId("estimate-status")).toHaveText("Согласована");
+  await openTab(page, "Согласование");
   await expect(page.getByTestId("approval-variant")).toHaveText(
     "Вариант: Премиум",
   );
 
   // After approval the sum is frozen for both sides.
+  await openTab(page, "Смета");
   await expect(page.getByTestId("variant-locked")).toBeVisible();
   await expect(page.getByTestId("variant-standard")).toBeDisabled();
 

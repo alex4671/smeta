@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signOut, signUp } from "./helpers";
+import { fillInlineField, inlineField, signOut, signUp } from "./helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
@@ -42,16 +42,12 @@ async function estimateWithTileLine(page: Page) {
     .getByLabel("Название нового раздела", { exact: true })
     .fill("Работы");
   await page.getByRole("button", { name: "Добавить раздел" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Раздел", exact: true }),
-  ).toHaveValue("Работы");
+  await expect(inlineField(page, "Раздел")).toHaveText("Работы");
 
   await page.locator("summary", { hasText: "Вставить из прайса" }).click();
   await page.getByLabel("Поиск по прайсу", { exact: true }).fill("плитк");
   await page.getByRole("button", { name: "Вставить Укладка плитки" }).click();
-  await expect(page.getByLabel("Название", { exact: true })).toHaveValue(
-    "Укладка плитки",
-  );
+  await expect(inlineField(page, "Название")).toHaveText("Укладка плитки");
 
   return estimateUrl;
 }
@@ -112,33 +108,24 @@ test("saves a section as a package, inserts it and edits the quantities", async 
     .click();
   await packageInserted;
 
-  const newSection = page
-    .getByRole("textbox", { name: "Раздел", exact: true })
-    .last();
-  await expect(newSection).toHaveValue("Из пакета");
-  await expect(page.getByLabel("Название", { exact: true }).last()).toHaveValue(
+  const newSection = inlineField(page, "Раздел", { last: true });
+  await expect(newSection).toHaveText("Из пакета");
+  await expect(inlineField(page, "Название", { last: true })).toHaveText(
     "Укладка плитки",
   );
-  await expect(
-    page.getByLabel("Количество", { exact: true }).last(),
-  ).toHaveValue("3");
-  await expect(page.getByLabel("Цена, ₽", { exact: true }).last()).toHaveValue(
-    "1200",
-  );
+  await expect(inlineField(page, "Количество", { last: true })).toHaveText("3");
+  await expect(inlineField(page, "Цена, ₽", { last: true })).toHaveText("1200");
   await expect(page.getByText("3 600 ₽").first()).toBeVisible();
 
   // The inserted row is a normal estimate line: edit it and reload.
-  await page.getByLabel("Количество", { exact: true }).last().fill("4");
   const saved = waitForSave(page, estimateUrl);
-  await page.getByLabel("Цена, ₽", { exact: true }).last().blur();
+  await fillInlineField(page, "Количество", "4", { last: true });
   await saved;
   await page.reload();
-  await expect(
-    page.getByRole("textbox", { name: "Раздел", exact: true }).last(),
-  ).toHaveValue("Из пакета");
-  await expect(
-    page.getByLabel("Количество", { exact: true }).last(),
-  ).toHaveValue("4");
+  await expect(inlineField(page, "Раздел", { last: true })).toHaveText(
+    "Из пакета",
+  );
+  await expect(inlineField(page, "Количество", { last: true })).toHaveText("4");
   await expect(page.getByText("4 800 ₽").first()).toBeVisible();
 
   // Mobile stays usable: the package page and the picker do not overflow.

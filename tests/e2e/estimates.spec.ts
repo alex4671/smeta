@@ -47,7 +47,8 @@ test("requires confirmation before deleting an estimate", async ({ page }) => {
   await signUp(page);
   await createBlankEstimate(page);
 
-  await page.getByRole("link", { name: "К списку" }).click();
+  await page.getByRole("button", { name: "Действия со сметой" }).click();
+  await page.getByRole("menuitem", { name: "К списку" }).click();
   await expect(page).toHaveURL(/\/estimates$/);
 
   await page.getByRole("button", { name: "Удалить", exact: true }).click();

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { fillInlineField, inlineField, openTab } from "./helpers";
 import { signUpOnPlan } from "./plan-helpers";
 import { pdfText } from "./pdf-text";
 
@@ -46,18 +47,20 @@ async function createEstimateWithContent(page: Page): Promise<string> {
     .getByLabel("Название нового раздела", { exact: true })
     .fill("Работы");
   await page.getByRole("button", { name: "Добавить раздел" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Раздел", exact: true }),
-  ).toHaveValue("Работы");
+  await expect(inlineField(page, "Раздел")).toHaveText("Работы");
 
   await page.getByRole("button", { name: "Добавить позицию" }).click();
-  await page.getByLabel("Название", { exact: true }).fill("Поклейка обоев");
-  await page.getByRole("combobox", { name: /Единица/ }).fill("м²");
-  await page.getByLabel("Количество", { exact: true }).fill("12,5");
-  await page.getByLabel("Цена, ₽", { exact: true }).fill("1000");
-
+  const nameSaved = waitForSave(page, estimateUrl);
+  await fillInlineField(page, "Название", "Поклейка обоев");
+  await nameSaved;
+  const unitSaved = waitForSave(page, estimateUrl);
+  await fillInlineField(page, "Единица", "м²");
+  await unitSaved;
+  const quantitySaved = waitForSave(page, estimateUrl);
+  await fillInlineField(page, "Количество", "12,5");
+  await quantitySaved;
   const itemSaved = waitForSave(page, estimateUrl);
-  await page.getByLabel("Цена, ₽", { exact: true }).blur();
+  await fillInlineField(page, "Цена, ₽", "1000");
   await itemSaved;
   await expect(page.getByText("12 500 ₽").first()).toBeVisible();
 
@@ -74,6 +77,7 @@ test("the customer signs the contract by click and the owner sees immutable evid
   // Forming a contract also issues the stable public link it is signed from.
   // The button waits for every editor save; click only once it is enabled, so
   // an in-flight autosave cannot swallow the submit.
+  await openTab(page, "Согласование");
   const createContract = page.getByRole("button", {
     name: "Сформировать договор",
   });
@@ -84,6 +88,7 @@ test("the customer signs the contract by click and the owner sees immutable evid
     "Ожидает подписи",
   );
 
+  await openTab(page, "Смета");
   const shareInput = page.getByLabel("Ссылка для заказчика", {
     exact: true,
   });
@@ -156,6 +161,7 @@ test("the customer signs the contract by click and the owner sees immutable evid
 
   // The owner sees the new status and the evidence after a reload.
   await page.reload();
+  await openTab(page, "Согласование");
   await expect(page.getByTestId("contract-status")).toHaveText("Подписан");
 
   const proof = page.getByTestId("contract-proof");
