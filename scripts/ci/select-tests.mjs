@@ -18,6 +18,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { discoverTestFiles } from "./discover.mjs";
 
@@ -185,22 +186,23 @@ export function routeMatchesLiteral(routePath, literal) {
   const clean = literal.split(/[?#]/)[0].replace(/\${[^}]*}/g, ":param");
   if (!clean.startsWith("/")) return false;
   if (clean === "/") return routePath === "/";
-  const pathParts = clean.split("/").filter(Boolean);
-  const routeParts = routePath.split("/").filter(Boolean);
-  if (pathParts.length === 0) return false;
-  // A spec that visits a parent URL ("/estimates") can navigate into a child
-  // route ("/estimates/:id") by clicking; keep the child reachable too.
-  if (pathParts.length > routeParts.length) {
-    return pathParts.every(
-      (part, index) =>
-        routeParts[index] === ":param" || routeParts[index] === part,
+  const regexChars = "[](){}.*+?\\";
+  const pathParts = clean
+    .split("/")
+    .filter(Boolean)
+    .map((part) =>
+      part.startsWith(":") || [...part].some((ch) => regexChars.includes(ch))
+        ? ":param"
+        : part,
     );
-  }
+  const routeParts = routePath.split("/").filter(Boolean);
+  if (pathParts.length === 0 || routeParts.length === 0) return false;
+  // Route modules are reachable when the spec visits that route or one of its
+  // child URLs. A parent URL ("/estimates") never selects a dynamic child
+  // route ("/estimates/:id") unless the spec names that child.
+  if (routeParts.length > pathParts.length) return false;
   return routeParts.every(
-    (part, index) =>
-      index >= pathParts.length ||
-      part === ":param" ||
-      part === pathParts[index],
+    (part, index) => part === ":param" || part === pathParts[index],
   );
 }
 
@@ -208,6 +210,19 @@ function urlLiterals(source) {
   const found = new Set();
   for (const match of source.matchAll(/["'`](\/[A-Za-z0-9_\-${}./:~?=&]*)/g)) {
     found.add(match[1]);
+  }
+  // Regex literals such as /\/estimates\/[0-9a-f-]{36}$/ describe a URL too.
+  const regexLiteral = new RegExp(
+    "(?:^|[=(,:;!&|?{}[\\]\\n])\\s*(\\/(?:\\\\/|[^/\\n])+/[a-z]*)",
+    "g",
+  );
+  for (const match of source.matchAll(regexLiteral)) {
+    const literal = match[1]
+      .replace(/\\\//g, "/")
+      .replace(/^\/|\/[a-z]*$/g, "");
+    if (literal.startsWith("/") && /^\/[A-Za-z]/.test(literal)) {
+      found.add(literal.replace(/\$\^?|\^/g, ""));
+    }
   }
   return found;
 }
@@ -292,7 +307,12 @@ export function selectTests({
   };
 }
 
-if (import.meta.main) {
+const isMain =
+  import.meta.main ??
+  (process.argv[1] !== undefined &&
+    resolve(process.argv[1]) === fileURLToPath(import.meta.url));
+
+if (isMain) {
   const argv = process.argv.slice(2);
   let kind = "unit";
   let base = process.env.GITHUB_BASE_SHA ?? process.env.SELECTION_BASE ?? "";
