@@ -17,6 +17,7 @@ import {
 import { useMediaQuery } from "@mantine/hooks";
 import IconDots from "@tabler/icons-react/icons/IconDots";
 import { randomUUID } from "node:crypto";
+import { useState } from "react";
 import {
   data,
   Form,
@@ -42,7 +43,7 @@ import {
   EstimateSidebarTotals,
   EstimateStickyTotal,
 } from "../components/estimate/EstimateDraftTotals";
-import { UndoButton } from "../components/estimate/UndoButton";
+import { UndoIconButton } from "../components/estimate/UndoButton";
 import { EstimateMetaForm } from "../components/estimate/EstimateMetaForm";
 import { EstimateApprovalPanel } from "../components/estimate/EstimateApprovalPanel";
 import { EstimateContractsPanel } from "../components/estimate/EstimateContractsPanel";
@@ -58,7 +59,7 @@ import { EstimatePhotosPanel } from "../components/estimate/EstimatePhotosPanel"
 import { EstimateVersionsPanel } from "../components/estimate/EstimateVersionsPanel";
 import { DocumentTermsPanel } from "../components/estimate/DocumentTermsPanel";
 import { ShareLinkPanel } from "../components/estimate/ShareLinkPanel";
-import { EstimateDeleteButton } from "../components/EstimateDeleteButton";
+import { EstimateDeleteDialog } from "../components/EstimateDeleteButton";
 import { EstimatePaywall } from "../components/EstimatePaywall";
 import { PlanFeatureNotice } from "../components/PlanFeatureNotice";
 import { PricePackagePicker } from "../components/estimate/PricePackagePicker";
@@ -2419,6 +2420,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
   const actionPath = "/estimates/" + estimate.id;
   const pdfHref = actionPath + "/pdf";
   const [searchParams, setSearchParams] = useSearchParams();
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const tab = resolveEditorTab(searchParams.get("tab"), canViewMoney);
   // The default tab keeps a clean address, so the bare editor URL keeps
   // matching the "one estimate" pattern the app links with everywhere.
@@ -2523,6 +2525,28 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
     (entry) => entry.key !== "money" || canViewMoney,
   );
 
+  // One primary action per status: the work step when there is one, otherwise
+  // the document the customer asked for. Everything else is secondary.
+  const pdfPrimary =
+    status !== "approved" && status !== "in_progress" && status !== "rejected";
+  const pdfLink = (
+    <Button
+      component="a"
+      href={pdfHref}
+      size={pdfPrimary ? "sm" : "xs"}
+      fullWidth={pdfPrimary}
+      aria-disabled={savingEstimate || undefined}
+      aria-describedby={savingEstimate ? "estimate-save-wait" : undefined}
+      tabIndex={savingEstimate ? -1 : undefined}
+      title={savingEstimate ? "Дождитесь сохранения изменений" : undefined}
+      onClick={(event) => {
+        if (savingEstimate) event.preventDefault();
+      }}
+    >
+      Скачать PDF
+    </Button>
+  );
+
   // The document's own facts, so the requisites and the send action are one
   // glance away from every tab. The title stays in the sidebar only: a second
   // copy would turn every heading and text lookup into an ambiguous match.
@@ -2619,11 +2643,11 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                   />
                   <Divider />
 
-                  <Group gap="xs" wrap="wrap">
+                  <Stack gap="xs">
                     {status === "approved" ? (
                       <Form method="post">
                         <input type="hidden" name="intent" value="start-work" />
-                        <Button type="submit" size="xs" variant="light">
+                        <Button type="submit" size="sm" fullWidth>
                           Начать работу
                         </Button>
                       </Form>
@@ -2635,7 +2659,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                           name="intent"
                           value="complete-work"
                         />
-                        <Button type="submit" size="xs" variant="light">
+                        <Button type="submit" size="sm" fullWidth>
                           Завершить
                         </Button>
                       </Form>
@@ -2647,88 +2671,87 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                           name="intent"
                           value="reopen-work"
                         />
-                        <Button type="submit" size="xs" variant="light">
+                        <Button type="submit" size="sm" fullWidth>
                           Вернуть в работу
                         </Button>
                       </Form>
                     ) : null}
-                    <UndoButton compact />
-                    <Form
-                      method="post"
-                      onSubmit={(event) => {
-                        if (savingEstimate) event.preventDefault();
-                      }}
-                    >
-                      <input
-                        type="hidden"
-                        name="intent"
-                        value="duplicate-estimate"
-                      />
-                      <Button
-                        type="submit"
-                        size="xs"
-                        variant="default"
-                        aria-label="Дублировать смету"
-                        loading={duplicating}
-                        disabled={savingEstimate}
+
+                    {pdfPrimary ? pdfLink : null}
+
+                    <Group gap="xs" wrap="wrap">
+                      <UndoIconButton />
+                      <Form
+                        method="post"
+                        onSubmit={(event) => {
+                          if (savingEstimate) event.preventDefault();
+                        }}
                       >
-                        Дублировать
-                      </Button>
-                    </Form>
-                    <Button
-                      component="a"
-                      href={pdfHref}
-                      size="xs"
-                      aria-disabled={savingEstimate || undefined}
-                      aria-describedby={
-                        savingEstimate ? "estimate-save-wait" : undefined
-                      }
-                      tabIndex={savingEstimate ? -1 : undefined}
-                      title={
-                        savingEstimate
-                          ? "Дождитесь сохранения изменений"
-                          : undefined
-                      }
-                      onClick={(event) => {
-                        if (savingEstimate) event.preventDefault();
-                      }}
-                    >
-                      Скачать PDF
-                    </Button>
-                    <Menu position="bottom-end" shadow="md" width={220}>
-                      <Menu.Target>
-                        <ActionIcon
+                        <input
+                          type="hidden"
+                          name="intent"
+                          value="duplicate-estimate"
+                        />
+                        <Button
+                          type="submit"
+                          size="xs"
                           variant="default"
-                          size="lg"
-                          aria-label="Действия со сметой"
-                          title="Действия со сметой"
+                          aria-label="Дублировать смету"
+                          loading={duplicating}
+                          disabled={savingEstimate}
                         >
-                          <IconDots size={18} stroke={2} />
-                        </ActionIcon>
-                      </Menu.Target>
-                      <Menu.Dropdown>
-                        <Menu.Item component={Link} to="/estimates">
-                          К списку
-                        </Menu.Item>
-                        <Menu.Item component={Link} to="/estimates/ai">
-                          Собрать смету с ИИ
-                        </Menu.Item>
-                        {canViewMoney && features.materials ? (
-                          <Menu.Item
-                            component={Link}
-                            to={actionPath + "/procurement"}
+                          Дублировать
+                        </Button>
+                      </Form>
+                      {pdfPrimary ? null : pdfLink}
+                    </Group>
+
+                    <Group gap="xs" wrap="wrap">
+                      <Menu position="bottom-end" shadow="md" width={220}>
+                        <Menu.Target>
+                          <ActionIcon
+                            variant="default"
+                            size="lg"
+                            aria-label="Действия со сметой"
+                            title="Действия со сметой"
                           >
-                            Закупки
+                            <IconDots size={18} stroke={2} />
+                          </ActionIcon>
+                        </Menu.Target>
+                        <Menu.Dropdown>
+                          <Menu.Item component={Link} to="/estimates">
+                            К списку
                           </Menu.Item>
-                        ) : null}
-                      </Menu.Dropdown>
-                    </Menu>
-                    <EstimateDeleteButton
-                      estimateId={estimate.id}
-                      title={estimate.title}
-                      action={actionPath}
-                    />
-                  </Group>
+                          <Menu.Item component={Link} to="/estimates/ai">
+                            Собрать смету с ИИ
+                          </Menu.Item>
+                          {canViewMoney && features.materials ? (
+                            <Menu.Item
+                              component={Link}
+                              to={actionPath + "/procurement"}
+                            >
+                              Закупки
+                            </Menu.Item>
+                          ) : null}
+                          <Menu.Divider />
+                          <Menu.Item
+                            color="red"
+                            onClick={() => setDeleteOpen(true)}
+                          >
+                            Удалить смету…
+                          </Menu.Item>
+                        </Menu.Dropdown>
+                      </Menu>
+                    </Group>
+                  </Stack>
+
+                  <EstimateDeleteDialog
+                    estimateId={estimate.id}
+                    title={estimate.title}
+                    action={actionPath}
+                    opened={deleteOpen}
+                    onClose={() => setDeleteOpen(false)}
+                  />
 
                   <Divider />
 
