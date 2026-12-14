@@ -1,5 +1,6 @@
 import {
   ActionIcon,
+  Anchor,
   Badge,
   Box,
   Button,
@@ -2366,6 +2367,19 @@ function resolveEditorTab(
   return entry.key;
 }
 
+/**
+ * Jump to the share block after a tab switch. The panel mounts on the next
+ * render, so the lookup waits for the commit; the server render has no
+ * document to scroll.
+ */
+function scrollToShareLink() {
+  if (typeof document === "undefined") return;
+
+  requestAnimationFrame(() => {
+    document.getElementById("share-link")?.scrollIntoView({ block: "start" });
+  });
+}
+
 function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
   const {
     canViewMoney,
@@ -2508,6 +2522,20 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
   const tabs = EDITOR_TABS.filter(
     (entry) => entry.key !== "money" || canViewMoney,
   );
+
+  // The document's own facts, so the requisites and the send action are one
+  // glance away from every tab. The title stays in the sidebar only: a second
+  // copy would turn every heading and text lookup into an ambiguous match.
+  const contextLine = [
+    estimate.clientName,
+    estimate.objectName,
+    estimate.number ? "№ " + estimate.number : null,
+    estimate.documentDate
+      ? "Дата " + formatRuDate(estimate.documentDate)
+      : null,
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join(" · ");
 
   return (
     <EditorOfflineDraftProvider
@@ -2726,6 +2754,33 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
             </Box>
 
             <Stack gap="lg" style={{ minWidth: 0 }}>
+              <Group gap="sm" wrap="wrap" align="center">
+                {contextLine ? (
+                  <Text size="xs" c="dimmed">
+                    {contextLine}
+                  </Text>
+                ) : null}
+                <Anchor
+                  component={Link}
+                  to={{ search: "?tab=document" }}
+                  size="xs"
+                >
+                  Реквизиты
+                </Anchor>
+                <Anchor
+                  component={Link}
+                  to={{ search: "?tab=estimate", hash: "#share-link" }}
+                  size="xs"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    selectTab("estimate");
+                    scrollToShareLink();
+                  }}
+                >
+                  Отправить заказчику
+                </Anchor>
+              </Group>
+
               {paywall ? (
                 <EstimatePaywall limit={paywall.limit} used={paywall.used} />
               ) : null}
@@ -2747,6 +2802,27 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                   message="Заказчик видит согласованную версию. Состав, цены и реквизиты заблокированы — дублируйте смету, чтобы отправить новую версию."
                 />
               ) : null}
+
+              {/* The requisites belong to the document, not to one tab: the
+                  PDF, the share link and every tab need the same snapshot. */}
+              <Box
+                component="fieldset"
+                disabled={editingLocked}
+                style={{
+                  border: 0,
+                  padding: 0,
+                  margin: 0,
+                  minWidth: 0,
+                  display: "contents",
+                }}
+              >
+                <EstimateMetaForm
+                  estimate={estimate}
+                  action={actionPath}
+                  clients={clients}
+                  objects={objects}
+                />
+              </Box>
 
               {tab === "estimate" ? (
                 <>
@@ -2831,6 +2907,18 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                       basisPoints={estimate.adjustment.basisPoints}
                     />
                   </Box>
+
+                  <ShareLinkPanel
+                    action={actionPath}
+                    approvalEnabled={features.approval}
+                    active={share.active}
+                    url={share.url}
+                    expiresAtLabel={share.expiresAtLabel}
+                    views={share.views}
+                    title={estimate.title}
+                    totalLabel={estimate.totalLabel}
+                    actionData={actionData}
+                  />
                 </>
               ) : null}
 
@@ -2847,13 +2935,6 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                       display: "contents",
                     }}
                   >
-                    <EstimateMetaForm
-                      estimate={estimate}
-                      action={actionPath}
-                      clients={clients}
-                      objects={objects}
-                    />
-
                     <DocumentTermsPanel
                       action={actionPath}
                       values={estimate}
@@ -2963,18 +3044,6 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
 
               {tab === "access" ? (
                 <Stack gap="lg">
-                  <ShareLinkPanel
-                    action={actionPath}
-                    approvalEnabled={features.approval}
-                    active={share.active}
-                    url={share.url}
-                    expiresAtLabel={share.expiresAtLabel}
-                    views={share.views}
-                    title={estimate.title}
-                    totalLabel={estimate.totalLabel}
-                    actionData={actionData}
-                  />
-
                   <EstimatePortalMessagesPanel
                     action={actionPath}
                     requestId={portalMessageRequestId}
