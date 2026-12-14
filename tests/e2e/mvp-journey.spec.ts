@@ -185,6 +185,8 @@ test("a free account carries an estimate from a template to a revoked link, then
   seedSubscription(email);
 
   await page.goto(estimateUrl);
+  // A click before hydration is a no-op: creating the link is client state.
+  await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Создать ссылку" }).click();
 
   const proShareInput = page.getByLabel("Ссылка для заказчика", {
