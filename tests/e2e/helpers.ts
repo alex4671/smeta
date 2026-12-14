@@ -80,8 +80,12 @@ export async function fillInlineField(
 
   await preview.click();
 
-  // The preview unmounts in edit mode, so the label now names only the input.
-  const input = page.getByLabel(label, { exact: true });
+  // The preview is a div with role button, so the editing control is the only
+  // text field with this label. A datalist makes the input a combobox; an
+  // unedited row keeps its preview's aria-label, which is not a text field.
+  const input = page
+    .getByRole("textbox", { name: label, exact: true })
+    .or(page.getByRole("combobox", { name: label, exact: true }));
 
   await input.fill(value);
   await input.press("Enter");
