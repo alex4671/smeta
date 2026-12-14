@@ -2828,27 +2828,6 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                 />
               ) : null}
 
-              {/* The requisites belong to the document, not to one tab: the
-                  PDF, the share link and every tab need the same snapshot. */}
-              <Box
-                component="fieldset"
-                disabled={editingLocked}
-                style={{
-                  border: 0,
-                  padding: 0,
-                  margin: 0,
-                  minWidth: 0,
-                  display: "contents",
-                }}
-              >
-                <EstimateMetaForm
-                  estimate={estimate}
-                  action={actionPath}
-                  clients={clients}
-                  objects={objects}
-                />
-              </Box>
-
               {tab === "estimate" ? (
                 <>
                   {features.variants ? (
@@ -2960,6 +2939,13 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                       display: "contents",
                     }}
                   >
+                    <EstimateMetaForm
+                      estimate={estimate}
+                      action={actionPath}
+                      clients={clients}
+                      objects={objects}
+                    />
+
                     <DocumentTermsPanel
                       action={actionPath}
                       values={estimate}
