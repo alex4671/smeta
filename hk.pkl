@@ -1,0 +1,28 @@
+amends "hk:/Config.pkl"
+
+min_hk_version = "2.16.0"
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stash = "git"
+    steps {
+      ["format"] {
+        glob = "*.{ts,tsx,js,mjs,cjs,json,css,html,md,yml,yaml}"
+        fix = "bun fmt --no-script {{files}}"
+      }
+      ["lint"] {
+        glob = "*.{ts,tsx,js,mjs,cjs}"
+        depends = "format"
+        check = "bun lint --no-script --deny-warnings {{files}}"
+      }
+    }
+  }
+  ["pre-push"] {
+    steps {
+      ["verify"] {
+        check = "bun run verify:fast"
+      }
+    }
+  }
+}
