@@ -356,11 +356,7 @@ export default function BrandingSettings({
                 </Text>
               </Group>
               <Group justify="flex-end">
-                <Button
-                  type="submit"
-                  loading={submitting("save-brand")}
-                  style={{ minHeight: 44 }}
-                >
+                <Button type="submit" loading={submitting("save-brand")}>
                   Сохранить бренд
                 </Button>
               </Group>
@@ -395,7 +391,6 @@ export default function BrandingSettings({
                     variant="light"
                     color="red"
                     loading={submitting("delete-logo")}
-                    style={{ minHeight: 44 }}
                   >
                     Удалить логотип
                   </Button>
@@ -429,7 +424,6 @@ export default function BrandingSettings({
                     type="submit"
                     variant="default"
                     loading={submitting("upload-logo")}
-                    style={{ minHeight: 44 }}
                   >
                     Загрузить логотип
                   </Button>
@@ -461,7 +455,6 @@ export default function BrandingSettings({
               to="/profile"
               variant="default"
               w="fit-content"
-              style={{ minHeight: 44 }}
             >
               Открыть профиль
             </Button>
@@ -495,11 +488,7 @@ export default function BrandingSettings({
                     maxLength={domainMax}
                     style={{ flex: 1, minWidth: 220 }}
                   />
-                  <Button
-                    type="submit"
-                    loading={submitting("save-domain")}
-                    style={{ minHeight: 44 }}
-                  >
+                  <Button type="submit" loading={submitting("save-domain")}>
                     Сохранить домен
                   </Button>
                 </Group>
@@ -533,7 +522,6 @@ export default function BrandingSettings({
                         type="submit"
                         variant="light"
                         loading={submitting("verify-domain-dns")}
-                        style={{ minHeight: 44 }}
                       >
                         Проверить DNS
                       </Button>
@@ -548,7 +536,6 @@ export default function BrandingSettings({
                         type="submit"
                         variant="light"
                         loading={submitting("verify-domain-file")}
-                        style={{ minHeight: 44 }}
                       >
                         Проверить файл
                       </Button>
@@ -578,7 +565,6 @@ export default function BrandingSettings({
                   variant="subtle"
                   color="red"
                   loading={submitting("remove-domain")}
-                  style={{ minHeight: 44 }}
                 >
                   Отключить домен
                 </Button>

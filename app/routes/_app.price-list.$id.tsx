@@ -240,7 +240,7 @@ export default function PriceItemDetail({
                 name="intent"
                 value={item.favorite ? "unfavorite" : "favorite"}
               />
-              <Button type="submit" variant="default" style={{ minHeight: 44 }}>
+              <Button type="submit" variant="default">
                 {item.favorite ? "Убрать из избранного" : "В избранное"}
               </Button>
             </Form>
@@ -250,16 +250,11 @@ export default function PriceItemDetail({
                 name="intent"
                 value={item.archivedAt ? "unarchive" : "archive"}
               />
-              <Button type="submit" variant="default" style={{ minHeight: 44 }}>
+              <Button type="submit" variant="default">
                 {item.archivedAt ? "Из архива" : "В архив"}
               </Button>
             </Form>
-            <Button
-              component={Link}
-              to="/price-list"
-              variant="default"
-              style={{ minHeight: 44 }}
-            >
+            <Button component={Link} to="/price-list" variant="default">
               К прайс-листу
             </Button>
           </Group>
@@ -369,12 +364,7 @@ export default function PriceItemDetail({
                             name="materialLinkId"
                             value={material.id}
                           />
-                          <Button
-                            type="submit"
-                            variant="subtle"
-                            color="red"
-                            style={{ minHeight: 44 }}
-                          >
+                          <Button type="submit" variant="subtle" color="red">
                             Убрать материал
                           </Button>
                         </Form>
@@ -401,7 +391,6 @@ export default function PriceItemDetail({
                         value: material.id,
                         label: material.label,
                       }))}
-                      styles={{ input: { minHeight: 44 } }}
                       required
                     />
                     <Group grow align="flex-end" gap="sm" wrap="wrap">
@@ -410,7 +399,6 @@ export default function PriceItemDetail({
                         name="norm"
                         inputMode="decimal"
                         defaultValue="1"
-                        styles={{ input: { minHeight: 44 } }}
                         required
                       />
                       <TextInput
@@ -418,7 +406,6 @@ export default function PriceItemDetail({
                         name="waste"
                         inputMode="decimal"
                         defaultValue="0"
-                        styles={{ input: { minHeight: 44 } }}
                       />
                     </Group>
                     <Group grow align="flex-end" gap="sm" wrap="wrap">
@@ -427,20 +414,14 @@ export default function PriceItemDetail({
                         name="cost"
                         inputMode="decimal"
                         placeholder="Как в прайсе"
-                        styles={{ input: { minHeight: 44 } }}
                       />
                       <TextInput
                         label="Поставщик (необязательно)"
                         name="supplier"
                         placeholder="Как в прайсе"
-                        styles={{ input: { minHeight: 44 } }}
                       />
                     </Group>
-                    <Button
-                      type="submit"
-                      style={{ minHeight: 44 }}
-                      w={{ base: "100%", sm: "auto" }}
-                    >
+                    <Button type="submit" w={{ base: "100%", sm: "auto" }}>
                       Добавить материал
                     </Button>
                   </Stack>

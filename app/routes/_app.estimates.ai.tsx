@@ -324,7 +324,6 @@ function DescribeStep({
             loading={submitting}
             disabled={quota.remaining <= 0}
             leftSection={<IconSparkles size={18} stroke={2} />}
-            style={{ minHeight: 44 }}
           >
             Продолжить
           </Button>
@@ -377,16 +376,10 @@ function QuestionsStep({
             type="submit"
             loading={submitting}
             leftSection={<IconSparkles size={18} stroke={2} />}
-            style={{ minHeight: 44 }}
           >
             Собрать черновик
           </Button>
-          <Button
-            component={Link}
-            to={AI_PATH}
-            variant="default"
-            style={{ minHeight: 44 }}
-          >
+          <Button component={Link} to={AI_PATH} variant="default">
             Изменить описание
           </Button>
         </Group>
@@ -595,15 +588,10 @@ function PreviewStep({
           })}
         </Stack>
         <Group gap="sm" wrap="wrap">
-          <Button type="submit" loading={submitting} style={{ minHeight: 44 }}>
+          <Button type="submit" loading={submitting}>
             Сохранить черновик
           </Button>
-          <Button
-            component={Link}
-            to={AI_PATH}
-            variant="default"
-            style={{ minHeight: 44 }}
-          >
+          <Button component={Link} to={AI_PATH} variant="default">
             Начать заново
           </Button>
         </Group>
@@ -637,7 +625,6 @@ export default function AiEstimate({
             to="/estimates"
             variant="default"
             leftSection={<IconArrowLeft size={18} stroke={2} />}
-            style={{ minHeight: 44 }}
           >
             К сметам
           </Button>

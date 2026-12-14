@@ -295,7 +295,7 @@ export default function IntegrationsPage({
                   component={Link}
                   to="/billing"
                   variant="light"
-                  style={{ alignSelf: "flex-start", minHeight: 44 }}
+                  style={{ alignSelf: "flex-start" }}
                 >
                   Перейти к тарифам
                 </Button>

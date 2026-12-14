@@ -182,23 +182,13 @@ export default function PriceList({
               component={Link}
               to="/price-list/packages"
               variant="default"
-              style={{ minHeight: 44 }}
             >
               Пакеты работ
             </Button>
-            <Button
-              component={Link}
-              to="/price-list/import"
-              variant="default"
-              style={{ minHeight: 44 }}
-            >
+            <Button component={Link} to="/price-list/import" variant="default">
               Импорт из файла
             </Button>
-            <Button
-              component={Link}
-              to="/price-list/new"
-              style={{ minHeight: 44 }}
-            >
+            <Button component={Link} to="/price-list/new">
               Новая позиция
             </Button>
           </Group>
@@ -269,19 +259,10 @@ export default function PriceList({
                   />
                 </Group>
                 <Group gap="sm" wrap="wrap">
-                  <Button
-                    type="submit"
-                    variant="default"
-                    style={{ minHeight: 44 }}
-                  >
+                  <Button type="submit" variant="default">
                     Найти
                   </Button>
-                  <Button
-                    component={Link}
-                    to="/price-list"
-                    variant="subtle"
-                    style={{ minHeight: 44 }}
-                  >
+                  <Button component={Link} to="/price-list" variant="subtle">
                     Сбросить
                   </Button>
                 </Group>
@@ -310,10 +291,7 @@ export default function PriceList({
                     name="category"
                     placeholder="Оставьте пустым, чтобы не менять"
                   />
-                  <Button
-                    type="submit"
-                    style={{ minHeight: 44, alignSelf: "flex-end" }}
-                  >
+                  <Button type="submit" style={{ alignSelf: "flex-end" }}>
                     Применить к выбранным
                   </Button>
                 </SimpleGrid>

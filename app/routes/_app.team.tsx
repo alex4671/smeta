@@ -377,7 +377,6 @@ export default function Team({ loaderData, actionData }: Route.ComponentProps) {
                     placeholder="master@example.com"
                     style={{
                       width: "100%",
-                      minHeight: 44,
                       padding: "0 12px",
                       border: "1px solid var(--mantine-color-default-border)",
                       borderRadius: 6,
@@ -394,13 +393,8 @@ export default function Team({ loaderData, actionData }: Route.ComponentProps) {
                     value: role,
                     label: invitableRoleLabel(role),
                   }))}
-                  styles={{ input: { minHeight: 44 } }}
                 />
-                <Button
-                  type="submit"
-                  loading={inviting}
-                  style={{ minHeight: 44 }}
-                >
+                <Button type="submit" loading={inviting}>
                   Пригласить
                 </Button>
               </Group>
@@ -519,7 +513,6 @@ export default function Team({ loaderData, actionData }: Route.ComponentProps) {
                               value: role,
                               label: invitableRoleLabel(role),
                             }))}
-                            styles={{ input: { minHeight: 44 } }}
                           />
                           <Button type="submit" variant="default" mt="xs">
                             Сохранить роль

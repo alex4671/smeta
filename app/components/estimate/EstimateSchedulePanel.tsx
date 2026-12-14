@@ -19,8 +19,6 @@ import { Form, useFetcher } from "react-router";
 import type { EditorActionData } from "../../lib/estimates/editor-types";
 import { Notification } from "../Notification";
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 export type ScheduleTaskItem = {
   id: string;
   kind: string;
@@ -144,14 +142,12 @@ function TaskFields({
           defaultValue={task?.title ?? ""}
           placeholder="Например, штукатурка стен"
           required
-          styles={TOUCH_INPUT}
         />
         <NativeSelect
           label="Вид"
           name="kind"
           defaultValue={task?.kind ?? "stage"}
           data={KIND_OPTIONS}
-          styles={TOUCH_INPUT}
         />
         <TextInput
           label="Начало"
@@ -159,7 +155,6 @@ function TaskFields({
           type="date"
           defaultValue={task?.startDateInput ?? today}
           required
-          styles={TOUCH_INPUT}
         />
         <TextInput
           label="Срок"
@@ -167,7 +162,6 @@ function TaskFields({
           type="date"
           defaultValue={task?.dueDateInput ?? today}
           required
-          styles={TOUCH_INPUT}
         />
         <NativeSelect
           label="Раздел сметы"
@@ -180,7 +174,6 @@ function TaskFields({
               label: section.title,
             })),
           ]}
-          styles={TOUCH_INPUT}
         />
         <NativeSelect
           label="Напоминание"
@@ -193,7 +186,6 @@ function TaskFields({
           }
           data={REMINDER_OPTIONS}
           description="Одно напоминание на срок, по каналам из настроек."
-          styles={TOUCH_INPUT}
         />
         {mode === "edit" ? (
           <NativeSelect
@@ -201,7 +193,6 @@ function TaskFields({
             name="status"
             defaultValue={task?.status ?? "planned"}
             data={STATUS_OPTIONS}
-            styles={TOUCH_INPUT}
           />
         ) : null}
       </SimpleGrid>
@@ -214,7 +205,6 @@ function TaskFields({
         autosize
         minRows={1}
         maxRows={3}
-        styles={TOUCH_INPUT}
       />
 
       <Checkbox
@@ -309,11 +299,7 @@ function NewTaskForm({
             mode="create"
           />
           <Group mt="sm">
-            <Button
-              type="submit"
-              loading={fetcher.state !== "idle"}
-              style={{ minHeight: 44 }}
-            >
+            <Button type="submit" loading={fetcher.state !== "idle"}>
               Добавить этап работ
             </Button>
           </Group>
@@ -463,11 +449,7 @@ export function EstimateSchedulePanel({
                         value="reopen-schedule-task"
                       />
                       <input type="hidden" name="taskId" value={task.id} />
-                      <Button
-                        type="submit"
-                        variant="default"
-                        style={{ minHeight: 44 }}
-                      >
+                      <Button type="submit" variant="default">
                         Вернуть в работу
                       </Button>
                     </Form>
@@ -490,14 +472,8 @@ export function EstimateSchedulePanel({
                               label: act.number,
                             })),
                           ]}
-                          styles={TOUCH_INPUT}
                         />
-                        <Button
-                          type="submit"
-                          color="green"
-                          variant="light"
-                          style={{ minHeight: 44 }}
-                        >
+                        <Button type="submit" color="green" variant="light">
                           Отметить выполненным
                         </Button>
                       </Group>
@@ -511,19 +487,14 @@ export function EstimateSchedulePanel({
                       value="delete-schedule-task"
                     />
                     <input type="hidden" name="taskId" value={task.id} />
-                    <Button
-                      type="submit"
-                      color="red"
-                      variant="subtle"
-                      style={{ minHeight: 44 }}
-                    >
+                    <Button type="submit" color="red" variant="subtle">
                       Удалить этап
                     </Button>
                   </Form>
                 </Group>
 
                 <details>
-                  <summary style={{ cursor: "pointer", minHeight: 32 }}>
+                  <summary style={{ cursor: "pointer" }}>
                     <Text component="span" size="sm" fw={500}>
                       Изменить этап
                     </Text>
@@ -542,11 +513,7 @@ export function EstimateSchedulePanel({
                       mode="edit"
                     />
                     <Group mt="sm">
-                      <Button
-                        type="submit"
-                        variant="default"
-                        style={{ minHeight: 44 }}
-                      >
+                      <Button type="submit" variant="default">
                         Сохранить этап
                       </Button>
                     </Group>

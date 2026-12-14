@@ -100,20 +100,10 @@ export default function Objects({
             </Text>
           </Stack>
           <Group gap="sm" wrap="wrap">
-            <Button
-              component={Link}
-              to="/clients"
-              variant="default"
-              style={{ minHeight: 44 }}
-            >
+            <Button component={Link} to="/clients" variant="default">
               Клиенты
             </Button>
-            <Button
-              component={Link}
-              to="/estimates"
-              variant="default"
-              style={{ minHeight: 44 }}
-            >
+            <Button component={Link} to="/estimates" variant="default">
               К сметам
             </Button>
           </Group>
@@ -144,15 +134,10 @@ export default function Objects({
                 placeholder="Название или адрес"
                 style={{ flex: 1, minWidth: 220 }}
               />
-              <Button type="submit" variant="default" style={{ minHeight: 44 }}>
+              <Button type="submit" variant="default">
                 Показать
               </Button>
-              <Button
-                component={Link}
-                to="/objects"
-                variant="subtle"
-                style={{ minHeight: 44 }}
-              >
+              <Button component={Link} to="/objects" variant="subtle">
                 Сбросить
               </Button>
             </Group>
@@ -171,19 +156,16 @@ export default function Objects({
                   label="Название объекта"
                   name="name"
                   required
-                  styles={{ input: { minHeight: 44 } }}
                   placeholder="Квартира, офис, дом"
                 />
                 <TextInput
                   label="Адрес"
                   name="address"
-                  styles={{ input: { minHeight: 44 } }}
                   placeholder="Улица, дом, квартира"
                 />
                 <NativeSelect
                   label="Клиент объекта"
                   name="clientId"
-                  styles={{ input: { minHeight: 44 } }}
                   data={[
                     { value: "", label: "Без клиента" },
                     ...clients.map((entry) => ({
@@ -193,10 +175,7 @@ export default function Objects({
                   ]}
                 />
               </SimpleGrid>
-              <Button
-                type="submit"
-                style={{ minHeight: 44, alignSelf: "flex-start" }}
-              >
+              <Button type="submit" style={{ alignSelf: "flex-start" }}>
                 Создать объект
               </Button>
             </Stack>

@@ -214,12 +214,7 @@ export default function Profile({
                   : "White-label и свой домен доступны на тарифе «Бизнес»."}
               </Text>
             </Stack>
-            <Button
-              component={Link}
-              to="/branding"
-              variant="default"
-              style={{ minHeight: 44 }}
-            >
+            <Button component={Link} to="/branding" variant="default">
               Настроить бренд
             </Button>
           </Group>
@@ -346,11 +341,7 @@ export default function Profile({
                 />
               ))}
               <Group justify="flex-end">
-                <Button
-                  type="submit"
-                  loading={submitting("save-profile")}
-                  style={{ minHeight: 44 }}
-                >
+                <Button type="submit" loading={submitting("save-profile")}>
                   Сохранить профиль
                 </Button>
               </Group>
@@ -387,7 +378,6 @@ export default function Profile({
                     variant="light"
                     color="red"
                     loading={submitting("delete-logo")}
-                    style={{ minHeight: 44 }}
                   >
                     Удалить логотип
                   </Button>
@@ -417,7 +407,6 @@ export default function Profile({
                     type="submit"
                     variant="default"
                     loading={submitting("upload-logo")}
-                    style={{ minHeight: 44 }}
                   >
                     Загрузить логотип
                   </Button>
@@ -461,7 +450,6 @@ export default function Profile({
                       variant="light"
                       color="red"
                       loading={submitting("delete-signature")}
-                      style={{ minHeight: 44 }}
                     >
                       Удалить подпись
                     </Button>
@@ -495,7 +483,6 @@ export default function Profile({
                       type="submit"
                       variant="default"
                       loading={submitting("upload-signature")}
-                      style={{ minHeight: 44 }}
                     >
                       Загрузить подпись
                     </Button>
@@ -522,7 +509,6 @@ export default function Profile({
                       variant="light"
                       color="red"
                       loading={submitting("delete-stamp")}
-                      style={{ minHeight: 44 }}
                     >
                       Удалить печать
                     </Button>
@@ -556,7 +542,6 @@ export default function Profile({
                       type="submit"
                       variant="default"
                       loading={submitting("upload-stamp")}
-                      style={{ minHeight: 44 }}
                     >
                       Загрузить печать
                     </Button>

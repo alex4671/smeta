@@ -34,7 +34,6 @@ export function EstimateDeleteButton({
         color="red"
         variant="subtle"
         size="sm"
-        style={{ minHeight: 44 }}
         onClick={() => setOpened(true)}
       >
         Удалить
@@ -55,7 +54,6 @@ export function EstimateDeleteButton({
             <Button
               type="button"
               variant="default"
-              style={{ minHeight: 44 }}
               onClick={() => setOpened(false)}
             >
               Отмена
@@ -63,12 +61,7 @@ export function EstimateDeleteButton({
             <Form method="post">
               <input type="hidden" name="intent" value="delete" />
               <input type="hidden" name="estimateId" value={estimateId} />
-              <Button
-                type="submit"
-                color="red"
-                loading={deleting}
-                style={{ minHeight: 44 }}
-              >
+              <Button type="submit" color="red" loading={deleting}>
                 Удалить навсегда
               </Button>
             </Form>

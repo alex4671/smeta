@@ -102,7 +102,6 @@ export function EstimatePortalMessagesPanel({
               autosize
               minRows={2}
               maxLength={PORTAL_MESSAGE_BODY_MAX}
-              styles={{ input: { minHeight: 44 } }}
             />
             {result?.error ? <Alert color="red">{result.error}</Alert> : null}
             {result?.ok ? <Alert color="green">{result.ok}</Alert> : null}
@@ -111,7 +110,6 @@ export function EstimatePortalMessagesPanel({
                 type="submit"
                 loading={busy}
                 leftSection={<IconSend size={18} stroke={2} />}
-                style={{ minHeight: 44 }}
               >
                 Отправить ответ
               </Button>

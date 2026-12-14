@@ -18,8 +18,6 @@ import type { EditorActionData } from "../../lib/estimates/editor-types";
 import { Notification } from "../Notification";
 import { PlanFeatureNotice } from "../PlanFeatureNotice";
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 export type InvoiceListItem = {
   id: string;
   number: string;
@@ -114,7 +112,6 @@ export function EstimateInvoicesPanel({
                   type="date"
                   defaultValue={todayInput}
                   required
-                  styles={TOUCH_INPUT}
                 />
                 <NativeSelect
                   label="Источник"
@@ -127,7 +124,6 @@ export function EstimateInvoicesPanel({
                       label: revisionLabel(revision),
                     })),
                   ]}
-                  styles={TOUCH_INPUT}
                 />
               </SimpleGrid>
               <Textarea
@@ -138,14 +134,9 @@ export function EstimateInvoicesPanel({
                 minRows={2}
                 maxRows={4}
                 maxLength={500}
-                styles={TOUCH_INPUT}
               />
               <Group>
-                <Button
-                  type="submit"
-                  loading={fetcher.state !== "idle"}
-                  style={{ minHeight: 44 }}
-                >
+                <Button type="submit" loading={fetcher.state !== "idle"}>
                   Выставить счёт
                 </Button>
               </Group>
@@ -207,7 +198,6 @@ export function EstimateInvoicesPanel({
                     component="a"
                     href={invoice.pdfHref}
                     variant="default"
-                    style={{ minHeight: 44 }}
                   >
                     Скачать счёт
                   </Button>
@@ -223,12 +213,7 @@ export function EstimateInvoicesPanel({
                         name="invoiceId"
                         value={invoice.id}
                       />
-                      <Button
-                        type="submit"
-                        color="red"
-                        variant="subtle"
-                        style={{ minHeight: 44 }}
-                      >
+                      <Button type="submit" color="red" variant="subtle">
                         Отменить счёт
                       </Button>
                     </fetcher.Form>

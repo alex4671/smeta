@@ -259,7 +259,6 @@ export default function AuditFullReport({
             to={"/audit/" + token}
             variant="default"
             leftSection={<IconArrowLeft size={18} stroke={2} />}
-            style={{ minHeight: 44 }}
           >
             К сводке
           </Button>
@@ -282,18 +281,13 @@ export default function AuditFullReport({
                 Бригаду и Бизнес.
               </Alert>
               <Group gap="sm" wrap="wrap">
-                <Button
-                  component={Link}
-                  to="/billing"
-                  style={{ minHeight: 44 }}
-                >
+                <Button component={Link} to="/billing">
                   Посмотреть тарифы
                 </Button>
                 <Button
                   component={Link}
                   to={"/audit/" + token}
                   variant="default"
-                  style={{ minHeight: 44 }}
                 >
                   Вернуться к сводке
                 </Button>
@@ -342,7 +336,6 @@ export default function AuditFullReport({
                       type="submit"
                       loading={submitting}
                       leftSection={<IconSparkles size={18} stroke={2} />}
-                      style={{ minHeight: 44 }}
                       w={{ base: "100%", sm: "auto" }}
                       data-testid="audit-generate"
                     >

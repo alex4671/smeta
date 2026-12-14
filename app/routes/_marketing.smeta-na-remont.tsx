@@ -39,11 +39,7 @@ function WorkIndex() {
                 component={Link}
                 to={guide.path}
                 fw={600}
-                style={{
-                  minHeight: 44,
-                  display: "flex",
-                  alignItems: "center",
-                }}
+                style={{ display: "flex", alignItems: "center" }}
               >
                 {guide.h1}
               </Anchor>

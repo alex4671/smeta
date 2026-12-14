@@ -27,7 +27,7 @@ export function PlanFeatureNotice({ feature }: { feature: GatedFeature }) {
           component={Link}
           to="/billing"
           variant="light"
-          style={{ alignSelf: "flex-start", minHeight: 44 }}
+          style={{ alignSelf: "flex-start" }}
         >
           Посмотреть тарифы
         </Button>

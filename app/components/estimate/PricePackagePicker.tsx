@@ -50,7 +50,6 @@ export function PricePackagePicker({
     <details>
       <summary
         style={{
-          minHeight: 44,
           display: "flex",
           alignItems: "center",
           cursor: "pointer",
@@ -152,17 +151,14 @@ export function PricePackagePicker({
                             })),
                             { value: "", label: "Новый раздел" },
                           ]}
-                          styles={{ input: { minHeight: 44 } }}
                         />
                         <TextInput
                           label="Название нового раздела для пакета"
                           name="newSectionTitle"
                           placeholder={entry.name}
-                          styles={{ input: { minHeight: 44 } }}
                         />
                         <Button
                           type="submit"
-                          style={{ minHeight: 44 }}
                           w={{ base: "100%", sm: "auto" }}
                           aria-label={"Вставить пакет " + entry.name}
                         >

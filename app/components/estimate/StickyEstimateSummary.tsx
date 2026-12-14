@@ -49,12 +49,7 @@ export function StickyEstimateSummary({
           </Text>
         </Stack>
         <Group gap="xs" wrap="nowrap">
-          <Button
-            component="a"
-            href="#share-link"
-            variant="default"
-            style={{ minHeight: 44 }}
-          >
+          <Button component="a" href="#share-link" variant="default">
             Отправить
           </Button>
           <Button
@@ -65,7 +60,6 @@ export function StickyEstimateSummary({
             onClick={(event) => {
               if (saving) event.preventDefault();
             }}
-            style={{ minHeight: 44 }}
           >
             PDF
           </Button>

@@ -16,7 +16,6 @@ export function UndoButton({ compact = false }: { compact?: boolean }) {
       leftSection={compact ? undefined : <IconArrowBackUp size={18} />}
       aria-label="Отменить последнее изменение"
       title="Отменить последнее изменение"
-      style={{ minHeight: 44 }}
     >
       Отменить
     </Button>

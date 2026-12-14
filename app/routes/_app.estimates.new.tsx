@@ -145,7 +145,6 @@ export default function NewEstimate({
             to="/estimates"
             variant="default"
             leftSection={<IconArrowLeft size={18} stroke={2} />}
-            style={{ minHeight: 44 }}
           >
             К списку
           </Button>
@@ -215,7 +214,6 @@ export default function NewEstimate({
                       fullWidth
                       aria-label={"Создать из шаблона «" + template.title + "»"}
                       loading={templateSubmitting(template.id)}
-                      style={{ minHeight: 44 }}
                     >
                       Создать из шаблона
                     </Button>
@@ -245,7 +243,6 @@ export default function NewEstimate({
                   fullWidth
                   leftSection={<IconPlus size={18} stroke={2} />}
                   loading={creatingBlank}
-                  style={{ minHeight: 44 }}
                 >
                   Создать пустую смету
                 </Button>

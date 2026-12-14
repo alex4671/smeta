@@ -352,7 +352,6 @@ export default function EstimateImportPreview({
             to="/estimates/import"
             variant="default"
             leftSection={<IconArrowLeft size={18} stroke={2} />}
-            style={{ minHeight: 44 }}
           >
             Другой файл
           </Button>
@@ -468,7 +467,6 @@ export default function EstimateImportPreview({
                 name="intent"
                 value="confirm"
                 loading={confirming}
-                style={{ minHeight: 44 }}
                 data-testid="estimate-import-confirm"
               >
                 Перенести отмеченные строки
@@ -479,7 +477,6 @@ export default function EstimateImportPreview({
                 value="revalidate"
                 variant="default"
                 loading={revalidating}
-                style={{ minHeight: 44 }}
               >
                 Проверить правки
               </Button>
@@ -489,12 +486,7 @@ export default function EstimateImportPreview({
 
         <Form method="post">
           <input type="hidden" name="intent" value="cancel" />
-          <Button
-            type="submit"
-            variant="subtle"
-            color="red"
-            style={{ minHeight: 44 }}
-          >
+          <Button type="submit" variant="subtle" color="red">
             Отменить импорт
           </Button>
         </Form>

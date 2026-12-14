@@ -21,8 +21,6 @@ import type { EditorActionData } from "../../lib/estimates/editor-types";
 import { Notification } from "../Notification";
 import { PlanFeatureNotice } from "../PlanFeatureNotice";
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 type MilestoneView = {
   id: string;
   kind: string;
@@ -196,7 +194,6 @@ function NewMilestoneForm({ action }: { action: string }) {
               name="kind"
               defaultValue="stage"
               data={KIND_OPTIONS}
-              styles={TOUCH_INPUT}
             />
             <TextInput
               label="Сумма этапа"
@@ -204,22 +201,16 @@ function NewMilestoneForm({ action }: { action: string }) {
               inputMode="decimal"
               placeholder="0"
               required
-              styles={TOUCH_INPUT}
             />
             <TextInput
               label="Дата ожидания этапа"
               name="dueDate"
               type="date"
               required
-              styles={TOUCH_INPUT}
             />
           </SimpleGrid>
           <Group mt="sm">
-            <Button
-              type="submit"
-              loading={fetcher.state !== "idle"}
-              style={{ minHeight: 44 }}
-            >
+            <Button type="submit" loading={fetcher.state !== "idle"}>
               Добавить этап оплаты
             </Button>
           </Group>
@@ -289,7 +280,6 @@ function NewPaymentForm({
               inputMode="decimal"
               placeholder="0"
               required
-              styles={TOUCH_INPUT}
             />
             <TextInput
               label="Дата платежа"
@@ -297,14 +287,12 @@ function NewPaymentForm({
               type="date"
               defaultValue={todayInput}
               required
-              styles={TOUCH_INPUT}
             />
             <NativeSelect
               label="Способ"
               name="method"
               defaultValue="transfer"
               data={METHOD_OPTIONS}
-              styles={TOUCH_INPUT}
             />
             <Textarea
               label="Комментарий"
@@ -312,7 +300,6 @@ function NewPaymentForm({
               autosize
               minRows={1}
               maxRows={3}
-              styles={TOUCH_INPUT}
             />
           </SimpleGrid>
           <Checkbox
@@ -323,11 +310,7 @@ function NewPaymentForm({
             description="Без этой отметки платёж больше остатка не запишется."
           />
           <Group mt="sm">
-            <Button
-              type="submit"
-              loading={fetcher.state !== "idle"}
-              style={{ minHeight: 44 }}
-            >
+            <Button type="submit" loading={fetcher.state !== "idle"}>
               Записать платёж
             </Button>
           </Group>
@@ -474,7 +457,6 @@ export function EstimatePaymentsPanel({
                             name="kind"
                             defaultValue={milestone.kind}
                             data={KIND_OPTIONS}
-                            styles={TOUCH_INPUT}
                           />
                           <TextInput
                             label="Сумма"
@@ -482,7 +464,6 @@ export function EstimatePaymentsPanel({
                             inputMode="decimal"
                             defaultValue={milestone.amountInput}
                             required
-                            styles={TOUCH_INPUT}
                           />
                           <TextInput
                             label="Дата ожидания"
@@ -490,22 +471,16 @@ export function EstimatePaymentsPanel({
                             type="date"
                             defaultValue={milestone.dueDateInput}
                             required
-                            styles={TOUCH_INPUT}
                           />
                           <NativeSelect
                             label="Статус"
                             name="status"
                             defaultValue={milestone.status}
                             data={STATUS_OPTIONS}
-                            styles={TOUCH_INPUT}
                           />
                         </SimpleGrid>
                         <Group gap="sm" wrap="wrap">
-                          <Button
-                            type="submit"
-                            variant="default"
-                            style={{ minHeight: 44 }}
-                          >
+                          <Button type="submit" variant="default">
                             Сохранить этап
                           </Button>
                         </Group>
@@ -525,12 +500,7 @@ export function EstimatePaymentsPanel({
                         name="milestoneId"
                         value={milestone.id}
                       />
-                      <Button
-                        type="submit"
-                        color="red"
-                        variant="subtle"
-                        style={{ minHeight: 44 }}
-                      >
+                      <Button type="submit" color="red" variant="subtle">
                         Удалить этап
                       </Button>
                     </Form>
@@ -612,20 +582,10 @@ export function EstimatePaymentsPanel({
                           name="amount"
                           inputMode="decimal"
                           defaultValue={payment.refundableInput}
-                          styles={TOUCH_INPUT}
                         />
-                        <TextInput
-                          label="Причина возврата"
-                          name="reason"
-                          styles={TOUCH_INPUT}
-                        />
+                        <TextInput label="Причина возврата" name="reason" />
                         <Group>
-                          <Button
-                            type="submit"
-                            color="orange"
-                            variant="light"
-                            style={{ minHeight: 44 }}
-                          >
+                          <Button type="submit" color="orange" variant="light">
                             Оформить возврат
                           </Button>
                         </Group>
@@ -651,12 +611,7 @@ export function EstimatePaymentsPanel({
                           name="paymentId"
                           value={payment.id}
                         />
-                        <Button
-                          type="submit"
-                          color="red"
-                          variant="subtle"
-                          style={{ minHeight: 44 }}
-                        >
+                        <Button type="submit" color="red" variant="subtle">
                           Удалить платёж
                         </Button>
                       </Form>

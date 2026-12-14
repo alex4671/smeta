@@ -42,8 +42,6 @@ import { lineTotalMinor } from "../lib/estimates/totals";
 import { formatRub } from "../lib/utils/money";
 import { formatQuantityMilli } from "../lib/utils/quantity";
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 function notFound(): never {
   throw new Response("Пакет не найден", {
     status: 404,
@@ -231,16 +229,10 @@ export default function PricePackageDetail({
               component={Link}
               to="/price-list/packages"
               variant="default"
-              style={{ minHeight: 44 }}
             >
               К пакетам
             </Button>
-            <Button
-              component={Link}
-              to="/price-list"
-              variant="subtle"
-              style={{ minHeight: 44 }}
-            >
+            <Button component={Link} to="/price-list" variant="subtle">
               Прайс-лист
             </Button>
           </Group>
@@ -271,7 +263,6 @@ export default function PricePackageDetail({
                 defaultValue={entry.name}
                 required
                 maxLength={120}
-                styles={TOUCH_INPUT}
               />
               <Textarea
                 label="Описание (необязательно)"
@@ -286,13 +277,8 @@ export default function PricePackageDetail({
                 name="category"
                 defaultValue={entry.category}
                 maxLength={100}
-                styles={TOUCH_INPUT}
               />
-              <Button
-                type="submit"
-                style={{ minHeight: 44 }}
-                w={{ base: "100%", sm: "auto" }}
-              >
+              <Button type="submit" w={{ base: "100%", sm: "auto" }}>
                 Сохранить пакет
               </Button>
             </Stack>
@@ -363,12 +349,7 @@ export default function PricePackageDetail({
                             value="remove-line"
                           />
                           <input type="hidden" name="lineId" value={item.id} />
-                          <Button
-                            type="submit"
-                            variant="subtle"
-                            color="red"
-                            style={{ minHeight: 44 }}
-                          >
+                          <Button type="submit" variant="subtle" color="red">
                             Убрать
                           </Button>
                         </Form>
@@ -382,7 +363,6 @@ export default function PricePackageDetail({
                             name="quantity"
                             inputMode="decimal"
                             defaultValue={item.quantityInput}
-                            styles={TOUCH_INPUT}
                             required
                           />
                           <NativeSelect
@@ -396,13 +376,8 @@ export default function PricePackageDetail({
                               })),
                             ]}
                             defaultValue={item.variantGroup ?? ""}
-                            styles={TOUCH_INPUT}
                           />
-                          <Button
-                            type="submit"
-                            variant="default"
-                            style={{ minHeight: 44 }}
-                          >
+                          <Button type="submit" variant="default">
                             Сохранить количество
                           </Button>
                         </Group>
@@ -429,7 +404,6 @@ export default function PricePackageDetail({
                       value: item.id,
                       label: item.label,
                     }))}
-                    styles={TOUCH_INPUT}
                     required
                   />
                   <Group align="flex-end" gap="sm" wrap="wrap">
@@ -438,12 +412,9 @@ export default function PricePackageDetail({
                       name="quantity"
                       inputMode="decimal"
                       defaultValue="1"
-                      styles={TOUCH_INPUT}
                       required
                     />
-                    <Button type="submit" style={{ minHeight: 44 }}>
-                      Добавить строку
-                    </Button>
+                    <Button type="submit">Добавить строку</Button>
                   </Group>
                 </Stack>
               </Form>
@@ -486,7 +457,6 @@ export default function PricePackageDetail({
                 type="submit"
                 variant="light"
                 color="red"
-                style={{ minHeight: 44 }}
                 w={{ base: "100%", sm: "auto" }}
               >
                 Удалить пакет

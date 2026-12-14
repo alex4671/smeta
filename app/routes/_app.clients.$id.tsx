@@ -127,20 +127,10 @@ export default function ClientCard({
             </Text>
           </Stack>
           <Group gap="sm" wrap="wrap">
-            <Button
-              component={Link}
-              to="/clients"
-              variant="default"
-              style={{ minHeight: 44 }}
-            >
+            <Button component={Link} to="/clients" variant="default">
               К клиентам
             </Button>
-            <Button
-              component={Link}
-              to="/estimates"
-              variant="default"
-              style={{ minHeight: 44 }}
-            >
+            <Button component={Link} to="/estimates" variant="default">
               К сметам
             </Button>
           </Group>
@@ -242,7 +232,6 @@ export default function ClientCard({
                   name="name"
                   defaultValue={client.name}
                   required
-                  styles={{ input: { minHeight: 44 } }}
                 />
                 <TextInput
                   label="Телефон"
@@ -250,7 +239,6 @@ export default function ClientCard({
                   type="tel"
                   inputMode="tel"
                   defaultValue={client.phone ?? ""}
-                  styles={{ input: { minHeight: 44 } }}
                 />
               </SimpleGrid>
               <Textarea
@@ -260,18 +248,13 @@ export default function ClientCard({
                 autosize
                 minRows={2}
                 maxRows={6}
-                styles={{ input: { minHeight: 44 } }}
               />
               <TextInput
                 label="Следующее действие"
                 name="nextAction"
                 defaultValue={client.nextAction}
-                styles={{ input: { minHeight: 44 } }}
               />
-              <Button
-                type="submit"
-                style={{ minHeight: 44, alignSelf: "flex-start" }}
-              >
+              <Button type="submit" style={{ alignSelf: "flex-start" }}>
                 Сохранить карточку
               </Button>
             </Stack>
@@ -343,7 +326,6 @@ export default function ClientCard({
                   component={Link}
                   to={"/objects/" + entry.id}
                   variant="default"
-                  style={{ minHeight: 44 }}
                 >
                   {entry.name}
                 </Button>

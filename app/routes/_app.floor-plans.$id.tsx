@@ -354,7 +354,6 @@ function RoomsEditor({
                   variant="subtle"
                   color="red"
                   onClick={() => remove(index)}
-                  style={{ minHeight: 44 }}
                 >
                   Удалить комнату
                 </Button>
@@ -363,15 +362,10 @@ function RoomsEditor({
           </Paper>
         ))}
         <Group gap="sm" wrap="wrap">
-          <Button
-            type="button"
-            variant="default"
-            onClick={add}
-            style={{ minHeight: 44 }}
-          >
+          <Button type="button" variant="default" onClick={add}>
             Добавить комнату
           </Button>
-          <Button type="submit" loading={saving} style={{ minHeight: 44 }}>
+          <Button type="submit" loading={saving}>
             Сохранить комнаты
           </Button>
           <Text size="xs" c="dimmed">
@@ -462,7 +456,6 @@ function WorkPicker({
             type="submit"
             loading={creating}
             disabled={works.length === 0}
-            style={{ minHeight: 44 }}
           >
             Создать черновик сметы
           </Button>
@@ -524,7 +517,6 @@ export default function FloorPlanDetail({
               to="/floor-plans"
               variant="default"
               leftSection={<IconArrowLeft size={18} stroke={2} />}
-              style={{ minHeight: 44 }}
             >
               К планировкам
             </Button>
@@ -541,12 +533,7 @@ export default function FloorPlanDetail({
               }}
             >
               <input type="hidden" name="intent" value="delete" />
-              <Button
-                type="submit"
-                variant="subtle"
-                color="red"
-                style={{ minHeight: 44 }}
-              >
+              <Button type="submit" variant="subtle" color="red">
                 Удалить
               </Button>
             </Form>
@@ -608,7 +595,6 @@ export default function FloorPlanDetail({
                   target="_blank"
                   rel="noreferrer"
                   variant="default"
-                  style={{ minHeight: 44 }}
                 >
                   Открыть файл
                 </Button>
@@ -630,12 +616,7 @@ export default function FloorPlanDetail({
                   required
                 />
                 <Group gap="sm" wrap="wrap">
-                  <Button
-                    type="submit"
-                    variant="default"
-                    loading={uploading}
-                    style={{ minHeight: 44 }}
-                  >
+                  <Button type="submit" variant="default" loading={uploading}>
                     Сохранить файл
                   </Button>
                   <Text size="xs" c="dimmed">
@@ -653,7 +634,6 @@ export default function FloorPlanDetail({
                   variant="light"
                   loading={parsing}
                   disabled={!loaderData.fileUrl || quota.remaining <= 0}
-                  style={{ minHeight: 44 }}
                 >
                   Попробовать распознать
                 </Button>

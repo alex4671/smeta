@@ -249,7 +249,6 @@ export default function AuditSummaryPage({ loaderData }: Route.ComponentProps) {
                 to="/audit"
                 variant="default"
                 leftSection={<IconArrowLeft size={18} stroke={2} />}
-                style={{ minHeight: 44 }}
               >
                 Проверить ещё
               </Button>
@@ -420,7 +419,6 @@ export default function AuditSummaryPage({ loaderData }: Route.ComponentProps) {
                   <Button
                     component={Link}
                     to={fullPath}
-                    style={{ minHeight: 44 }}
                     w={{ base: "100%", sm: "auto" }}
                     data-testid="audit-open-full"
                   >
@@ -436,7 +434,6 @@ export default function AuditSummaryPage({ loaderData }: Route.ComponentProps) {
                   <Button
                     component={Link}
                     to="/billing"
-                    style={{ minHeight: 44 }}
                     w={{ base: "100%", sm: "auto" }}
                   >
                     Посмотреть тарифы
@@ -452,17 +449,11 @@ export default function AuditSummaryPage({ loaderData }: Route.ComponentProps) {
                     <Button
                       component={Link}
                       to={signupHref}
-                      style={{ minHeight: 44 }}
                       data-testid="audit-signup"
                     >
                       Создать аккаунт
                     </Button>
-                    <Button
-                      component={Link}
-                      to={loginHref}
-                      variant="default"
-                      style={{ minHeight: 44 }}
-                    >
+                    <Button component={Link} to={loginHref} variant="default">
                       Войти
                     </Button>
                   </Group>
@@ -483,7 +474,7 @@ export default function AuditSummaryPage({ loaderData }: Route.ComponentProps) {
             component={Link}
             to="/audit"
             variant="default"
-            style={{ minHeight: 44, alignSelf: "flex-start" }}
+            style={{ alignSelf: "flex-start" }}
           >
             Проверить другую смету
           </Button>

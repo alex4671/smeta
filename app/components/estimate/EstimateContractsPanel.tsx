@@ -141,7 +141,6 @@ export function EstimateContractsPanel({
               loading={busy}
               disabled={saving || busy}
               leftSection={<IconFileText size={18} stroke={2} />}
-              style={{ minHeight: 44 }}
             >
               {contracts.length === 0
                 ? "Сформировать договор"
@@ -184,11 +183,7 @@ export function EstimateContractsPanel({
                     <Anchor
                       href={contract.pdfHref}
                       size="sm"
-                      style={{
-                        minHeight: 44,
-                        display: "inline-flex",
-                        alignItems: "center",
-                      }}
+                      style={{ display: "inline-flex", alignItems: "center" }}
                     >
                       Скачать PDF
                     </Anchor>
@@ -323,7 +318,6 @@ export function EstimateContractsPanel({
                   value="terminate-contract"
                   color="red"
                   loading={terminating}
-                  style={{ minHeight: 44 }}
                 >
                   Расторгнуть
                 </Button>
@@ -331,7 +325,6 @@ export function EstimateContractsPanel({
                   type="button"
                   variant="default"
                   onClick={() => setTerminateId(null)}
-                  style={{ minHeight: 44 }}
                 >
                   Отмена
                 </Button>

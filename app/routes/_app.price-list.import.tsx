@@ -112,12 +112,7 @@ export default function PriceImport({
               в прайс-лист.
             </Text>
           </Stack>
-          <Button
-            component={Link}
-            to="/price-list"
-            variant="default"
-            style={{ minHeight: 44 }}
-          >
+          <Button component={Link} to="/price-list" variant="default">
             К прайс-листу
           </Button>
         </Group>
@@ -147,7 +142,6 @@ export default function PriceImport({
                 description={`CSV или Excel (.xlsx), до ${Math.round(IMPORT_MAX_BYTES / (1024 * 1024))} МБ. Заголовки колонок — в первой строке.`}
                 placeholder="Выберите файл"
                 required
-                styles={{ input: { minHeight: 44 } }}
               />
               <Anchor
                 href="/templates/price-list-example.csv"
@@ -165,13 +159,8 @@ export default function PriceImport({
                   { value: "work", label: "Работа" },
                   { value: "material", label: "Материал" },
                 ]}
-                styles={{ input: { minHeight: 44 } }}
               />
-              <Button
-                type="submit"
-                style={{ minHeight: 44 }}
-                w={{ base: "100%", sm: "auto" }}
-              >
+              <Button type="submit" w={{ base: "100%", sm: "auto" }}>
                 Загрузить и показать предпросмотр
               </Button>
             </Stack>
@@ -232,7 +221,6 @@ export default function PriceImport({
                         to={"/price-list/import/" + job.id}
                         variant="default"
                         size="sm"
-                        style={{ minHeight: 44 }}
                       >
                         Открыть
                       </Button>

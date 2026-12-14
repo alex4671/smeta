@@ -18,8 +18,6 @@ import { formatPercentBp, parsePercentBp } from "../../lib/utils/percent";
 import { Notification } from "../Notification";
 import { SaveStatus } from "./SaveStatus";
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 type AdjustmentPanelProps = {
   action: string;
   kind: AdjustmentKind;
@@ -120,7 +118,6 @@ export function AdjustmentPanel({
                 { value: "discount", label: "Скидка" },
                 { value: "markup", label: "Наценка" },
               ]}
-              styles={TOUCH_INPUT}
               w={{ base: "100%", sm: 240 }}
             />
             <TextInput
@@ -130,7 +127,6 @@ export function AdjustmentPanel({
               value={percent}
               onChange={(event) => changePercent(event.currentTarget.value)}
               onBlur={blur}
-              styles={TOUCH_INPUT}
               w={{ base: "100%", sm: 160 }}
               required={kind !== "none"}
             />

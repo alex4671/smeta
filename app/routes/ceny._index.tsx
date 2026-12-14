@@ -56,11 +56,7 @@ export default function PriceIndexPage({ loaderData }: Route.ComponentProps) {
                   component={Link}
                   to={"/ceny/" + region.code}
                   fw={600}
-                  style={{
-                    minHeight: 44,
-                    display: "flex",
-                    alignItems: "center",
-                  }}
+                  style={{ display: "flex", alignItems: "center" }}
                 >
                   {region.name}
                 </Anchor>

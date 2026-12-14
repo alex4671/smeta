@@ -146,7 +146,6 @@ export default function EstimateImport({
             to="/estimates"
             variant="default"
             leftSection={<IconArrowLeft size={18} stroke={2} />}
-            style={{ minHeight: 44 }}
           >
             К сметам
           </Button>
@@ -185,7 +184,6 @@ export default function EstimateImport({
                 description={ESTIMATE_IMPORT_FILE_HELP}
                 placeholder="Выберите CSV или Excel"
                 required
-                styles={{ input: { minHeight: 44 } }}
                 data-testid="estimate-import-file"
               />
               <Text size="sm" c="dimmed" data-testid="estimate-import-quota">
@@ -196,7 +194,6 @@ export default function EstimateImport({
                 type="submit"
                 loading={uploading}
                 disabled={quota.remaining <= 0}
-                style={{ minHeight: 44 }}
                 w={{ base: "100%", sm: "auto" }}
               >
                 Загрузить и показать предпросмотр
@@ -254,7 +251,6 @@ export default function EstimateImport({
                         to={"/estimates/import/" + job.id}
                         variant="default"
                         size="sm"
-                        style={{ minHeight: 44 }}
                       >
                         Открыть
                       </Button>

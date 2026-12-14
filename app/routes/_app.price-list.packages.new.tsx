@@ -17,8 +17,6 @@ import { requireUser } from "../lib/auth/session.server";
 import { parsePricePackageMeta } from "../lib/price-list/package-inputs";
 import { createPricePackage } from "../lib/price-list/packages.server";
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 export function meta() {
   return [
     { title: "Новый пакет работ – Смета" },
@@ -53,12 +51,7 @@ export default function NewPricePackage({ actionData }: Route.ComponentProps) {
               Сначала назовите набор, затем добавьте в него строки из прайса.
             </Text>
           </Stack>
-          <Button
-            component={Link}
-            to="/price-list/packages"
-            variant="default"
-            style={{ minHeight: 44 }}
-          >
+          <Button component={Link} to="/price-list/packages" variant="default">
             К пакетам
           </Button>
         </Group>
@@ -80,7 +73,6 @@ export default function NewPricePackage({ actionData }: Route.ComponentProps) {
                 placeholder="Ванная под ключ"
                 required
                 maxLength={120}
-                styles={TOUCH_INPUT}
               />
               <Textarea
                 label="Описание (необязательно)"
@@ -95,13 +87,8 @@ export default function NewPricePackage({ actionData }: Route.ComponentProps) {
                 name="category"
                 placeholder="Ванная"
                 maxLength={100}
-                styles={TOUCH_INPUT}
               />
-              <Button
-                type="submit"
-                style={{ minHeight: 44 }}
-                w={{ base: "100%", sm: "auto" }}
-              >
+              <Button type="submit" w={{ base: "100%", sm: "auto" }}>
                 Создать пакет
               </Button>
             </Stack>

@@ -345,7 +345,6 @@ export default function BrigadeSettings({
                 component={Link}
                 to={"/b/" + page.slug + "?preview=1"}
                 variant="default"
-                style={{ minHeight: 44 }}
               >
                 Предпросмотр
               </Button>
@@ -356,7 +355,6 @@ export default function BrigadeSettings({
                 href={"/b/" + page.slug}
                 target="_blank"
                 rel="noreferrer"
-                style={{ minHeight: 44 }}
               >
                 Открыть страницу
               </Button>
@@ -407,14 +405,12 @@ export default function BrigadeSettings({
                   defaultValue={page?.slug ?? suggestedSlug}
                   placeholder="remont-kuhni"
                   description="Латинские буквы, цифры и дефис"
-                  styles={{ input: { minHeight: 44 } }}
                   data-testid="brigade-slug"
                 />
                 <TextInput
                   label="Название"
                   value="Берётся из профиля исполнителя"
                   readOnly
-                  styles={{ input: { minHeight: 44 } }}
                 />
               </SimpleGrid>
 
@@ -467,10 +463,7 @@ export default function BrigadeSettings({
                 </Text>
               </Stack>
 
-              <Button
-                type="submit"
-                style={{ minHeight: 44, alignSelf: "flex-start" }}
-              >
+              <Button type="submit" style={{ alignSelf: "flex-start" }}>
                 Сохранить настройки
               </Button>
             </Stack>
@@ -524,7 +517,7 @@ export default function BrigadeSettings({
               <Button
                 type="submit"
                 variant="default"
-                style={{ minHeight: 44, alignSelf: "flex-start" }}
+                style={{ alignSelf: "flex-start" }}
               >
                 Сохранить портфолио
               </Button>
@@ -542,23 +535,13 @@ export default function BrigadeSettings({
               <Stack gap="sm">
                 <input type="hidden" name="intent" value="create-review" />
                 <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-                  <TextInput
-                    label="Автор"
-                    name="authorName"
-                    required
-                    styles={{ input: { minHeight: 44 } }}
-                  />
-                  <TextInput
-                    label="Текст отзыва"
-                    name="text"
-                    required
-                    styles={{ input: { minHeight: 44 } }}
-                  />
+                  <TextInput label="Автор" name="authorName" required />
+                  <TextInput label="Текст отзыва" name="text" required />
                 </SimpleGrid>
                 <Button
                   type="submit"
                   variant="default"
-                  style={{ minHeight: 44, alignSelf: "flex-start" }}
+                  style={{ alignSelf: "flex-start" }}
                 >
                   Добавить отзыв
                 </Button>
@@ -600,7 +583,6 @@ export default function BrigadeSettings({
                             name="authorName"
                             defaultValue={review.authorName}
                             required
-                            styles={{ input: { minHeight: 44 } }}
                           />
                           <Textarea
                             label="Текст отзыва"
@@ -611,11 +593,7 @@ export default function BrigadeSettings({
                             autosize
                           />
                           <Group gap="sm" wrap="wrap">
-                            <Button
-                              type="submit"
-                              variant="default"
-                              style={{ minHeight: 44 }}
-                            >
+                            <Button type="submit" variant="default">
                               Сохранить отзыв
                             </Button>
                           </Group>
@@ -632,12 +610,7 @@ export default function BrigadeSettings({
                           name="reviewId"
                           value={review.id}
                         />
-                        <Button
-                          type="submit"
-                          color="red"
-                          variant="subtle"
-                          style={{ minHeight: 44 }}
-                        >
+                        <Button type="submit" color="red" variant="subtle">
                           Удалить отзыв
                         </Button>
                       </Form>

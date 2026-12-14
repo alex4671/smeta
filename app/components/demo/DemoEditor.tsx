@@ -51,8 +51,6 @@ type DemoActionData =
   | { ok: true; estimateId: string }
   | { ok: false; error: string };
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 const CONVERSION_COPY: Record<
   ConversionKind,
   { title: string; description: string; cta: string }
@@ -272,26 +270,13 @@ export function DemoEditor({
           </Stack>
 
           <Group gap="sm" wrap="wrap">
-            <Button
-              variant="default"
-              onClick={() => beginConversion("save")}
-              style={{ minHeight: 44 }}
-            >
+            <Button variant="default" onClick={() => beginConversion("save")}>
               Сохранить
             </Button>
-            <Button
-              variant="default"
-              onClick={() => beginConversion("share")}
-              style={{ minHeight: 44 }}
-            >
+            <Button variant="default" onClick={() => beginConversion("share")}>
               Отправить
             </Button>
-            <Button
-              onClick={() => beginConversion("pdf")}
-              style={{ minHeight: 44 }}
-            >
-              Скачать PDF
-            </Button>
+            <Button onClick={() => beginConversion("pdf")}>Скачать PDF</Button>
           </Group>
         </Group>
 
@@ -342,7 +327,6 @@ export function DemoEditor({
               onChange={(event) =>
                 patchDraft({ title: event.currentTarget.value })
               }
-              styles={TOUCH_INPUT}
             />
 
             <Grid gap="md">
@@ -354,7 +338,6 @@ export function DemoEditor({
                     patchDraft({ number: event.currentTarget.value })
                   }
                   placeholder="12/2026"
-                  styles={TOUCH_INPUT}
                 />
               </Grid.Col>
               <Grid.Col span={{ base: 12, sm: 6 }}>
@@ -365,7 +348,6 @@ export function DemoEditor({
                     patchDraft({ clientName: event.currentTarget.value })
                   }
                   placeholder="Имя или организация"
-                  styles={TOUCH_INPUT}
                 />
               </Grid.Col>
               <Grid.Col span={{ base: 12, sm: 6 }}>
@@ -378,7 +360,6 @@ export function DemoEditor({
                     patchDraft({ clientPhone: event.currentTarget.value })
                   }
                   placeholder="+7 900 000-00-00"
-                  styles={TOUCH_INPUT}
                 />
               </Grid.Col>
               <Grid.Col span={{ base: 12, sm: 6 }}>
@@ -389,7 +370,6 @@ export function DemoEditor({
                     patchDraft({ objectName: event.currentTarget.value })
                   }
                   placeholder="Квартира, офис, дом"
-                  styles={TOUCH_INPUT}
                 />
               </Grid.Col>
               <Grid.Col span={12}>
@@ -399,7 +379,6 @@ export function DemoEditor({
                   onChange={(event) =>
                     patchDraft({ address: event.currentTarget.value })
                   }
-                  styles={TOUCH_INPUT}
                 />
               </Grid.Col>
               <Grid.Col span={12}>
@@ -412,7 +391,6 @@ export function DemoEditor({
                   autosize
                   minRows={2}
                   maxRows={5}
-                  styles={{ input: { minHeight: 44 } }}
                 />
               </Grid.Col>
             </Grid>
@@ -436,7 +414,6 @@ export function DemoEditor({
                         title: event.currentTarget.value,
                       })
                     }
-                    styles={TOUCH_INPUT}
                     style={{ flex: 1, minWidth: 220 }}
                   />
                   <Text fw={600} style={{ whiteSpace: "nowrap" }}>
@@ -478,7 +455,6 @@ export function DemoEditor({
                                 aria-label="Удалить позицию"
                                 title="Удалить позицию"
                                 onClick={() => removeItem(section.id, item.id)}
-                                style={{ minHeight: 44, minWidth: 44 }}
                               >
                                 <IconTrash size={18} stroke={2} />
                               </ActionIcon>
@@ -494,7 +470,6 @@ export function DemoEditor({
                                       name: event.currentTarget.value,
                                     })
                                   }
-                                  styles={TOUCH_INPUT}
                                 />
                               </Grid.Col>
                               <Grid.Col span={{ base: 12, sm: 2 }}>
@@ -506,7 +481,6 @@ export function DemoEditor({
                                       unit: event.currentTarget.value,
                                     })
                                   }
-                                  styles={TOUCH_INPUT}
                                 />
                               </Grid.Col>
                               <Grid.Col span={{ base: 6, sm: 2 }}>
@@ -523,7 +497,6 @@ export function DemoEditor({
                                       event.currentTarget.value,
                                     )
                                   }
-                                  styles={TOUCH_INPUT}
                                 />
                               </Grid.Col>
                               <Grid.Col span={{ base: 6, sm: 2 }}>
@@ -540,7 +513,6 @@ export function DemoEditor({
                                       event.currentTarget.value,
                                     )
                                   }
-                                  styles={TOUCH_INPUT}
                                 />
                               </Grid.Col>
                               <Grid.Col span={{ base: 12, sm: 2 }}>
@@ -569,7 +541,6 @@ export function DemoEditor({
                     variant="default"
                     leftSection={<IconPlus size={18} stroke={2} />}
                     onClick={() => addItem(section.id)}
-                    style={{ minHeight: 44 }}
                   >
                     Добавить позицию
                   </Button>
@@ -594,7 +565,6 @@ export function DemoEditor({
                 component={Link}
                 to="/signup?demo=1"
                 onClick={() => writeDemoDraft(draft)}
-                style={{ minHeight: 44 }}
               >
                 Создать аккаунт
               </Button>
@@ -603,7 +573,6 @@ export function DemoEditor({
                 to="/login?demo=1"
                 variant="default"
                 onClick={() => writeDemoDraft(draft)}
-                style={{ minHeight: 44 }}
               >
                 Войти
               </Button>

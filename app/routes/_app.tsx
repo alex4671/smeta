@@ -154,11 +154,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
               component={Link}
               to="/dashboard"
               fw={700}
-              style={{
-                minHeight: 44,
-                display: "flex",
-                alignItems: "center",
-              }}
+              style={{ display: "flex", alignItems: "center" }}
               visibleFrom="sm"
             >
               Смета
@@ -167,11 +163,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
               component={Link}
               to="/dashboard"
               fw={700}
-              style={{
-                minHeight: 44,
-                display: "flex",
-                alignItems: "center",
-              }}
+              style={{ display: "flex", alignItems: "center" }}
               hiddenFrom="sm"
             >
               С
@@ -188,11 +180,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                   component={Link}
                   to="/estimates"
                   fw={500}
-                  style={{
-                    minHeight: 44,
-                    display: "flex",
-                    alignItems: "center",
-                  }}
+                  style={{ display: "flex", alignItems: "center" }}
                 >
                   Сметы
                 </Anchor>
@@ -201,11 +189,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                     component={Link}
                     to="/sales"
                     fw={500}
-                    style={{
-                      minHeight: 44,
-                      display: "flex",
-                      alignItems: "center",
-                    }}
+                    style={{ display: "flex", alignItems: "center" }}
                   >
                     Продажи
                   </Anchor>
@@ -214,11 +198,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                   component={Link}
                   to="/clients"
                   fw={500}
-                  style={{
-                    minHeight: 44,
-                    display: "flex",
-                    alignItems: "center",
-                  }}
+                  style={{ display: "flex", alignItems: "center" }}
                 >
                   Клиенты
                 </Anchor>
@@ -226,11 +206,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                   component={Link}
                   to="/objects"
                   fw={500}
-                  style={{
-                    minHeight: 44,
-                    display: "flex",
-                    alignItems: "center",
-                  }}
+                  style={{ display: "flex", alignItems: "center" }}
                 >
                   Объекты
                 </Anchor>
@@ -239,11 +215,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                     component={Link}
                     to="/price-list"
                     fw={500}
-                    style={{
-                      minHeight: 44,
-                      display: "flex",
-                      alignItems: "center",
-                    }}
+                    style={{ display: "flex", alignItems: "center" }}
                   >
                     Прайс-лист
                   </Anchor>
@@ -252,11 +224,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                   component={Link}
                   to="/audit"
                   fw={500}
-                  style={{
-                    minHeight: 44,
-                    display: "flex",
-                    alignItems: "center",
-                  }}
+                  style={{ display: "flex", alignItems: "center" }}
                 >
                   Проверка
                 </Anchor>
@@ -266,11 +234,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                       component={Link}
                       to="/brigade"
                       fw={500}
-                      style={{
-                        minHeight: 44,
-                        display: "flex",
-                        alignItems: "center",
-                      }}
+                      style={{ display: "flex", alignItems: "center" }}
                     >
                       Страница
                     </Anchor>
@@ -278,11 +242,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                       component={Link}
                       to="/team"
                       fw={500}
-                      style={{
-                        minHeight: 44,
-                        display: "flex",
-                        alignItems: "center",
-                      }}
+                      style={{ display: "flex", alignItems: "center" }}
                     >
                       Команда
                     </Anchor>
@@ -290,11 +250,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                       component={Link}
                       to="/invite"
                       fw={500}
-                      style={{
-                        minHeight: 44,
-                        display: "flex",
-                        alignItems: "center",
-                      }}
+                      style={{ display: "flex", alignItems: "center" }}
                     >
                       Пригласить
                     </Anchor>
@@ -304,11 +260,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                     size="xs"
                     c="dimmed"
                     data-testid="workspace-role"
-                    style={{
-                      minHeight: 44,
-                      display: "flex",
-                      alignItems: "center",
-                    }}
+                    style={{ display: "flex", alignItems: "center" }}
                   >
                     {workspace.roleLabel}
                   </Text>
@@ -318,11 +270,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                     component={Link}
                     to="/integrations"
                     fw={500}
-                    style={{
-                      minHeight: 44,
-                      display: "flex",
-                      alignItems: "center",
-                    }}
+                    style={{ display: "flex", alignItems: "center" }}
                   >
                     Интеграции
                   </Anchor>

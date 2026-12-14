@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   Anchor,
   Badge,
   Button,
@@ -131,6 +132,13 @@ export const theme = createTheme({
     NavLink: NavLink.extend({
       defaultProps: {
         c: "bright",
+      },
+    }),
+    // An icon button next to a 36px input is 36px too, so a row of controls
+    // shares one baseline. Mantine's own default is 28px.
+    ActionIcon: ActionIcon.extend({
+      defaultProps: {
+        size: "input-sm",
       },
     }),
     Button: Button.extend({

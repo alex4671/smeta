@@ -488,7 +488,6 @@ function ProcurementRowCard({
                   value: status,
                   label: PROCUREMENT_STATUS_LABELS[status],
                 }))}
-                styles={{ input: { minHeight: 44 } }}
               />
               <TextInput
                 key={"quantity-" + row.quantityInput}
@@ -501,7 +500,6 @@ function ProcurementRowCard({
                     ? "Изменено вручную. Очистите поле, чтобы вернуться к количеству из сметы."
                     : "Пустое поле — количество из сметы."
                 }
-                styles={{ input: { minHeight: 44 } }}
               />
               <TextInput
                 key={"supplier-" + (row.supplierOverride ?? "")}
@@ -510,7 +508,6 @@ function ProcurementRowCard({
                 defaultValue={row.supplierOverride ?? ""}
                 placeholder={row.supplier ?? "Не выбран"}
                 description="Можно выбрать из цен ниже или вписать вручную."
-                styles={{ input: { minHeight: 44 } }}
               />
               <Textarea
                 key={"note-" + row.note}
@@ -521,13 +518,10 @@ function ProcurementRowCard({
                 minRows={1}
                 maxRows={4}
                 placeholder="Например: другой цвет, ждать поставку"
-                styles={{ input: { minHeight: 44 } }}
               />
             </SimpleGrid>
             <Group gap="sm" wrap="wrap">
-              <Button type="submit" style={{ minHeight: 44 }}>
-                Сохранить отметку
-              </Button>
+              <Button type="submit">Сохранить отметку</Button>
             </Group>
           </Stack>
         </Form>
@@ -563,7 +557,6 @@ function ProcurementRowCard({
                 name="offerSupplier"
                 placeholder="Название магазина"
                 required
-                styles={{ input: { minHeight: 44 } }}
               />
               <TextInput
                 label="Цена за единицу, ₽"
@@ -571,17 +564,15 @@ function ProcurementRowCard({
                 inputMode="decimal"
                 placeholder="0"
                 required
-                styles={{ input: { minHeight: 44 } }}
               />
               <TextInput
                 label="Комментарий"
                 name="offerNote"
                 placeholder="Срок, наличие, доставка"
-                styles={{ input: { minHeight: 44 } }}
               />
             </SimpleGrid>
             <Group mt="sm">
-              <Button type="submit" variant="light" style={{ minHeight: 44 }}>
+              <Button type="submit" variant="light">
                 Добавить цену
               </Button>
             </Group>
@@ -704,7 +695,6 @@ export default function ProcurementPage({
               component={Link}
               to={"/estimates/" + estimate.id}
               variant="default"
-              style={{ minHeight: 44 }}
             >
               К смете
             </Button>
@@ -813,7 +803,7 @@ export default function ProcurementPage({
                 component={Link}
                 to={"/estimates/" + estimate.id}
                 variant="default"
-                style={{ minHeight: 44, alignSelf: "flex-start" }}
+                style={{ alignSelf: "flex-start" }}
               >
                 Вернуться в смету
               </Button>
@@ -914,7 +904,7 @@ export function ErrorBoundary() {
             component={Link}
             to="/estimates"
             variant="light"
-            style={{ alignSelf: "flex-start", minHeight: 44 }}
+            style={{ alignSelf: "flex-start" }}
           >
             К сметам
           </Button>

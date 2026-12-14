@@ -29,8 +29,6 @@ import {
 import { PriceItemPicker, type PriceItemPickerEntry } from "./PriceItemPicker";
 import { SaveStatus } from "./SaveStatus";
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 export type EstimateSectionView = {
   id: string;
   title: string;
@@ -104,7 +102,6 @@ export function EstimateSectionCard({
         aria-label={label}
         title={label}
         color={intent === "delete-section" ? "red" : undefined}
-        style={{ minHeight: 44, minWidth: 44 }}
       >
         {icon}
       </ActionIcon>
@@ -135,7 +132,6 @@ export function EstimateSectionCard({
                 defaultValue={section.title}
                 onChange={change}
                 onBlur={blur}
-                styles={TOUCH_INPUT}
                 required
               />
               <Button
@@ -231,7 +227,6 @@ export function EstimateSectionCard({
               variant="default"
               leftSection={<IconPlus size={18} stroke={2} />}
               loading={addItemAction.state !== "idle"}
-              style={{ minHeight: 44 }}
             >
               Добавить позицию
             </Button>

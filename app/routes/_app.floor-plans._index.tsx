@@ -117,7 +117,6 @@ export default function FloorPlans({
             to="/estimates"
             variant="default"
             leftSection={<IconArrowLeft size={18} stroke={2} />}
-            style={{ minHeight: 44 }}
           >
             К сметам
           </Button>
@@ -167,11 +166,7 @@ export default function FloorPlans({
                   data-testid="floor-plan-file"
                 />
                 <Group gap="sm" wrap="wrap">
-                  <Button
-                    type="submit"
-                    loading={uploading}
-                    style={{ minHeight: 44 }}
-                  >
+                  <Button type="submit" loading={uploading}>
                     Загрузить и ввести комнаты
                   </Button>
                   <Text size="xs" c="dimmed">
@@ -182,12 +177,7 @@ export default function FloorPlans({
             </Form>
             <Form method="post">
               <input type="hidden" name="intent" value="create" />
-              <Button
-                type="submit"
-                variant="default"
-                loading={creating}
-                style={{ minHeight: 44 }}
-              >
+              <Button type="submit" variant="default" loading={creating}>
                 Начать без файла
               </Button>
             </Form>
@@ -220,7 +210,6 @@ export default function FloorPlans({
                     component={Link}
                     to={"/floor-plans/" + plan.id}
                     variant="default"
-                    style={{ minHeight: 44 }}
                   >
                     Открыть
                   </Button>

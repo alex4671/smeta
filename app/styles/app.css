@@ -69,6 +69,12 @@ html.js .no-script-fallback {
   color: var(--mantine-color-dimmed) !important;
 }
 
+/* A datalist is a typing helper: its native picker arrow appears on focus and
+   reads as a select control. Keep the suggestions, drop the arrow. */
+input[list]::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus {
@@ -148,37 +154,62 @@ html.js .no-js-only {
   display: none;
 }
 
-/* Touch targets: every actionable control is at least 44px tall, and an icon
-   button is also 44px wide. Desktop keeps the same size, so a phone and a
-   narrow window behave the same way. */
-.mantine-Button-root,
-.mantine-ActionIcon-root,
-.mantine-TextInput-input,
-.mantine-Textarea-input,
-.mantine-PasswordInput-input,
-.mantine-NumberInput-input,
-.mantine-Select-input,
-.mantine-NativeSelect-input {
-  min-height: 44px;
-}
+/* Touch targets. Mantine derives a control's box from scale tokens
+   (--input-height, --button-height, --ai-size), so a phone raises those tokens
+   instead of clamping the rendered box. Raising the token keeps the label, the
+   right section and the chevron aligned inside the control, which a min-height
+   breaks. A mouse keeps Mantine's 36px, so tables and grids line up without a
+   per-component min-height anywhere. */
+@media (pointer: coarse), (max-width: 47.99em) {
+  .mantine-Input-wrapper {
+    --input-height-xs: 2.75rem !important;
+    --input-height-sm: 2.75rem !important;
+    --input-height-md: 2.75rem !important;
+    --input-height-lg: 2.75rem !important;
+    --input-height-xl: 2.75rem !important;
 
-.mantine-ActionIcon-root {
-  min-width: 44px;
-}
+    --input-padding-y-xs: 0.625rem !important;
+    --input-padding-y-sm: 0.625rem !important;
+    --input-padding-y-md: 0.625rem !important;
+    --input-padding-y-lg: 0.625rem !important;
+    --input-padding-y-xl: 0.625rem !important;
+  }
 
-/* The box and its text share one flex row. Centring the row fixes the label
-   sitting below the box, and the 44px row keeps the touch target. */
-.mantine-Checkbox-body,
-.mantine-Radio-body {
-  min-height: 44px;
-  align-items: center;
-}
+  .mantine-Button-root {
+    --button-height-xs: 2.75rem !important;
+    --button-height-sm: 2.75rem !important;
+    --button-height-md: 2.75rem !important;
+    --button-height-lg: 2.75rem !important;
+    --button-height-xl: 2.75rem !important;
 
-.mantine-Checkbox-label,
-.mantine-Radio-label {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
+    --button-height-compact-xs: 2.75rem !important;
+    --button-height-compact-sm: 2.75rem !important;
+    --button-height-compact-md: 2.75rem !important;
+    --button-height-compact-lg: 2.75rem !important;
+    --button-height-compact-xl: 2.75rem !important;
+  }
+
+  /* An icon that sits inside an input (the password eye, a clear button) is
+     sized by the input's own section, so only standalone icon buttons grow. */
+  .mantine-ActionIcon-root:not(.mantine-Input-wrapper *) {
+    --ai-size-xs: 2.75rem !important;
+    --ai-size-sm: 2.75rem !important;
+    --ai-size-md: 2.75rem !important;
+    --ai-size-lg: 2.75rem !important;
+    --ai-size-xl: 2.75rem !important;
+
+    --ai-size-input-xs: 2.75rem !important;
+    --ai-size-input-sm: 2.75rem !important;
+    --ai-size-input-md: 2.75rem !important;
+    --ai-size-input-lg: 2.75rem !important;
+    --ai-size-input-xl: 2.75rem !important;
+  }
+
+  .mantine-Checkbox-body,
+  .mantine-Radio-body {
+    min-height: 2.75rem;
+    align-items: center;
+  }
 }
 
 /* A description makes the label column taller than the box. Align the box

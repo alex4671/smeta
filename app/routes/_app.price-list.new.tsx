@@ -74,12 +74,7 @@ export default function NewPriceItem({
               Работа или материал, который можно вставить в смету.
             </Text>
           </Stack>
-          <Button
-            component={Link}
-            to="/price-list"
-            variant="default"
-            style={{ minHeight: 44 }}
-          >
+          <Button component={Link} to="/price-list" variant="default">
             К прайс-листу
           </Button>
         </Group>

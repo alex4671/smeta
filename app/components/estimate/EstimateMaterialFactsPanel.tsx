@@ -19,8 +19,6 @@ import { Form, useFetcher } from "react-router";
 import type { EditorActionData } from "../../lib/estimates/editor-types";
 import { Notification } from "../Notification";
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 type SummaryView = {
   clientTotalLabel: string;
   planCostLabel: string;
@@ -175,7 +173,6 @@ function NewActualForm({
                 label: line.name + (line.unit ? " · " + line.unit : ""),
               })),
             ]}
-            styles={TOUCH_INPUT}
           />
           <TextInput
             label="Сумма расхода"
@@ -183,7 +180,6 @@ function NewActualForm({
             inputMode="decimal"
             placeholder="0"
             required
-            styles={TOUCH_INPUT}
           />
           <TextInput
             label="Дата расхода"
@@ -191,13 +187,11 @@ function NewActualForm({
             type="date"
             defaultValue={todayInput}
             required
-            styles={TOUCH_INPUT}
           />
           <TextInput
             label="Поставщик"
             name="supplier"
             placeholder="Необязательно"
-            styles={TOUCH_INPUT}
           />
           <Textarea
             label="Комментарий к расходу"
@@ -206,15 +200,10 @@ function NewActualForm({
             minRows={1}
             maxRows={3}
             placeholder="Необязательно"
-            styles={TOUCH_INPUT}
           />
         </SimpleGrid>
         <Group mt="sm">
-          <Button
-            type="submit"
-            loading={fetcher.state !== "idle"}
-            style={{ minHeight: 44 }}
-          >
+          <Button type="submit" loading={fetcher.state !== "idle"}>
             Записать факт
           </Button>
         </Group>
@@ -448,12 +437,7 @@ export function EstimateMaterialFactsPanel({
                       value="delete-material-fact"
                     />
                     <input type="hidden" name="actualId" value={row.id} />
-                    <Button
-                      type="submit"
-                      color="red"
-                      variant="subtle"
-                      style={{ minHeight: 44 }}
-                    >
+                    <Button type="submit" color="red" variant="subtle">
                       Удалить факт
                     </Button>
                   </Form>

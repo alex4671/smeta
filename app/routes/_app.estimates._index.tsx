@@ -197,44 +197,19 @@ export default function Estimates({
                   Создать смету
                 </Button>
               </Form>
-              <Button
-                component={Link}
-                to="/estimates/new"
-                variant="default"
-                style={{ minHeight: 44 }}
-              >
+              <Button component={Link} to="/estimates/new" variant="default">
                 Создать из шаблона
               </Button>
-              <Button
-                component={Link}
-                to="/estimates/ai"
-                variant="light"
-                style={{ minHeight: 44 }}
-              >
+              <Button component={Link} to="/estimates/ai" variant="light">
                 Собрать смету с ИИ
               </Button>
-              <Button
-                component={Link}
-                to="/estimates/import"
-                variant="default"
-                style={{ minHeight: 44 }}
-              >
+              <Button component={Link} to="/estimates/import" variant="default">
                 Импорт старой сметы
               </Button>
-              <Button
-                component={Link}
-                to="/floor-plans"
-                variant="default"
-                style={{ minHeight: 44 }}
-              >
+              <Button component={Link} to="/floor-plans" variant="default">
                 Планировка по фото
               </Button>
-              <Button
-                component={Link}
-                to="/audit"
-                variant="default"
-                style={{ minHeight: 44 }}
-              >
+              <Button component={Link} to="/audit" variant="default">
                 Проверить смету
               </Button>
             </Group>
@@ -313,19 +288,10 @@ export default function Estimates({
                 />
               </SimpleGrid>
               <Group gap="sm" wrap="wrap">
-                <Button
-                  type="submit"
-                  variant="default"
-                  style={{ minHeight: 44 }}
-                >
+                <Button type="submit" variant="default">
                   Показать
                 </Button>
-                <Button
-                  component={Link}
-                  to="/estimates"
-                  variant="subtle"
-                  style={{ minHeight: 44 }}
-                >
+                <Button component={Link} to="/estimates" variant="subtle">
                   Сбросить
                 </Button>
                 <Text size="sm" c="dimmed" data-testid="estimate-count">
@@ -434,7 +400,6 @@ export default function Estimates({
                   to={estimateListHref(filters, { page: page - 1 })}
                   variant="default"
                   disabled={page <= 1}
-                  style={{ minHeight: 44 }}
                 >
                   Назад
                 </Button>
@@ -446,7 +411,6 @@ export default function Estimates({
                   to={estimateListHref(filters, { page: page + 1 })}
                   variant="default"
                   disabled={page >= pageCount}
-                  style={{ minHeight: 44 }}
                 >
                   Дальше
                 </Button>
@@ -462,12 +426,7 @@ export default function Estimates({
               <Text size="sm" c="dimmed">
                 Измените запрос или сбросьте фильтры — сметы не удалены.
               </Text>
-              <Button
-                component={Link}
-                to="/estimates"
-                variant="default"
-                style={{ minHeight: 44 }}
-              >
+              <Button component={Link} to="/estimates" variant="default">
                 Сбросить фильтры
               </Button>
             </Stack>
@@ -495,32 +454,20 @@ export default function Estimates({
                     component={Link}
                     to="/estimates/new"
                     variant="default"
-                    style={{ minHeight: 44 }}
                   >
                     Создать из шаблона
                   </Button>
-                  <Button
-                    component={Link}
-                    to="/estimates/ai"
-                    variant="light"
-                    style={{ minHeight: 44 }}
-                  >
+                  <Button component={Link} to="/estimates/ai" variant="light">
                     Собрать смету с ИИ
                   </Button>
                   <Button
                     component={Link}
                     to="/estimates/import"
                     variant="default"
-                    style={{ minHeight: 44 }}
                   >
                     Импорт старой сметы
                   </Button>
-                  <Button
-                    component={Link}
-                    to="/floor-plans"
-                    variant="default"
-                    style={{ minHeight: 44 }}
-                  >
+                  <Button component={Link} to="/floor-plans" variant="default">
                     Планировка по фото
                   </Button>
                 </Group>

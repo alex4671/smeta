@@ -97,20 +97,10 @@ export default function Clients({
             </Text>
           </Stack>
           <Group gap="sm" wrap="wrap">
-            <Button
-              component={Link}
-              to="/objects"
-              variant="default"
-              style={{ minHeight: 44 }}
-            >
+            <Button component={Link} to="/objects" variant="default">
               Объекты
             </Button>
-            <Button
-              component={Link}
-              to="/estimates"
-              variant="default"
-              style={{ minHeight: 44 }}
-            >
+            <Button component={Link} to="/estimates" variant="default">
               К сметам
             </Button>
           </Group>
@@ -159,15 +149,10 @@ export default function Clients({
                 placeholder="Имя или телефон"
                 style={{ flex: 1, minWidth: 220 }}
               />
-              <Button type="submit" variant="default" style={{ minHeight: 44 }}>
+              <Button type="submit" variant="default">
                 Показать
               </Button>
-              <Button
-                component={Link}
-                to="/clients"
-                variant="subtle"
-                style={{ minHeight: 44 }}
-              >
+              <Button component={Link} to="/clients" variant="subtle">
                 Сбросить
               </Button>
             </Group>
@@ -186,7 +171,6 @@ export default function Clients({
                   label="Имя клиента"
                   name="name"
                   required
-                  styles={{ input: { minHeight: 44 } }}
                   placeholder="Имя или организация"
                 />
                 <TextInput
@@ -194,7 +178,6 @@ export default function Clients({
                   name="phone"
                   type="tel"
                   inputMode="tel"
-                  styles={{ input: { minHeight: 44 } }}
                   placeholder="+7 900 000-00-00"
                 />
               </SimpleGrid>
@@ -204,13 +187,9 @@ export default function Clients({
                 autosize
                 minRows={1}
                 maxRows={3}
-                styles={{ input: { minHeight: 44 } }}
                 placeholder="Позвонить, отправить смету, встретиться"
               />
-              <Button
-                type="submit"
-                style={{ minHeight: 44, alignSelf: "flex-start" }}
-              >
+              <Button type="submit" style={{ alignSelf: "flex-start" }}>
                 Создать клиента
               </Button>
             </Stack>

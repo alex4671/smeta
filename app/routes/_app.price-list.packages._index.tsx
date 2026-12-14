@@ -50,19 +50,10 @@ export default function PricePackages({ loaderData }: Route.ComponentProps) {
             </Text>
           </Stack>
           <Group gap="sm" wrap="wrap">
-            <Button
-              component={Link}
-              to="/price-list"
-              variant="default"
-              style={{ minHeight: 44 }}
-            >
+            <Button component={Link} to="/price-list" variant="default">
               К прайс-листу
             </Button>
-            <Button
-              component={Link}
-              to="/price-list/packages/new"
-              style={{ minHeight: 44 }}
-            >
+            <Button component={Link} to="/price-list/packages/new">
               Новый пакет
             </Button>
           </Group>
@@ -82,7 +73,6 @@ export default function PricePackages({ loaderData }: Route.ComponentProps) {
                 component={Link}
                 to="/price-list/packages/new"
                 variant="default"
-                style={{ minHeight: 44 }}
               >
                 Создать пакет
               </Button>

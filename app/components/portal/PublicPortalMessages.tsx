@@ -45,8 +45,6 @@ type PublicPortalMessagesProps = {
   messages: PortalThreadMessage[];
 };
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 /**
  * The customer's thread on the public page. The customer can write without an
  * account, but only with an explicit consent, exactly like an approval. The
@@ -134,7 +132,6 @@ export function PublicPortalMessages({
                 required
                 maxLength={PORTAL_MESSAGE_NAME_MAX}
                 defaultValue={clientName ?? ""}
-                styles={TOUCH_INPUT}
               />
               <Textarea
                 name="body"
@@ -174,7 +171,6 @@ export function PublicPortalMessages({
                   type="submit"
                   loading={busy}
                   leftSection={<IconSend size={18} stroke={2} />}
-                  style={{ minHeight: 44 }}
                 >
                   {t(locale, "approval.sendMessage")}
                 </Button>

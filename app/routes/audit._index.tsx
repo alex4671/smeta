@@ -267,7 +267,6 @@ function RegionSelect({
         { value: "", label: "Не сравнивать с регионом" },
         ...regionOptions,
       ]}
-      styles={{ input: { minHeight: 44 } }}
     />
   );
 }
@@ -296,7 +295,6 @@ export default function AuditLanding({
                 to="/"
                 variant="default"
                 leftSection={<IconArrowLeft size={18} stroke={2} />}
-                style={{ minHeight: 44 }}
               >
                 На главную
               </Button>
@@ -377,7 +375,6 @@ export default function AuditLanding({
                 <Button
                   type="submit"
                   leftSection={<IconSearch size={18} stroke={2} />}
-                  style={{ minHeight: 44 }}
                   w={{ base: "100%", sm: "auto" }}
                   data-testid="audit-text-submit"
                 >
@@ -438,14 +435,12 @@ export default function AuditLanding({
                   description={`CSV или .xlsx, до ${Math.round(AUDIT_MAX_BYTES / (1024 * 1024))} МБ. PDF и фото пока не распознаются.`}
                   placeholder="Выберите файл"
                   required
-                  styles={{ input: { minHeight: 44 } }}
                   data-testid="audit-file"
                 />
                 <Button
                   type="submit"
                   variant="default"
                   leftSection={<IconSearch size={18} stroke={2} />}
-                  style={{ minHeight: 44 }}
                   w={{ base: "100%", sm: "auto" }}
                   data-testid="audit-file-submit"
                 >
@@ -480,17 +475,12 @@ export default function AuditLanding({
                       value: estimate.id,
                       label: estimate.label,
                     }))}
-                    styles={{ input: { minHeight: 44 } }}
                   />
                   <RegionSelect
                     regionOptions={loaderData.regionOptions}
                     defaultRegion={loaderData.defaultRegion}
                   />
-                  <Button
-                    type="submit"
-                    style={{ minHeight: 44 }}
-                    w={{ base: "100%", sm: "auto" }}
-                  >
+                  <Button type="submit" w={{ base: "100%", sm: "auto" }}>
                     Проверить сохранённую смету
                   </Button>
                 </Stack>

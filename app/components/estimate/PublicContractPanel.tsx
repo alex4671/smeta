@@ -63,8 +63,6 @@ type PublicContractPanelProps = {
   contract: PublicContract;
 };
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 function statusColor(status: ContractStatus): string {
   if (status === "signed") return "green";
   if (status === "terminated") return "red";
@@ -168,7 +166,6 @@ export function PublicContractPanel({
             href={contract.pdfHref}
             variant="default"
             leftSection={<IconDownload size={18} stroke={2} />}
-            style={{ minHeight: 44 }}
           >
             Скачать договор
           </Button>
@@ -176,7 +173,6 @@ export function PublicContractPanel({
             <Button
               leftSection={<IconSignature size={18} stroke={2} />}
               onClick={() => setOpened(true)}
-              style={{ minHeight: 44 }}
             >
               Подписать договор
             </Button>
@@ -257,7 +253,6 @@ export function PublicContractPanel({
                     type="submit"
                     loading={signBusy}
                     leftSection={<IconSignature size={18} stroke={2} />}
-                    style={{ minHeight: 44 }}
                   >
                     Подписать кликом
                   </Button>
@@ -269,12 +264,7 @@ export function PublicContractPanel({
                   <Stack gap="md">
                     <input type="hidden" name="intent" value="contract-code" />
                     <SignatureFields contract={contract} withCode={false} />
-                    <Button
-                      type="submit"
-                      variant="default"
-                      loading={codeBusy}
-                      style={{ minHeight: 44 }}
-                    >
+                    <Button type="submit" variant="default" loading={codeBusy}>
                       Получить код
                     </Button>
                   </Stack>
@@ -321,7 +311,6 @@ export function PublicContractPanel({
                         type="submit"
                         loading={signBusy}
                         leftSection={<IconSignature size={18} stroke={2} />}
-                        style={{ minHeight: 44 }}
                       >
                         Подписать с кодом
                       </Button>
@@ -357,7 +346,6 @@ function SignatureFields({
         required
         maxLength={CONTRACT_NAME_MAX}
         defaultValue={contract.clientName ?? ""}
-        styles={TOUCH_INPUT}
       />
       <TextInput
         name="phone"
@@ -365,7 +353,6 @@ function SignatureFields({
         type="tel"
         required
         defaultValue={contract.clientPhone ?? ""}
-        styles={TOUCH_INPUT}
       />
       <TextInput
         name="email"
@@ -378,7 +365,6 @@ function SignatureFields({
         type="email"
         maxLength={CONTRACT_EMAIL_MAX}
         required={withCode}
-        styles={TOUCH_INPUT}
       />
       {withCode ? (
         <TextInput
@@ -391,7 +377,6 @@ function SignatureFields({
           description={
             "Шесть цифр. Код действует 10 минут и подходит для одной подписи."
           }
-          styles={TOUCH_INPUT}
         />
       ) : null}
     </>

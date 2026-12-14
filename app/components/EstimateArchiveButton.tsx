@@ -37,7 +37,6 @@ export function EstimateArchiveButton({
         type="button"
         variant="subtle"
         size="sm"
-        style={{ minHeight: 44 }}
         onClick={() => setOpened(true)}
       >
         {archived ? "Из архива" : "В архив"}
@@ -59,7 +58,6 @@ export function EstimateArchiveButton({
             <Button
               type="button"
               variant="default"
-              style={{ minHeight: 44 }}
               onClick={() => setOpened(false)}
             >
               Отмена
@@ -67,7 +65,7 @@ export function EstimateArchiveButton({
             <Form method="post">
               <input type="hidden" name="intent" value={intent} />
               <input type="hidden" name="estimateId" value={estimateId} />
-              <Button type="submit" loading={moving} style={{ minHeight: 44 }}>
+              <Button type="submit" loading={moving}>
                 {archived ? "Вернуть из архива" : "Убрать в архив"}
               </Button>
             </Form>

@@ -15,8 +15,6 @@ import {
 import type { Locale } from "../../lib/i18n/locale";
 import { t } from "../../lib/i18n/messages";
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 type PaymentMilestoneView = {
   id: string;
   kindLabel: string;
@@ -238,7 +236,6 @@ export function PublicPaymentPanel({
                           description={t(locale, "payment.amountHint", {
                             left: milestone.remainingLabel,
                           })}
-                          styles={TOUCH_INPUT}
                         />
                         <TextInput
                           label={t(locale, "payment.emailLabel")}
@@ -251,16 +248,10 @@ export function PublicPaymentPanel({
                               ? t(locale, "payment.emailRequired")
                               : t(locale, "payment.emailOptional")
                           }
-                          styles={TOUCH_INPUT}
                         />
                       </SimpleGrid>
                       <Group gap="sm" wrap="wrap">
-                        <Button
-                          type="submit"
-                          name="method"
-                          value="card"
-                          style={{ minHeight: 44 }}
-                        >
+                        <Button type="submit" name="method" value="card">
                           {methodLabels.card}
                         </Button>
                         <Button
@@ -268,7 +259,6 @@ export function PublicPaymentPanel({
                           name="method"
                           value="sbp"
                           variant="default"
-                          style={{ minHeight: 44 }}
                         >
                           {methodLabels.sbp}
                         </Button>

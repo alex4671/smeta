@@ -300,12 +300,7 @@ export default function PriceImportJob({
               </Text>
             </Group>
           </Stack>
-          <Button
-            component={Link}
-            to="/price-list"
-            variant="default"
-            style={{ minHeight: 44 }}
-          >
+          <Button component={Link} to="/price-list" variant="default">
             К прайс-листу
           </Button>
         </Group>
@@ -354,11 +349,7 @@ export default function PriceImportJob({
                     : `Записываем строки: ${job.writtenRows + job.updatedRows + job.skippedRows} из ${job.okRows + job.duplicateRows}.`}
               </Text>
               <Form method="get">
-                <Button
-                  type="submit"
-                  variant="default"
-                  style={{ minHeight: 44 }}
-                >
+                <Button type="submit" variant="default">
                   Обновить
                 </Button>
               </Form>
@@ -393,7 +384,6 @@ export default function PriceImportJob({
                       mapping[field] === null ? "" : String(mapping[field])
                     }
                     data={[{ value: "", label: "— не выбрано —" }, ...columns]}
-                    styles={{ input: { minHeight: 44 } }}
                   />
                 ))}
               </SimpleGrid>
@@ -401,7 +391,6 @@ export default function PriceImportJob({
                 <Button
                   type="submit"
                   variant="default"
-                  style={{ minHeight: 44 }}
                   disabled={job.state === "completed"}
                 >
                   Применить и обновить предпросмотр
@@ -576,11 +565,7 @@ export default function PriceImportJob({
                     <input type="hidden" name="duplicatePolicy" value="skip" />
                   )}
                   <Group gap="sm" wrap="wrap">
-                    <Button
-                      type="submit"
-                      style={{ minHeight: 44 }}
-                      disabled={!hasRows}
-                    >
+                    <Button type="submit" disabled={!hasRows}>
                       Импортировать
                     </Button>
                     <Text size="xs" c="dimmed">
@@ -605,11 +590,7 @@ export default function PriceImportJob({
                 Записано новых: {job.writtenRows}. Обновлено: {job.updatedRows}.
                 Пропущено: {job.skippedRows}. Ошибок в файле: {job.errorRows}.
               </Text>
-              <Button
-                component={Link}
-                to="/price-list"
-                style={{ minHeight: 44 }}
-              >
+              <Button component={Link} to="/price-list">
                 Открыть прайс-лист
               </Button>
             </Stack>
@@ -619,12 +600,7 @@ export default function PriceImportJob({
         {job.state !== "completed" ? (
           <Form method="post">
             <input type="hidden" name="intent" value="cancel" />
-            <Button
-              type="submit"
-              variant="default"
-              color="red"
-              style={{ minHeight: 44 }}
-            >
+            <Button type="submit" variant="default" color="red">
               Отменить импорт
             </Button>
           </Form>

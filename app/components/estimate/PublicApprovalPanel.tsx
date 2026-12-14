@@ -53,8 +53,6 @@ type PublicApprovalPanelProps = {
   clientPhone: string | null;
 };
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 function statusColor(status: EstimateStatus): string {
   switch (status) {
     case "approved":
@@ -158,7 +156,6 @@ export function PublicApprovalPanel({
             <Button
               leftSection={<IconCheck size={18} stroke={2} />}
               onClick={() => setOpened(true)}
-              style={{ minHeight: 44 }}
             >
               {t(locale, "approval.approveEstimate")}
             </Button>
@@ -166,7 +163,6 @@ export function PublicApprovalPanel({
               variant="default"
               leftSection={<IconMessage size={18} stroke={2} />}
               onClick={() => setOpened(true)}
-              style={{ minHeight: 44 }}
             >
               {t(locale, "approval.haveQuestions")}
             </Button>
@@ -202,7 +198,6 @@ export function PublicApprovalPanel({
                 required
                 maxLength={APPROVAL_NAME_MAX}
                 defaultValue={clientName ?? ""}
-                styles={TOUCH_INPUT}
               />
               <TextInput
                 name="phone"
@@ -211,7 +206,6 @@ export function PublicApprovalPanel({
                 type="tel"
                 required
                 defaultValue={clientPhone ?? ""}
-                styles={TOUCH_INPUT}
               />
               <TextInput
                 name="email"
@@ -219,7 +213,6 @@ export function PublicApprovalPanel({
                 description={t(locale, "approval.emailHint")}
                 placeholder="you@example.com"
                 type="email"
-                styles={TOUCH_INPUT}
               />
               <Textarea
                 name="comment"
@@ -263,7 +256,6 @@ export function PublicApprovalPanel({
                   value="approve"
                   loading={busy}
                   leftSection={<IconCheck size={18} stroke={2} />}
-                  style={{ minHeight: 44 }}
                 >
                   {t(locale, "approval.submitApprove")}
                 </Button>
@@ -274,7 +266,6 @@ export function PublicApprovalPanel({
                   variant="default"
                   disabled={busy}
                   leftSection={<IconMessage size={18} stroke={2} />}
-                  style={{ minHeight: 44 }}
                 >
                   {t(locale, "approval.submitQuestion")}
                 </Button>
@@ -286,7 +277,6 @@ export function PublicApprovalPanel({
                   color="red"
                   disabled={busy}
                   leftSection={<IconX size={18} stroke={2} />}
-                  style={{ minHeight: 44 }}
                 >
                   {t(locale, "approval.submitReject")}
                 </Button>

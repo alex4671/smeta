@@ -18,8 +18,6 @@ import { formatQuantityMilli } from "../../lib/utils/quantity";
 import { Notification } from "../Notification";
 import { PlanFeatureNotice } from "../PlanFeatureNotice";
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 export type ActBasisLine = {
   lineId: string;
   name: string;
@@ -150,7 +148,6 @@ export function EstimateActsPanel({
                   type="date"
                   defaultValue={periodStartInput}
                   required
-                  styles={TOUCH_INPUT}
                 />
                 <TextInput
                   label="Конец периода"
@@ -158,7 +155,6 @@ export function EstimateActsPanel({
                   type="date"
                   defaultValue={periodEndInput}
                   required
-                  styles={TOUCH_INPUT}
                 />
               </Group>
 
@@ -185,7 +181,6 @@ export function EstimateActsPanel({
                       formatQuantityMilli(line.remainingQuantityMilli)
                     }
                     inputMode="decimal"
-                    styles={TOUCH_INPUT}
                   />
                 ))}
               </Stack>
@@ -208,17 +203,12 @@ export function EstimateActsPanel({
                     name="confirmDuplicate"
                     value="1"
                     label="Всё равно сформировать акт за этот период"
-                    styles={TOUCH_INPUT}
                   />
                 </Stack>
               ) : null}
 
               <Group>
-                <Button
-                  type="submit"
-                  loading={fetcher.state !== "idle"}
-                  style={{ minHeight: 44 }}
-                >
+                <Button type="submit" loading={fetcher.state !== "idle"}>
                   {duplicate ? "Сформировать повторно" : "Сформировать акт"}
                 </Button>
               </Group>
@@ -266,12 +256,7 @@ export function EstimateActsPanel({
                   {act.periodLabel}
                 </Text>
                 <Group>
-                  <Button
-                    component="a"
-                    href={act.pdfHref}
-                    variant="default"
-                    style={{ minHeight: 44 }}
-                  >
+                  <Button component="a" href={act.pdfHref} variant="default">
                     Скачать акт
                   </Button>
                 </Group>

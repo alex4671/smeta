@@ -126,20 +126,10 @@ export default function ObjectCard({
             </Text>
           </Stack>
           <Group gap="sm" wrap="wrap">
-            <Button
-              component={Link}
-              to="/objects"
-              variant="default"
-              style={{ minHeight: 44 }}
-            >
+            <Button component={Link} to="/objects" variant="default">
               К объектам
             </Button>
-            <Button
-              component={Link}
-              to="/estimates"
-              variant="default"
-              style={{ minHeight: 44 }}
-            >
+            <Button component={Link} to="/estimates" variant="default">
               К сметам
             </Button>
           </Group>
@@ -213,19 +203,16 @@ export default function ObjectCard({
                   name="name"
                   defaultValue={object.name}
                   required
-                  styles={{ input: { minHeight: 44 } }}
                 />
                 <TextInput
                   label="Адрес"
                   name="address"
                   defaultValue={object.address ?? ""}
-                  styles={{ input: { minHeight: 44 } }}
                 />
                 <NativeSelect
                   label="Клиент объекта"
                   name="clientId"
                   defaultValue={object.clientId ?? ""}
-                  styles={{ input: { minHeight: 44 } }}
                   data={[
                     { value: "", label: "Без клиента" },
                     ...clients.map((entry) => ({
@@ -244,12 +231,8 @@ export default function ObjectCard({
                 autosize
                 minRows={2}
                 maxRows={6}
-                styles={{ input: { minHeight: 44 } }}
               />
-              <Button
-                type="submit"
-                style={{ minHeight: 44, alignSelf: "flex-start" }}
-              >
+              <Button type="submit" style={{ alignSelf: "flex-start" }}>
                 Сохранить карточку
               </Button>
             </Stack>

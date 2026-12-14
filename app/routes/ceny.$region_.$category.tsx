@@ -161,7 +161,7 @@ export default function CategoryPage({ loaderData }: Route.ComponentProps) {
                 component={Link}
                 to={"/ceny/" + code + "/" + category.slug}
                 size="sm"
-                style={{ minHeight: 44, display: "flex", alignItems: "center" }}
+                style={{ display: "flex", alignItems: "center" }}
               >
                 {category.label}
               </Anchor>
@@ -182,7 +182,7 @@ export default function CategoryPage({ loaderData }: Route.ComponentProps) {
                 component={Link}
                 to={"/ceny/" + region.code + "/" + loaderData.slug}
                 size="sm"
-                style={{ minHeight: 44, display: "flex", alignItems: "center" }}
+                style={{ display: "flex", alignItems: "center" }}
               >
                 {region.name}
               </Anchor>

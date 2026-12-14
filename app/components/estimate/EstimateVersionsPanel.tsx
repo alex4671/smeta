@@ -31,8 +31,6 @@ import {
 import { formatRub } from "../../lib/utils/money";
 import { Notification } from "../Notification";
 
-const TOUCH_INPUT = { input: { minHeight: 44 } } as const;
-
 type EstimateVersionsPanelProps = {
   action: string;
   revisions: EditorRevision[];
@@ -276,7 +274,6 @@ export function EstimateVersionsPanel({
               placeholder="Например, до отправки"
               maxLength={200}
               disabled={busy || saving}
-              styles={TOUCH_INPUT}
               style={{ flex: 1, minWidth: 220 }}
             />
             <Button
@@ -284,7 +281,6 @@ export function EstimateVersionsPanel({
               loading={savingVersion}
               disabled={busy || saving}
               leftSection={<IconPlus size={18} stroke={2} />}
-              style={{ minHeight: 44 }}
             >
               Сохранить версию
             </Button>
@@ -347,7 +343,6 @@ export function EstimateVersionsPanel({
                       variant="subtle"
                       size="sm"
                       leftSection={<IconDownload size={16} stroke={2} />}
-                      style={{ minHeight: 44 }}
                     >
                       PDF версии
                     </Button>
@@ -358,7 +353,6 @@ export function EstimateVersionsPanel({
                       disabled={busy || saving}
                       leftSection={<IconHistory size={16} stroke={2} />}
                       onClick={() => setRestoring(revision)}
-                      style={{ minHeight: 44 }}
                     >
                       Восстановить
                     </Button>
@@ -381,7 +375,6 @@ export function EstimateVersionsPanel({
                 onChange={(event) => setFromId(event.currentTarget.value)}
                 data={options}
                 disabled={busy}
-                styles={TOUCH_INPUT}
                 style={{ flex: 1, minWidth: 200 }}
               />
               <NativeSelect
@@ -390,7 +383,6 @@ export function EstimateVersionsPanel({
                 onChange={(event) => setToId(event.currentTarget.value)}
                 data={options}
                 disabled={busy}
-                styles={TOUCH_INPUT}
                 style={{ flex: 1, minWidth: 200 }}
               />
               <Button
@@ -405,7 +397,6 @@ export function EstimateVersionsPanel({
                   formData.set("toRevisionId", effectiveToId);
                   fetcher.submit(formData, { method: "post" });
                 }}
-                style={{ minHeight: 44 }}
               >
                 Сравнить
               </Button>
@@ -439,7 +430,6 @@ export function EstimateVersionsPanel({
             <Button
               type="button"
               variant="default"
-              style={{ minHeight: 44 }}
               onClick={() => setRestoring(null)}
             >
               Отмена
@@ -460,11 +450,7 @@ export function EstimateVersionsPanel({
                 name="revisionId"
                 value={restoring?.id ?? ""}
               />
-              <Button
-                type="submit"
-                loading={restoringVersion}
-                style={{ minHeight: 44 }}
-              >
+              <Button type="submit" loading={restoringVersion}>
                 Восстановить
               </Button>
             </form>
