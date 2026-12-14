@@ -1,0 +1,16 @@
+/* Inline-поля редактора: текст, который по клику становится полем. */
+.inline-field-preview:hover {
+  background-color: light-dark(
+    var(--mantine-color-gray-1),
+    var(--mantine-color-dark-5)
+  );
+}
+
+@media (max-width: 47.99em) {
+  /* Палец должен попадать в поле без прицеливания. */
+  .inline-field-preview {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+}

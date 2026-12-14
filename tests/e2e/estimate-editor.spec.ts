@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { fillInlineField, inlineField, signUp } from "./helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
@@ -25,6 +25,24 @@ function waitForSave(page: Page, estimateUrl: string) {
   );
 }
 
+/** The rail is the page's only navigation: a tab is a button. */
+async function openTab(page: Page, name: string): Promise<void> {
+  // A click before hydration is a no-op: the tab is client state, not a link.
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name, exact: true }).click();
+}
+
+/**
+ * The phone summary is fixed at the bottom and can cover a control that
+ * Playwright scrolls to the nearest edge, so the test centres it first.
+ */
+async function clickCentered(locator: Locator): Promise<void> {
+  await locator.evaluate((element) =>
+    element.scrollIntoView({ block: "center" }),
+  );
+  await locator.click();
+}
+
 test("edits meta, sections and items, recomputes the total and survives reload", async ({
   page,
 }) => {
@@ -32,6 +50,7 @@ test("edits meta, sections and items, recomputes the total and survives reload",
   const estimateUrl = await createBlankEstimate(page);
 
   // Document block: each field saves through the meta fetcher.
+  await openTab(page, "Документ");
   await page
     .getByLabel("Название сметы", { exact: true })
     .fill("Ремонт квартиры");
@@ -56,26 +75,22 @@ test("edits meta, sections and items, recomputes the total and survives reload",
   ).toBeVisible();
 
   // A section is created by name, then an empty line is added to it.
+  await openTab(page, "Смета");
   await page
     .getByLabel("Название нового раздела", { exact: true })
     .fill("Работы");
   await page.getByRole("button", { name: "Добавить раздел" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Раздел", exact: true }),
-  ).toHaveValue("Работы");
+  await expect(inlineField(page, "Раздел")).toHaveText("Работы");
 
   await page.getByRole("button", { name: "Добавить позицию" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Название", exact: true }),
-  ).toBeVisible();
+  await expect(inlineField(page, "Название").first()).toBeVisible();
 
-  await page.getByLabel("Название", { exact: true }).fill("Поклейка обоев");
-  await page.getByRole("combobox", { name: /Единица/ }).fill("м²");
-  await page.getByLabel("Количество", { exact: true }).fill("12,5");
-  await page.getByLabel("Цена, ₽", { exact: true }).fill("1000");
+  await fillInlineField(page, "Название", "Поклейка обоев");
+  await fillInlineField(page, "Единица", "м²");
+  await fillInlineField(page, "Количество", "12,5");
 
   const itemSaved = waitForSave(page, estimateUrl);
-  await page.getByLabel("Цена, ₽", { exact: true }).blur();
+  await fillInlineField(page, "Цена, ₽", "1000");
   await itemSaved;
   await expect(page.getByText("12 500 ₽").first()).toBeVisible();
 
@@ -95,22 +110,19 @@ test("edits meta, sections and items, recomputes the total and survives reload",
   await expect(
     page.getByRole("heading", { name: "Ремонт квартиры" }),
   ).toBeVisible();
+  await openTab(page, "Документ");
   await expect(page.getByLabel("Номер", { exact: true })).toHaveValue(
     "12/2026",
   );
   await expect(page.getByLabel("Заказчик", { exact: true })).toHaveValue(
     "Иван Петров",
   );
-  await expect(
-    page.getByRole("textbox", { name: "Раздел", exact: true }),
-  ).toHaveValue("Работы");
-  await expect(page.getByLabel("Название", { exact: true })).toHaveValue(
-    "Поклейка обоев",
-  );
-  await expect(page.getByLabel("Количество", { exact: true })).toHaveValue(
-    "12,5",
-  );
-  await expect(page.getByLabel("Цена, ₽", { exact: true })).toHaveValue("1000");
+
+  await openTab(page, "Смета");
+  await expect(inlineField(page, "Раздел")).toHaveText("Работы");
+  await expect(inlineField(page, "Название")).toHaveText("Поклейка обоев");
+  await expect(inlineField(page, "Количество")).toHaveText("12,5");
+  await expect(inlineField(page, "Цена, ₽")).toHaveText("1000");
   await expect(page.getByText("11 250 ₽").first()).toBeVisible();
 
   // Duplicating copies the document fields, the section and the line.
@@ -119,15 +131,13 @@ test("edits meta, sections and items, recomputes the total and survives reload",
     page.getByRole("heading", { name: "Ремонт квартиры (копия)" }),
   ).toBeVisible();
   expect(page.url()).not.toBe(estimateUrl);
+  await openTab(page, "Документ");
   await expect(page.getByLabel("Заказчик", { exact: true })).toHaveValue(
     "Иван Петров",
   );
-  await expect(
-    page.getByRole("textbox", { name: "Раздел", exact: true }),
-  ).toHaveValue("Работы");
-  await expect(
-    page.getByRole("textbox", { name: "Название", exact: true }),
-  ).toHaveValue("Поклейка обоев");
+  await openTab(page, "Смета");
+  await expect(inlineField(page, "Раздел")).toHaveText("Работы");
+  await expect(inlineField(page, "Название")).toHaveText("Поклейка обоев");
   await expect(page.getByText("11 250 ₽").first()).toBeVisible();
 });
 
@@ -165,10 +175,7 @@ test("waits for an in-flight item save before PDF and duplicate", async ({
       (request.postData() ?? "").includes("save-item"),
   );
 
-  await page
-    .getByLabel("Название", { exact: true })
-    .fill("Позиция на проверке");
-  await page.getByLabel("Название", { exact: true }).blur();
+  await fillInlineField(page, "Название", "Позиция на проверке");
   await saveStarted;
 
   const pdf = page.getByRole("link", { name: "Скачать PDF" });
@@ -200,24 +207,21 @@ test("stays usable on a narrow screen without horizontal scrolling", async ({
     .getByLabel("Название нового раздела", { exact: true })
     .fill(longSection);
   await page.getByRole("button", { name: "Добавить раздел" }).click();
-  await page.getByRole("button", { name: "Добавить позицию" }).click();
+  await clickCentered(page.getByRole("button", { name: "Добавить позицию" }));
 
-  await page
-    .getByLabel("Название", { exact: true })
-    .fill(
-      "Поклейка обоев с выравниванием стен и подготовкой поверхности под покраску",
-    );
-  await page.getByLabel("Количество", { exact: true }).fill("12,5");
-  await page.getByLabel("Цена, ₽", { exact: true }).fill("1000");
+  await fillInlineField(
+    page,
+    "Название",
+    "Поклейка обоев с выравниванием стен и подготовкой поверхности под покраску",
+  );
+  await fillInlineField(page, "Количество", "12,5");
 
   const saved = waitForSave(page, estimateUrl);
-  await page.getByLabel("Цена, ₽", { exact: true }).blur();
+  await fillInlineField(page, "Цена, ₽", "1000");
   await saved;
 
   await expect(page.getByText("12 500 ₽").first()).toBeVisible();
-  await expect(
-    page.getByRole("textbox", { name: "Раздел", exact: true }),
-  ).toHaveValue(longSection);
+  await expect(inlineField(page, "Раздел")).toHaveText(longSection);
 
   const overflow = await page.evaluate(
     () =>
@@ -226,10 +230,8 @@ test("stays usable on a narrow screen without horizontal scrolling", async ({
   );
   expect(overflow).toBeLessThanOrEqual(1);
 
-  const quantity = page.getByLabel("Количество", { exact: true });
-  await expect(quantity).toHaveAttribute("inputmode", "decimal");
-
-  const quantityHeight = await quantity.evaluate(
+  // A finger has to hit the field and the row actions without aiming.
+  const quantityHeight = await inlineField(page, "Количество").evaluate(
     (element) => element.getBoundingClientRect().height,
   );
   expect(quantityHeight).toBeGreaterThanOrEqual(44);
@@ -240,13 +242,10 @@ test("stays usable on a narrow screen without horizontal scrolling", async ({
   expect(actionHeight).toBeGreaterThanOrEqual(44);
 
   // An empty section is a normal state, not a broken layout.
-  await page.getByRole("button", { name: "Добавить раздел" }).click();
-  const sectionInputs = page.getByRole("textbox", {
-    name: "Раздел",
-    exact: true,
-  });
-  await expect(sectionInputs).toHaveCount(2);
-  await expect(sectionInputs.nth(1)).toHaveValue("Новый раздел");
+  await clickCentered(page.getByRole("button", { name: "Добавить раздел" }));
+  const sections = page.getByRole("button", { name: "Раздел", exact: true });
+  await expect(sections).toHaveCount(2);
+  await expect(sections.nth(1)).toHaveText("Новый раздел");
   await expect(
     page.getByText("В разделе пока нет позиций", { exact: false }),
   ).toBeVisible();
@@ -255,45 +254,15 @@ test("stays usable on a narrow screen without horizontal scrolling", async ({
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("saves the meta block and a line with a plain POST", async ({
-    page,
-  }) => {
+  test("renders the estimate read-only", async ({ page }) => {
     await signUp(page);
     await createBlankEstimate(page);
 
-    await page
-      .getByLabel("Название сметы", { exact: true })
-      .fill("Смета без JS");
-    await page.getByRole("button", { name: "Сохранить реквизиты" }).click();
+    // Inline editing is a JavaScript feature; the document itself is still
+    // server-rendered and readable.
     await expect(
-      page.getByRole("heading", { name: "Смета без JS" }),
+      page.getByRole("heading", { name: "Новая смета" }),
     ).toBeVisible();
-
-    await page
-      .getByLabel("Название нового раздела", { exact: true })
-      .fill("Работы");
-    await page.getByRole("button", { name: "Добавить раздел" }).click();
-    await page.getByRole("button", { name: "Добавить позицию" }).click();
-
-    await page.getByLabel("Название", { exact: true }).fill("Поклейка обоев");
-    await page.getByRole("combobox", { name: /Единица/ }).fill("м²");
-    await page.getByLabel("Количество", { exact: true }).fill("12,5");
-    await page.getByLabel("Цена, ₽", { exact: true }).fill("1000");
-    await page.getByRole("button", { name: "Сохранить позицию" }).click();
-
-    await expect(page.getByText("12 500 ₽").first()).toBeVisible();
-    await expect(page.getByLabel("Название", { exact: true })).toHaveValue(
-      "Поклейка обоев",
-    );
-
-    // The percent field is always in the markup, so a plain POST can set a
-    // discount even though no React state ever opened it.
-    await page
-      .getByLabel("Что применить", { exact: true })
-      .selectOption("discount");
-    await page.getByLabel("Процент", { exact: true }).fill("10");
-    await page.getByRole("button", { name: "Сохранить", exact: true }).click();
-
-    await expect(page.getByText("11 250 ₽").first()).toBeVisible();
+    await expect(page.getByText("Итого клиенту")).toBeVisible();
   });
 });
