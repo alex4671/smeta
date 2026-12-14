@@ -6,7 +6,7 @@ export type ErrorDetails = {
   stack?: string;
 };
 
-const FALLBACK = "Произошла непредвиденная ошибка.";
+const FALLBACK = "Что-то пошло не так.";
 
 /**
  * Pure translation from whatever React Router hands an ErrorBoundary into the
