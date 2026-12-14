@@ -14,7 +14,7 @@ import {
 } from "@mantine/core";
 import IconFileText from "@tabler/icons-react/icons/IconFileText";
 import IconSignature from "@tabler/icons-react/icons/IconSignature";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useFetcher } from "react-router";
 
 import {
@@ -65,6 +65,8 @@ type EstimateContractsPanelProps = {
   saving: boolean;
 };
 
+const subscribeHydration = () => () => {};
+
 function statusColor(status: ContractStatus): string {
   if (status === "signed") return "green";
   if (status === "terminated") return "red";
@@ -83,6 +85,11 @@ export function EstimateContractsPanel({
   contracts,
   saving,
 }: EstimateContractsPanelProps) {
+  const hydrated = useSyncExternalStore(
+    subscribeHydration,
+    () => true,
+    () => false,
+  );
   const createFetcher = useFetcher<ContractActionData>();
   const terminateFetcher = useFetcher<ContractActionData>();
   const [terminateId, setTerminateId] = useState<string | null>(null);
@@ -193,6 +200,7 @@ export function EstimateContractsPanel({
                         color="red"
                         size="compact-sm"
                         onClick={() => startTerminate(contract.id)}
+                        disabled={!hydrated}
                       >
                         Расторгнуть
                       </Button>
