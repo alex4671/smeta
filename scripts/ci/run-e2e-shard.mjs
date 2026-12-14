@@ -35,8 +35,12 @@ const timingsArgs = (arg("--timings", "") || "")
   .filter(Boolean);
 const outTimings = arg("--out-timings", "");
 const basePort = Number(arg("--base-port", process.env.E2E_PORT ?? "3100"));
+// One browser plus the SSR server saturates two cores; two browsers on a
+// 2-core runner made correct server actions hit assertion timeouts. Give each
+// worker two cores so the suite stays deterministic.
+const defaultWorkers = Math.max(1, Math.floor(availableParallelism() / 2));
 const workers = Number(
-  arg("--workers", process.env.E2E_WORKERS ?? availableParallelism()),
+  arg("--workers", process.env.E2E_WORKERS ?? defaultWorkers),
 );
 
 const allFiles = discoverTestFiles("e2e");

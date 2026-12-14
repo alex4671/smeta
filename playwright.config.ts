@@ -24,10 +24,11 @@ export default defineConfig({
   outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR ?? "test-results",
   globalTeardown: "./tests/e2e/global-teardown.ts",
   fullyParallel: true,
-  // Match browser workers to the machine's cores unless a shard sets it.
+  // One browser + the SSR server needs about two cores; extra browsers on a
+  // small runner turn correct server actions into assertion timeouts.
   workers: process.env.E2E_WORKERS
     ? Number(process.env.E2E_WORKERS)
-    : availableParallelism(),
+    : Math.max(1, Math.floor(availableParallelism() / 2)),
   // The payment, portal and contract journeys do real server work; under four
   // browsers the slowest one legitimately crosses 30 s without anything hung.
   timeout: 45_000,

@@ -6,7 +6,11 @@
 import { spawn } from "node:child_process";
 
 const CHECKS = [
-  { name: "lint", args: ["run", "--silent", "lint"], budget: 1 },
+  {
+    name: "lint",
+    args: ["lint", "--no-script", "--deny-warnings", "--threads=4", "."],
+    budget: 1,
+  },
   { name: "format", args: ["run", "--silent", "format:check"], budget: 1 },
   { name: "typecheck", args: ["run", "--silent", "typecheck"], budget: 5 },
 ];
