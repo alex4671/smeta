@@ -95,22 +95,30 @@ jobs:
           if [ -n "$candidate" ]; then node_bin="$candidate"; fi
           if [ -z "$node_bin" ]; then echo "Node 24 is not available on this runner" >&2; exit 1; fi
           "$node_bin" scripts/ci/select-tests.mjs --kind unit --base "$SELECTION_BASE" --out selected-unit.json
+      - name: Plan unit shard and restore timings
+        id: plan
+        if: steps.select.outputs.has_files == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node_bin="$(command -v node || true)"
+          candidate="$(ls -d /opt/hostedtoolcache/node/24.*/*/bin/node 2>/dev/null | sort -V | tail -1 || true)"
+          if [ -n "$candidate" ]; then node_bin="$candidate"; fi
+          if [ -z "$node_bin" ]; then echo "Node 24 is not available on this runner" >&2; exit 1; fi
+          "$node_bin" scripts/ci/fetch-timings.mjs --out .ci-timings/timings.json
+          "$node_bin" scripts/ci/plan-shard.mjs --kind unit --shard ${{ matrix.shard }}/3 --selected selected-unit.json --timings scripts/ci/timings/unit.json,.ci-timings/timings.json
       - uses: ./.github/actions/setup
         id: setup
-        if: steps.select.outputs.has_files == 'true'
+        if: steps.plan.outputs.has_files == 'true'
       - name: Check setup budget
         if: steps.setup.outputs.warm == 'true'
         run: node scripts/ci/job-budget.mjs --budget 15
-      - name: Restore timing baseline from main
-        if: steps.select.outputs.has_files == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bun scripts/ci/fetch-timings.mjs --out .ci-timings/timings.json
       - name: Run unit shard
-        if: steps.select.outputs.has_files == 'true'
+        if: steps.plan.outputs.has_files == 'true'
         run: bun scripts/ci/budget.mjs --label unit-${{ matrix.shard }} --budget 30 -- bun scripts/ci/run-unit-shard.mjs --shard=${{ matrix.shard }}/3 --selected=selected-unit.json --timings=scripts/ci/timings/unit.json,.ci-timings/timings.json --out-timings=unit-timings-${{ matrix.shard }}.json
       - name: Upload unit timings
-        if: (github.event_name == 'push' || github.event_name == 'merge_group') && steps.select.outputs.has_files == 'true'
+        if: (github.event_name == 'push' || github.event_name == 'merge_group') && steps.plan.outputs.has_files == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: test-timings-unit-${{ matrix.shard }}
@@ -118,7 +126,7 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
       - name: Enforce job budget
-        if: always() && !cancelled() && (steps.setup.outputs.warm == 'true' || steps.select.outputs.has_files != 'true')
+        if: always() && !cancelled() && (steps.setup.outputs.warm == 'true' || steps.plan.outputs.has_files != 'true')
         run: node scripts/ci/job-budget.mjs --budget 35
 
   e2e:
@@ -146,30 +154,38 @@ jobs:
           if [ -n "$candidate" ]; then node_bin="$candidate"; fi
           if [ -z "$node_bin" ]; then echo "Node 24 is not available on this runner" >&2; exit 1; fi
           "$node_bin" scripts/ci/select-tests.mjs --kind e2e --base "$SELECTION_BASE" --out selected-e2e.json
+      - name: Plan E2E shard and restore timings
+        id: plan
+        if: steps.select.outputs.has_files == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node_bin="$(command -v node || true)"
+          candidate="$(ls -d /opt/hostedtoolcache/node/24.*/*/bin/node 2>/dev/null | sort -V | tail -1 || true)"
+          if [ -n "$candidate" ]; then node_bin="$candidate"; fi
+          if [ -z "$node_bin" ]; then echo "Node 24 is not available on this runner" >&2; exit 1; fi
+          "$node_bin" scripts/ci/fetch-timings.mjs --out .ci-timings/timings.json
+          "$node_bin" scripts/ci/plan-shard.mjs --kind e2e --shard ${{ matrix.shard }}/15 --selected selected-e2e.json --timings scripts/ci/timings/e2e.json,.ci-timings/timings.json
       - uses: ./.github/actions/setup
         id: setup
-        if: steps.select.outputs.has_files == 'true'
+        if: steps.plan.outputs.has_files == 'true'
         with:
           playwright: "true"
           seed: ${{ matrix.shard == 1 && 'playwright' || 'none' }}
       - name: Check setup budget
         if: steps.setup.outputs.warm == 'true'
         run: node scripts/ci/job-budget.mjs --budget 15
-      - name: Restore timing baseline from main
-        if: steps.select.outputs.has_files == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bun scripts/ci/fetch-timings.mjs --out .ci-timings/timings.json
       - name: Build production bundle for shard
-        if: steps.select.outputs.has_files == 'true'
+        if: steps.plan.outputs.has_files == 'true'
         run: bun scripts/ci/budget.mjs --label e2e-build --budget 35 -- bun run build
       - name: Run E2E shard
-        if: steps.select.outputs.has_files == 'true'
+        if: steps.plan.outputs.has_files == 'true'
         env:
           SKIP_E2E_BUILD: "1"
         run: bun scripts/ci/budget.mjs --label e2e-${{ matrix.shard }} --budget 30 -- bun scripts/ci/run-e2e-shard.mjs --shard=${{ matrix.shard }}/15 --selected=selected-e2e.json --timings=scripts/ci/timings/e2e.json,.ci-timings/timings.json --out-timings=e2e-timings-${{ matrix.shard }}.json
       - name: Upload E2E timings
-        if: (github.event_name == 'push' || github.event_name == 'merge_group') && steps.select.outputs.has_files == 'true'
+        if: (github.event_name == 'push' || github.event_name == 'merge_group') && steps.plan.outputs.has_files == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: test-timings-e2e-${{ matrix.shard }}
@@ -177,7 +193,7 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
       - name: Upload E2E failure artifacts
-        if: failure()
+        if: failure() && steps.plan.outputs.has_files == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: playwright-artifacts-${{ matrix.shard }}
@@ -187,5 +203,5 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
       - name: Enforce job budget
-        if: always() && !cancelled() && (steps.setup.outputs.warm == 'true' || steps.select.outputs.has_files != 'true')
+        if: always() && !cancelled() && (steps.setup.outputs.warm == 'true' || steps.plan.outputs.has_files != 'true')
         run: node scripts/ci/job-budget.mjs --budget 35
