@@ -1,5 +1,5 @@
 name: Setup Bun + cached dependencies
-description: Checkout is done by the caller; this pins Bun, restores node_modules and optionally Playwright browsers.
+description: Checkout is done by the caller; this pins Bun, restores caches and optionally installs Chromium.
 
 inputs:
   playwright:
@@ -7,11 +7,17 @@ inputs:
     required: false
     default: "false"
 
+outputs:
+  warm:
+    description: True when every cache this job needs was an exact hit
+    value: ${{ steps.cache-state.outputs.warm }}
+
 runs:
   using: composite
   steps:
-    - name: Cache pinned Bun
-      uses: actions/cache@v6
+    - name: Restore pinned Bun
+      id: bun-cache
+      uses: actions/cache/restore@v6
       with:
         path: |
           ~/.bun/bin
@@ -24,14 +30,23 @@ runs:
       shell: bash
       run: bash scripts/ci/install-bun.sh
 
+    - name: Save pinned Bun
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.bun-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          ~/.bun/bin
+          ~/.bun/installed
+        key: bun-${{ runner.os }}-${{ hashFiles('.bun-version') }}
+
     - name: Set up Node runtime
       uses: actions/setup-node@v7
       with:
         node-version: 24
 
-    - name: Cache node_modules
+    - name: Restore node_modules
       id: node-modules
-      uses: actions/cache@v6
+      uses: actions/cache/restore@v6
       with:
         path: node_modules
         key: node-modules-${{ runner.os }}-${{ hashFiles('bun.lock', 'package.json', '.bun-version') }}
@@ -42,10 +57,17 @@ runs:
       shell: bash
       run: bun install --frozen-lockfile --prefer-offline --no-progress
 
-    - name: Cache Playwright browser
+    - name: Save node_modules on main
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.node-modules.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: node_modules
+        key: node-modules-${{ runner.os }}-${{ hashFiles('bun.lock', 'package.json', '.bun-version') }}
+
+    - name: Restore Playwright browser
       if: inputs.playwright == 'true'
       id: playwright
-      uses: actions/cache@v6
+      uses: actions/cache/restore@v6
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
@@ -61,3 +83,26 @@ runs:
       if: inputs.playwright == 'true' && steps.playwright.outputs.cache-hit == 'true'
       shell: bash
       run: bun x playwright install chromium
+
+    - name: Save Playwright browser on main
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.playwright == 'true' && steps.playwright.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+    - name: Record cache state
+      id: cache-state
+      shell: bash
+      env:
+        BUN_HIT: ${{ steps.bun-cache.outputs.cache-hit }}
+        MODULES_HIT: ${{ steps.node-modules.outputs.cache-hit }}
+        PLAYWRIGHT_HIT: ${{ steps.playwright.outputs.cache-hit }}
+        NEED_PLAYWRIGHT: ${{ inputs.playwright }}
+      run: |
+        if [ "$BUN_HIT" = "true" ] && [ "$MODULES_HIT" = "true" ] && { [ "$NEED_PLAYWRIGHT" != "true" ] || [ "$PLAYWRIGHT_HIT" = "true" ]; }; then
+          echo "warm=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "warm=false" >> "$GITHUB_OUTPUT"
+          echo "Cache warm-up run: setup/job budgets are recorded but skipped until main seeds the caches." >> "$GITHUB_STEP_SUMMARY"
+        fi

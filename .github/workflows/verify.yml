@@ -35,12 +35,14 @@ jobs:
           filter: blob:none
           fetch-depth: 0
       - uses: ./.github/actions/setup
+        id: setup
       - name: Check setup budget
+        if: steps.setup.outputs.warm == 'true'
         run: node scripts/ci/job-budget.mjs --budget 15
       - name: Run lint, format and typecheck together
         run: bun scripts/ci/run-fast-checks.mjs
       - name: Enforce job budget
-        if: always() && !cancelled()
+        if: always() && !cancelled() && steps.setup.outputs.warm == 'true'
         run: node scripts/ci/job-budget.mjs --budget 35
 
   build:
@@ -56,22 +58,24 @@ jobs:
           filter: blob:none
           fetch-depth: 0
       - uses: ./.github/actions/setup
+        id: setup
       - name: Check setup budget
+        if: steps.setup.outputs.warm == 'true'
         run: node scripts/ci/job-budget.mjs --budget 15
       - name: Build production bundle
         run: bun scripts/ci/budget.mjs --label build --budget 35 -- bun run build
       - name: Enforce job budget
-        if: always() && !cancelled()
+        if: always() && !cancelled() && steps.setup.outputs.warm == 'true'
         run: node scripts/ci/job-budget.mjs --budget 35
 
   unit:
-    name: Unit (${{ matrix.shard }}/2)
+    name: Unit (${{ matrix.shard }}/3)
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 3
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - name: Start job timer
         shell: bash
@@ -81,7 +85,9 @@ jobs:
           filter: blob:none
           fetch-depth: 0
       - uses: ./.github/actions/setup
+        id: setup
       - name: Check setup budget
+        if: steps.setup.outputs.warm == 'true'
         run: node scripts/ci/job-budget.mjs --budget 15
       - name: Select reachable unit tests
         id: select
@@ -93,7 +99,7 @@ jobs:
         run: bun scripts/ci/fetch-timings.mjs --out .ci-timings/timings.json
       - name: Run unit shard
         if: steps.select.outputs.has_files == 'true'
-        run: bun scripts/ci/budget.mjs --label unit-${{ matrix.shard }} --budget 30 -- bun scripts/ci/run-unit-shard.mjs --shard=${{ matrix.shard }}/2 --selected=selected-unit.json --timings=scripts/ci/timings/unit.json,.ci-timings/timings.json --out-timings=unit-timings-${{ matrix.shard }}.json
+        run: bun scripts/ci/budget.mjs --label unit-${{ matrix.shard }} --budget 30 -- bun scripts/ci/run-unit-shard.mjs --shard=${{ matrix.shard }}/3 --selected=selected-unit.json --timings=scripts/ci/timings/unit.json,.ci-timings/timings.json --out-timings=unit-timings-${{ matrix.shard }}.json
       - name: Upload unit timings
         if: (github.event_name == 'push' || github.event_name == 'merge_group') && steps.select.outputs.has_files == 'true'
         uses: actions/upload-artifact@v7
@@ -103,17 +109,17 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
       - name: Enforce job budget
-        if: always() && !cancelled()
+        if: always() && !cancelled() && steps.setup.outputs.warm == 'true'
         run: node scripts/ci/job-budget.mjs --budget 35
 
   e2e:
-    name: E2E (${{ matrix.shard }}/16)
+    name: E2E (${{ matrix.shard }}/15)
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 4
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     steps:
       - name: Start job timer
         shell: bash
@@ -123,9 +129,11 @@ jobs:
           filter: blob:none
           fetch-depth: 0
       - uses: ./.github/actions/setup
+        id: setup
         with:
           playwright: "true"
       - name: Check setup budget
+        if: steps.setup.outputs.warm == 'true'
         run: node scripts/ci/job-budget.mjs --budget 15
       - name: Select reachable E2E tests
         id: select
@@ -142,7 +150,7 @@ jobs:
         if: steps.select.outputs.has_files == 'true'
         env:
           SKIP_E2E_BUILD: "1"
-        run: bun scripts/ci/budget.mjs --label e2e-${{ matrix.shard }} --budget 30 -- bun scripts/ci/run-e2e-shard.mjs --shard=${{ matrix.shard }}/16 --selected=selected-e2e.json --timings=scripts/ci/timings/e2e.json,.ci-timings/timings.json --out-timings=e2e-timings-${{ matrix.shard }}.json
+        run: bun scripts/ci/budget.mjs --label e2e-${{ matrix.shard }} --budget 30 -- bun scripts/ci/run-e2e-shard.mjs --shard=${{ matrix.shard }}/15 --selected=selected-e2e.json --timings=scripts/ci/timings/e2e.json,.ci-timings/timings.json --out-timings=e2e-timings-${{ matrix.shard }}.json
       - name: Upload E2E timings
         if: (github.event_name == 'push' || github.event_name == 'merge_group') && steps.select.outputs.has_files == 'true'
         uses: actions/upload-artifact@v7
@@ -162,5 +170,5 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
       - name: Enforce job budget
-        if: always() && !cancelled()
+        if: always() && !cancelled() && steps.setup.outputs.warm == 'true'
         run: node scripts/ci/job-budget.mjs --budget 35
