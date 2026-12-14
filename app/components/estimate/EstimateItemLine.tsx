@@ -139,8 +139,14 @@ export function EstimateItemLine({
   const fetcher = useFetcher<EditorActionData>();
   const rowAction = useFetcher<EditorActionData>();
   const attachAction = useFetcher<EditorActionData>();
-  const autosave = useAutosave(fetcher);
-  const { formRef, markDirty, schedule } = autosave;
+  const {
+    dirtyRef: autosaveDirtyRef,
+    formRef,
+    markDirty,
+    saving: autosaveSaving,
+    schedule,
+    submitNow: autosaveSubmitNow,
+  } = useAutosave(fetcher);
   const { reportNumbers } = useDraftActions();
   const undoRestore = useUndoRestore();
   const [draft, setDraft] = useState<ItemDraft>(() => draftFromLine(item));
@@ -232,7 +238,7 @@ export function EstimateItemLine({
   };
 
   const commit = () => {
-    if (autosave.dirtyRef.current) autosave.submitNow();
+    if (autosaveDirtyRef.current) autosaveSubmitNow();
   };
 
   // Once the restored values are painted, update the totals and save them
@@ -282,8 +288,8 @@ export function EstimateItemLine({
       };
 
       setDraft(next);
-      autosave.markDirty();
-      autosave.schedule();
+      markDirty();
+      schedule();
       publish(next);
       return;
     }
@@ -292,8 +298,8 @@ export function EstimateItemLine({
   };
 
   const changeVisibility = () => {
-    autosave.markDirty();
-    autosave.schedule();
+    markDirty();
+    schedule();
     publish(draft);
   };
 
@@ -355,14 +361,14 @@ export function EstimateItemLine({
       </Group>
 
       <form
-        ref={autosave.formRef}
+        ref={formRef}
         className="estimate-line-form"
         method="post"
         action={action}
         data-draft-key={"item:" + item.id}
         onSubmit={(event) => {
           event.preventDefault();
-          autosave.submitNow();
+          autosaveSubmitNow();
         }}
       >
         <input type="hidden" name="intent" value="save-item" />
@@ -461,8 +467,8 @@ export function EstimateItemLine({
                         ]}
                         defaultValue={item.variantGroup ?? ""}
                         onChange={() => {
-                          autosave.markDirty();
-                          autosave.schedule();
+                          markDirty();
+                          schedule();
                         }}
                         onBlur={commit}
                       />
@@ -482,7 +488,7 @@ export function EstimateItemLine({
                       </>
                     ) : null}
 
-                    <SaveStatus saving={autosave.saving} error={error} />
+                    <SaveStatus saving={autosaveSaving} error={error} />
                   </Stack>
                 </div>
               </details>

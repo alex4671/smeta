@@ -144,9 +144,7 @@ export async function action({ request }: Route.ActionArgs) {
   const regionCode = findRegion(formText(formData, "region"))?.code ?? null;
   const session = await optionalSession(request);
 
-  let input: Awaited<ReturnType<typeof parseAuditUpload>> | null = null;
-  let failure: string | null = null;
-  let lineErrors: Array<{ rowNumber: number; message: string }> | undefined;
+  let input: Awaited<ReturnType<typeof parseAuditUpload>> | null;
 
   if (intent === "text") {
     const text = formText(formData, "text");
@@ -226,10 +224,8 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   if (!input.ok) {
-    failure = input.error;
-    lineErrors = input.lineErrors;
     return data<AuditCreateData>(
-      { error: failure, lineErrors, title },
+      { error: input.error, lineErrors: input.lineErrors, title },
       { status: 400 },
     );
   }

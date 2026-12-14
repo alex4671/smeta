@@ -188,7 +188,6 @@ export function computeEstimateMargin(
     materialLines.map((line) => [line.itemId, line] as const),
   );
   const actualByLine = new Map<string | null, bigint>();
-  let unassigned = 0n;
 
   for (const actual of actuals) {
     assertNonNegativeInteger(actual.amountMinor, "Material actual");
@@ -204,7 +203,7 @@ export function computeEstimateMargin(
     );
   }
 
-  unassigned = actualByLine.get(null) ?? 0n;
+  const unassigned = actualByLine.get(null) ?? 0n;
 
   let materialPlan = 0n;
   let factCost = 0n;

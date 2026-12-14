@@ -19,13 +19,19 @@
   },
   "categories": {
     "correctness": "error",
-    "suspicious": "warn"
+    "suspicious": "error",
+    "nursery": "error"
   },
   "rules": {
     "react/react-in-jsx-scope": "off",
     "react/jsx-filename-extension": "off",
     "unicorn/filename-case": "off",
-    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
+    "import/no-unassigned-import": [
+      "error",
+      {
+        "allow": ["**/*.css"]
+      }
+    ],
     "no-restricted-imports": [
       "error",
       {
@@ -42,7 +48,8 @@
     {
       "files": ["tests/**/*.ts"],
       "rules": {
-        "import/no-named-as-default-member": "off"
+        "import/no-named-as-default-member": "off",
+        "eslint/no-useless-assignment": "off"
       }
     },
     {

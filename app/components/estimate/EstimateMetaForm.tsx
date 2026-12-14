@@ -70,7 +70,14 @@ export function EstimateMetaForm({
   const fetcher = useFetcher<EditorActionData>();
   const clientFetcher = useFetcher<EditorActionData>();
   const objectFetcher = useFetcher<EditorActionData>();
-  const autosave = useAutosave(fetcher);
+  const {
+    dirtyRef: autosaveDirtyRef,
+    formRef: autosaveFormRef,
+    markDirty: autosaveMarkDirty,
+    saving: autosaveSaving,
+    schedule: autosaveSchedule,
+    submitNow: autosaveSubmitNow,
+  } = useAutosave(fetcher);
   const error = fetcher.data?.error;
   const linkKey =
     (estimate.clientId ?? "none") + "-" + (estimate.objectId ?? "none");
@@ -84,11 +91,11 @@ export function EstimateMetaForm({
   }
 
   const change = () => {
-    autosave.markDirty();
-    autosave.schedule();
+    autosaveMarkDirty();
+    autosaveSchedule();
   };
   const blur = () => {
-    if (autosave.dirtyRef.current) autosave.submitNow();
+    if (autosaveDirtyRef.current) autosaveSubmitNow();
   };
 
   return (
@@ -117,13 +124,13 @@ export function EstimateMetaForm({
 
         <form
           key={linkKey}
-          ref={autosave.formRef}
+          ref={autosaveFormRef}
           method="post"
           action={action}
           data-draft-key="meta"
           onSubmit={(event) => {
             event.preventDefault();
-            autosave.submitNow();
+            autosaveSubmitNow();
           }}
         >
           <Stack gap="md">
@@ -277,7 +284,7 @@ export function EstimateMetaForm({
               <Button type="submit" variant="default" className="no-js-only">
                 Сохранить реквизиты
               </Button>
-              <SaveStatus saving={autosave.saving} error={error} />
+              <SaveStatus saving={autosaveSaving} error={error} />
             </Stack>
           </Stack>
         </form>

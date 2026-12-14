@@ -147,7 +147,14 @@ export function EstimateItemRow({
   const fetcher = useFetcher<EditorActionData>();
   const rowAction = useFetcher<EditorActionData>();
   const attachAction = useFetcher<EditorActionData>();
-  const autosave = useAutosave(fetcher);
+  const {
+    dirtyRef: autosaveDirtyRef,
+    formRef: autosaveFormRef,
+    markDirty: autosaveMarkDirty,
+    saving: autosaveSaving,
+    schedule: autosaveSchedule,
+    submitNow: autosaveSubmitNow,
+  } = useAutosave(fetcher);
   const error = fetcher.data?.error;
   const isMaterial = item.kind === "material";
   const attached = isMaterial && item.attached;
@@ -157,7 +164,7 @@ export function EstimateItemRow({
   );
 
   const reportNumbers = () => {
-    const form = autosave.formRef.current;
+    const form = autosaveFormRef.current;
     if (!form) return;
 
     const data = new FormData(form);
@@ -193,8 +200,8 @@ export function EstimateItemRow({
   };
 
   const change = () => {
-    autosave.markDirty();
-    autosave.schedule();
+    autosaveMarkDirty();
+    autosaveSchedule();
     reportNumbers();
   };
 
@@ -204,7 +211,7 @@ export function EstimateItemRow({
    * and a price that have already been typed in stay exactly as they are.
    */
   const fillFromHistory = () => {
-    const form = autosave.formRef.current;
+    const form = autosaveFormRef.current;
     if (!form) return false;
 
     const nameField = form.elements.namedItem("name");
@@ -253,7 +260,7 @@ export function EstimateItemRow({
    * input are used, so the stored thousandths never go through a float.
    */
   const bumpQuantity = (mode: "one" | "double") => {
-    const form = autosave.formRef.current;
+    const form = autosaveFormRef.current;
     if (!form) return;
 
     const input = form.elements.namedItem("quantity");
@@ -270,7 +277,7 @@ export function EstimateItemRow({
   };
 
   const blur = () => {
-    if (autosave.dirtyRef.current) autosave.submitNow();
+    if (autosaveDirtyRef.current) autosaveSubmitNow();
   };
 
   const actionButton = (
@@ -356,13 +363,13 @@ export function EstimateItemRow({
         </Group>
 
         <form
-          ref={autosave.formRef}
+          ref={autosaveFormRef}
           method="post"
           action={action}
           data-draft-key={"item:" + item.id}
           onSubmit={(event) => {
             event.preventDefault();
-            autosave.submitNow();
+            autosaveSubmitNow();
           }}
         >
           <input type="hidden" name="intent" value="save-item" />
@@ -528,7 +535,7 @@ export function EstimateItemRow({
             <Button type="submit" variant="default" className="no-js-only">
               Сохранить позицию
             </Button>
-            <SaveStatus saving={autosave.saving} error={error} />
+            <SaveStatus saving={autosaveSaving} error={error} />
           </Stack>
         </form>
 

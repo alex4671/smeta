@@ -119,7 +119,7 @@ export function Notification({
       dismiss(id);
       activeId.current = null;
     }
-  });
+  }, [state.pathname, pathname]);
 
   useEffect(() => {
     // `resetKey` is a trigger, not an input: the same text can be a fresh

@@ -32,7 +32,14 @@ export function AdjustmentPanel({
   basisPoints: initialBasisPoints,
 }: AdjustmentPanelProps) {
   const fetcher = useFetcher<EditorActionData>();
-  const autosave = useAutosave(fetcher);
+  const {
+    dirtyRef: autosaveDirtyRef,
+    formRef: autosaveFormRef,
+    markDirty: autosaveMarkDirty,
+    saving: autosaveSaving,
+    schedule: autosaveSchedule,
+    submitNow: autosaveSubmitNow,
+  } = useAutosave(fetcher);
   const { reportAdjustment } = useDraftActions();
   const [kind, setKind] = useState<AdjustmentKind>(initialKind);
   const [percent, setPercent] = useState(
@@ -41,8 +48,8 @@ export function AdjustmentPanel({
   const error = fetcher.data?.error;
 
   const schedule = () => {
-    autosave.markDirty();
-    autosave.schedule();
+    autosaveMarkDirty();
+    autosaveSchedule();
   };
 
   const changeKind = (value: string) => {
@@ -67,7 +74,7 @@ export function AdjustmentPanel({
   };
 
   const blur = () => {
-    if (autosave.dirtyRef.current) autosave.submitNow();
+    if (autosaveDirtyRef.current) autosaveSubmitNow();
   };
 
   return (
@@ -96,13 +103,13 @@ export function AdjustmentPanel({
         ) : null}
 
         <form
-          ref={autosave.formRef}
+          ref={autosaveFormRef}
           method="post"
           action={action}
           data-draft-key="adjustment"
           onSubmit={(event) => {
             event.preventDefault();
-            autosave.submitNow();
+            autosaveSubmitNow();
           }}
         >
           <input type="hidden" name="intent" value="set-adjustment" />
@@ -134,7 +141,7 @@ export function AdjustmentPanel({
               Сохранить
             </Button>
           </Group>
-          <SaveStatus saving={autosave.saving} error={error} />
+          <SaveStatus saving={autosaveSaving} error={error} />
         </form>
       </Stack>
     </Paper>

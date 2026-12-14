@@ -71,15 +71,22 @@ export function EstimateSectionCard({
   const fetcher = useFetcher<EditorActionData>();
   const sectionAction = useFetcher<EditorActionData>();
   const addItemAction = useFetcher<EditorActionData>();
-  const autosave = useAutosave(fetcher);
+  const {
+    dirtyRef: autosaveDirtyRef,
+    formRef: autosaveFormRef,
+    markDirty: autosaveMarkDirty,
+    saving: autosaveSaving,
+    schedule: autosaveSchedule,
+    submitNow: autosaveSubmitNow,
+  } = useAutosave(fetcher);
   const error = fetcher.data?.error;
 
   const change = () => {
-    autosave.markDirty();
-    autosave.schedule();
+    autosaveMarkDirty();
+    autosaveSchedule();
   };
   const blur = () => {
-    if (autosave.dirtyRef.current) autosave.submitNow();
+    if (autosaveDirtyRef.current) autosaveSubmitNow();
   };
 
   const actionButton = (
@@ -114,12 +121,12 @@ export function EstimateSectionCard({
         <Stack gap={4}>
           <Group justify="space-between" align="flex-end" gap="sm" wrap="wrap">
             <form
-              ref={autosave.formRef}
+              ref={autosaveFormRef}
               method="post"
               action={action}
               onSubmit={(event) => {
                 event.preventDefault();
-                autosave.submitNow();
+                autosaveSubmitNow();
               }}
               style={{ flex: 1, minWidth: 0 }}
             >
@@ -168,7 +175,7 @@ export function EstimateSectionCard({
               </Group>
             </Group>
           </Group>
-          <SaveStatus saving={autosave.saving} error={error} />
+          <SaveStatus saving={autosaveSaving} error={error} />
         </Stack>
 
         {error ? (

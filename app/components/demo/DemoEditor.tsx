@@ -428,7 +428,7 @@ export function DemoEditor({
                 ) : (
                   <Stack gap="sm">
                     {section.items.map((item, itemIndex) => {
-                      let lineLabel = "—";
+                      let lineLabel: string;
 
                       try {
                         lineLabel = formatRub(

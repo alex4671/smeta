@@ -50,7 +50,14 @@ export function EstimateSectionBlock({
   const renameFetcher = useFetcher<EditorActionData>();
   const sectionFetcher = useFetcher<EditorActionData>();
   const addItemFetcher = useFetcher<EditorActionData>();
-  const rename = useAutosave(renameFetcher);
+  const {
+    dirtyRef: renameDirtyRef,
+    formRef: renameFormRef,
+    markDirty: renameMarkDirty,
+    saving: renameSaving,
+    schedule: renameSchedule,
+    submitNow: renameSubmitNow,
+  } = useAutosave(renameFetcher);
   const [title, setTitle] = useState(section.title);
 
   const sectionAction = (
@@ -96,12 +103,12 @@ export function EstimateSectionBlock({
         }}
       >
         <form
-          ref={rename.formRef}
+          ref={renameFormRef}
           method="post"
           action={action}
           onSubmit={(event) => {
             event.preventDefault();
-            rename.submitNow();
+            renameSubmitNow();
           }}
           style={{ flex: "1 1 200px", minWidth: 0 }}
         >
@@ -115,20 +122,20 @@ export function EstimateSectionBlock({
             placeholder="Без названия"
             onChange={(value) => {
               setTitle(value);
-              rename.markDirty();
-              rename.schedule();
+              renameMarkDirty();
+              renameSchedule();
             }}
             onCommit={() => {
-              if (rename.dirtyRef.current) rename.submitNow();
+              if (renameDirtyRef.current) renameSubmitNow();
             }}
           />
         </form>
 
         <Group gap="xs" wrap="wrap" align="center">
           <SectionTotal index={sectionIndex} prefix />
-          {rename.saving || renameFetcher.data?.error ? (
+          {renameSaving || renameFetcher.data?.error ? (
             <SaveStatus
-              saving={rename.saving}
+              saving={renameSaving}
               error={renameFetcher.data?.error}
             />
           ) : null}
