@@ -225,14 +225,15 @@ html.js .no-js-only {
   min-height: 0;
 }
 
-/* The editor's phone summary. It is fixed only on narrow screens; the shell
-   reserves the same height at the bottom so the last input can always scroll
-   clear of the bar instead of hiding under it. */
+/* The editor's narrow-screen summary. It is fixed up to 62em, where the
+   sidebar moves above the estimate; the shell reserves the same height at the
+   bottom so the last input can always scroll clear of the bar instead of
+   hiding under it. */
 .estimate-sticky-summary {
   display: none;
 }
 
-@media (max-width: 47.99em) {
+@media (max-width: 61.99em) {
   .estimate-editor-shell {
     /* Mantine's py prop sets the inline padding; the phone bar needs the
        shell to reserve its own height at the bottom. */
@@ -347,7 +348,8 @@ html.js .no-js-only {
   transform: translateX(-50%);
 }
 
-@media (max-width: 47.99em) {
+/* The note floats above the page, so it clears the bar that is fixed there. */
+@media (max-width: 61.99em) {
   .estimate-saving-note {
     bottom: calc(112px + env(safe-area-inset-bottom));
   }

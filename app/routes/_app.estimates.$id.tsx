@@ -2368,19 +2368,6 @@ function resolveEditorTab(
   return entry.key;
 }
 
-/**
- * Jump to the share block after a tab switch. The panel mounts on the next
- * render, so the lookup waits for the commit; the server render has no
- * document to scroll.
- */
-function scrollToShareLink() {
-  if (typeof document === "undefined") return;
-
-  requestAnimationFrame(() => {
-    document.getElementById("share-link")?.scrollIntoView({ block: "start" });
-  });
-}
-
 function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
   const {
     canViewMoney,
@@ -2598,7 +2585,18 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
               alignItems: "start",
             }}
           >
-            <Box style={wide ? { position: "sticky", top: 16 } : undefined}>
+            <Box
+              style={
+                wide
+                  ? {
+                      position: "sticky",
+                      top: 16,
+                      maxHeight: "calc(100dvh - 32px)",
+                      overflowY: "auto",
+                    }
+                  : undefined
+              }
+            >
               <Paper withBorder p="sm" radius="md">
                 <Stack gap="sm">
                   <Stack gap={4}>
@@ -2794,11 +2792,6 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                   component={Link}
                   to={{ search: "?tab=estimate", hash: "#share-link" }}
                   size="xs"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    selectTab("estimate");
-                    scrollToShareLink();
-                  }}
                 >
                   Отправить заказчику
                 </Anchor>

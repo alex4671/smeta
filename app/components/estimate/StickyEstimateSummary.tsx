@@ -2,11 +2,13 @@ import { Button, Group, Paper, Stack, Text } from "@mantine/core";
 import { useEffect, useState } from "react";
 
 /**
- * The phone-only bottom bar: total, share action and the PDF download.
+ * The narrow-viewport bottom bar: total, share action and the PDF download.
+ * It covers phones and tablets up to 62em, where the sidebar sits above the
+ * estimate instead of beside it.
  *
- * The markup exists only on a narrow viewport. Rendering it on desktop and
- * hiding it with CSS would leave a second "Итого" in the DOM, which makes
- * every plain text assertion see two totals.
+ * The markup exists only on those widths. Rendering it on desktop and hiding
+ * it with CSS would leave a second "Итого" in the DOM, which makes every plain
+ * text assertion see two totals.
  */
 export function StickyEstimateSummary({
   totalLabel,
@@ -20,7 +22,7 @@ export function StickyEstimateSummary({
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    const query = window.matchMedia("(max-width: 47.99em)");
+    const query = window.matchMedia("(max-width: 61.99em)");
     const update = () => setShow(query.matches);
 
     update();
