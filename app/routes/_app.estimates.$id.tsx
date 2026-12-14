@@ -2411,13 +2411,20 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
   const tab = resolveEditorTab(searchParams.get("tab"), canViewMoney);
   // The default tab keeps a clean address, so the bare editor URL keeps
   // matching the "one estimate" pattern the app links with everywhere.
+  // The loaders read neither the tab nor anything it changes, and React Router
+  // commits a navigation's URL and re-renders only after the matched loaders
+  // answer. Re-running them for a tab switch left the click with no visible
+  // effect for a whole server round-trip: the address bar stayed bare, the
+  // active tab and the panel stayed on the old tab. Skipping the revalidation
+  // makes the switch commit immediately; the URL stays the single source of
+  // truth.
   const selectTab = (next: EditorTab) => {
     const params = new URLSearchParams(searchParams);
 
     if (next === "estimate") params.delete("tab");
     else params.set("tab", next);
 
-    setSearchParams(params, { replace: true });
+    setSearchParams(params, { replace: true, defaultShouldRevalidate: false });
   };
   const wide = useMediaQuery("(min-width: 62em)");
 
@@ -2784,6 +2791,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                 <Anchor
                   component={Link}
                   to={{ search: "?tab=document" }}
+                  defaultShouldRevalidate={false}
                   size="xs"
                 >
                   Реквизиты
@@ -2791,6 +2799,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                 <Anchor
                   component={Link}
                   to={{ search: "?tab=estimate", hash: "#share-link" }}
+                  defaultShouldRevalidate={false}
                   size="xs"
                 >
                   Отправить заказчику

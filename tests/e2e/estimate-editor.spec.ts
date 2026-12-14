@@ -134,6 +134,44 @@ test("edits meta, sections and items, recomputes the total and survives reload",
   await expect(page.getByText("11 250 ₽").first()).toBeVisible();
 });
 
+test("переключает раздел сметы через адрес и переживает перезагрузку", async ({
+  page,
+}) => {
+  await signUp(page);
+  await createBlankEstimate(page);
+  await page.waitForLoadState("networkidle");
+
+  // A tab is view state the address bar owns: the click has to reach the URL
+  // and swap the panel without asking the server for the estimate again.
+  // React Router commits a navigation only after the matched loaders answer,
+  // so a round-trip leaves the click with no visible effect until it lands.
+  const dataRequests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes(".data")) dataRequests.push(request.url());
+  });
+
+  await openTab(page, "Деньги");
+  await expect(page).toHaveURL(/\/estimates\/[0-9a-f-]{36}\?tab=money$/);
+  await expect(page.locator(".estimate-tab[data-active]")).toHaveText("Деньги");
+  await expect(page.getByTestId("payments-panel")).toBeVisible();
+  await expect(page.locator("#share-link")).toHaveCount(0);
+
+  // A reload reads the tab back from the address bar.
+  await page.reload();
+  await expect(page.locator(".estimate-tab[data-active]")).toHaveText("Деньги");
+  await expect(page.getByTestId("payments-panel")).toBeVisible();
+  await expect(page.locator("#share-link")).toHaveCount(0);
+
+  // The default tab keeps a clean address and brings its own panel back.
+  await openTab(page, "Смета");
+  await expect(page).not.toHaveURL(/tab=/);
+  await expect(page.locator(".estimate-tab[data-active]")).toHaveText("Смета");
+  await expect(page.locator("#share-link")).toBeVisible();
+  await expect(page.getByTestId("payments-panel")).toHaveCount(0);
+
+  expect(dataRequests).toEqual([]);
+});
+
 test("waits for an in-flight item save before PDF and duplicate", async ({
   page,
 }) => {
