@@ -16,7 +16,6 @@ import {
 import { useMediaQuery } from "@mantine/hooks";
 import IconDots from "@tabler/icons-react/icons/IconDots";
 import { randomUUID } from "node:crypto";
-import { useState } from "react";
 import {
   data,
   Form,
@@ -24,6 +23,7 @@ import {
   redirect,
   useFetchers,
   useNavigation,
+  useSearchParams,
 } from "react-router";
 import { z } from "zod";
 
@@ -2348,6 +2348,24 @@ const EDITOR_TABS = [
 
 type EditorTab = (typeof EDITOR_TABS)[number]["key"];
 
+/**
+ * The tab is state the address bar owns: a reload, a link from a sibling
+ * screen and the back button all have to land on the same block. Anything
+ * unknown — or money for a role that may not see it — falls back to the
+ * estimate itself.
+ */
+function resolveEditorTab(
+  value: string | null,
+  canViewMoney: boolean,
+): EditorTab {
+  const entry = EDITOR_TABS.find((candidate) => candidate.key === value);
+
+  if (!entry) return "estimate";
+  if (entry.key === "money" && !canViewMoney) return "estimate";
+
+  return entry.key;
+}
+
 function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
   const {
     canViewMoney,
@@ -2386,7 +2404,18 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
   const fetchers = useFetchers();
   const actionPath = "/estimates/" + estimate.id;
   const pdfHref = actionPath + "/pdf";
-  const [tab, setTab] = useState<EditorTab>("estimate");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = resolveEditorTab(searchParams.get("tab"), canViewMoney);
+  // The default tab keeps a clean address, so the bare editor URL keeps
+  // matching the "one estimate" pattern the app links with everywhere.
+  const selectTab = (next: EditorTab) => {
+    const params = new URLSearchParams(searchParams);
+
+    if (next === "estimate") params.delete("tab");
+    else params.set("tab", next);
+
+    setSearchParams(params, { replace: true });
+  };
   const wide = useMediaQuery("(min-width: 62em)");
 
   // A blur save and the next click are separate requests. Reading the estimate
@@ -2685,7 +2714,7 @@ function EstimateEditorBody({ loaderData, actionData }: Route.ComponentProps) {
                         key={entry.key}
                         className="estimate-tab"
                         data-active={tab === entry.key || undefined}
-                        onClick={() => setTab(entry.key)}
+                        onClick={() => selectTab(entry.key)}
                         aria-current={tab === entry.key ? "page" : undefined}
                       >
                         {entry.label}
