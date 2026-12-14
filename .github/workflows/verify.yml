@@ -36,6 +36,8 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup
         id: setup
+        with:
+          seed: base
       - name: Check setup budget
         if: steps.setup.outputs.warm == 'true'
         run: node scripts/ci/job-budget.mjs --budget 15
@@ -132,6 +134,7 @@ jobs:
         id: setup
         with:
           playwright: "true"
+          seed: ${{ matrix.shard == 1 && 'playwright' || 'none' }}
       - name: Check setup budget
         if: steps.setup.outputs.warm == 'true'
         run: node scripts/ci/job-budget.mjs --budget 15

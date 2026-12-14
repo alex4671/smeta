@@ -6,6 +6,10 @@ inputs:
     description: Install/cache Chromium for E2E jobs
     required: false
     default: "false"
+  seed:
+    description: "base saves Bun + node_modules on main; playwright saves Chromium on main; none only restores"
+    required: false
+    default: "none"
 
 outputs:
   warm:
@@ -31,7 +35,7 @@ runs:
       run: bash scripts/ci/install-bun.sh
 
     - name: Save pinned Bun
-      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.bun-cache.outputs.cache-hit != 'true'
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.seed == 'base' && steps.bun-cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@v6
       with:
         path: |
@@ -39,10 +43,21 @@ runs:
           ~/.bun/installed
         key: bun-${{ runner.os }}-${{ hashFiles('.bun-version') }}
 
-    - name: Set up Node runtime
-      uses: actions/setup-node@v7
-      with:
-        node-version: 24
+    - name: Use Node 24 runtime
+      shell: bash
+      run: |
+        if node --version 2>/dev/null | grep -q '^v24\.'; then
+          node --version
+          exit 0
+        fi
+        node_dir="$(ls -d /opt/hostedtoolcache/node/24.*/*/bin 2>/dev/null | sort -V | tail -1 || true)"
+        if [ -n "$node_dir" ] && [ -x "$node_dir/node" ]; then
+          echo "$node_dir" >> "$GITHUB_PATH"
+          "$node_dir/node" --version
+          exit 0
+        fi
+        echo "Node 24 is not available on this runner" >&2
+        exit 1
 
     - name: Restore node_modules
       id: node-modules
@@ -58,7 +73,7 @@ runs:
       run: bun install --frozen-lockfile --prefer-offline --no-progress
 
     - name: Save node_modules on main
-      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.node-modules.outputs.cache-hit != 'true'
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.seed == 'base' && steps.node-modules.outputs.cache-hit != 'true'
       uses: actions/cache/save@v6
       with:
         path: node_modules
@@ -77,15 +92,10 @@ runs:
     - name: Install Playwright browser
       if: inputs.playwright == 'true' && steps.playwright.outputs.cache-hit != 'true'
       shell: bash
-      run: bun x playwright install --with-deps chromium
-
-    - name: Verify cached Playwright browser
-      if: inputs.playwright == 'true' && steps.playwright.outputs.cache-hit == 'true'
-      shell: bash
-      run: bun x playwright install chromium
+      run: bun x playwright install --with-deps --only-shell chromium
 
     - name: Save Playwright browser on main
-      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.playwright == 'true' && steps.playwright.outputs.cache-hit != 'true'
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.seed == 'playwright' && steps.playwright.outputs.cache-hit != 'true'
       uses: actions/cache/save@v6
       with:
         path: ~/.cache/ms-playwright
@@ -100,6 +110,7 @@ runs:
         PLAYWRIGHT_HIT: ${{ steps.playwright.outputs.cache-hit }}
         NEED_PLAYWRIGHT: ${{ inputs.playwright }}
       run: |
+        echo "cache bun=$BUN_HIT modules=$MODULES_HIT playwright=$PLAYWRIGHT_HIT needed=$NEED_PLAYWRIGHT"
         if [ "$BUN_HIT" = "true" ] && [ "$MODULES_HIT" = "true" ] && { [ "$NEED_PLAYWRIGHT" != "true" ] || [ "$PLAYWRIGHT_HIT" = "true" ]; }; then
           echo "warm=true" >> "$GITHUB_OUTPUT"
           echo "CI_CACHE_WARM=true" >> "$GITHUB_ENV"
