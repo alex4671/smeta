@@ -4,7 +4,7 @@ import { fillInlineField, inlineField, signOut, signUp } from "./helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
-function hasHorizontalOverflow(page: Page) {
+export function hasHorizontalOverflow(page: Page) {
   return page.evaluate(
     () =>
       document.documentElement.scrollWidth -
@@ -156,18 +156,4 @@ test("a foreign price item is answered with 404, not a permission error", async 
 
   expect(foreign?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
-});
-
-test("the price list and the picker fit a 360 px phone", async ({ page }) => {
-  await signUp(page);
-  await addPriceItem(page);
-
-  await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto("/price-list");
-
-  expect(await hasHorizontalOverflow(page)).toBeLessThanOrEqual(1);
-  await expect(
-    page.getByRole("link", { name: "Укладка плитки", exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "В архив" })).toBeVisible();
 });
