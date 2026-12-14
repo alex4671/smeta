@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `npm run verify` — the full gate: typecheck, lint, format, unit and E2E.
+ * `bun run verify` — the full gate: typecheck, lint, format, unit and E2E.
  *
  * The checks are independent, so the full run starts them together and waits
  * for E2E instead of running the fast checks first and E2E after them. The E2E
@@ -33,7 +33,7 @@ rmSync("build", { recursive: true, force: true });
 const started = Date.now();
 // The full gate runs a single E2E shard by default: extra browsers turn
 // correct actions into timing failures (see playwright.config.ts), and a
-// one-shard run is reproducible where three are not. `npm run
+// one-shard run is reproducible where three are not. `bun run
 // test:e2e:sharded` keeps the 3-local/2-CI default for a deliberate parallel
 // run; set E2E_SHARDS to override either.
 const results = await runChecks(CHECKS, {

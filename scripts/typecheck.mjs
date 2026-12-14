@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `npm run typecheck` — generate route types when they can be stale, then `tsc`.
+ * `bun run typecheck` — generate route types when they can be stale, then `bun check`.
  *
  * `react-router typegen` walks the route tree and rewrites
  * `.react-router/types`. Its output only depends on the route files and the
@@ -63,8 +63,8 @@ function fingerprint() {
   return hash.digest("hex");
 }
 
-function run(command) {
-  return spawnSync(command, { shell: true, stdio: "inherit" }).status ?? 1;
+function run(args) {
+  return spawnSync(process.execPath, args, { stdio: "inherit" }).status ?? 1;
 }
 
 const current = fingerprint();
@@ -77,7 +77,7 @@ const cached = (() => {
 })();
 
 if (cached !== current || !existsSync(TYPES_DIR)) {
-  if (run("npx react-router typegen") !== 0) process.exit(1);
+  if (run(["x", "react-router", "typegen"]) !== 0) process.exit(1);
   mkdirSync(CACHE_DIR, { recursive: true });
   writeFileSync(
     CACHE_PATH,
@@ -85,4 +85,4 @@ if (cached !== current || !existsSync(TYPES_DIR)) {
   );
 }
 
-process.exit(run("npx tsc"));
+process.exit(run(["check", "--no-script", "-i"]));

@@ -8,12 +8,12 @@
  * directly, against the same database and provider configuration as the app.
  *
  * Usage:
- *   npm run billing:renewal:test -- --email you@example.com
- *   npm run billing:renewal:test -- --email you@example.com --minutes-ago 60
- *   npm run billing:renewal:test -- --email you@example.com --due 2026-01-01
- *   npm run billing:renewal:test -- --email you@example.com --subscription <id>
- *   npm run billing:renewal:test -- --email you@example.com --full
- *   npm run billing:renewal:test -- --email you@example.com --dry-run
+ *   bun run billing:renewal:test -- --email you@example.com
+ *   bun run billing:renewal:test -- --email you@example.com --minutes-ago 60
+ *   bun run billing:renewal:test -- --email you@example.com --due 2026-01-01
+ *   bun run billing:renewal:test -- --email you@example.com --subscription <id>
+ *   bun run billing:renewal:test -- --email you@example.com --full
+ *   bun run billing:renewal:test -- --email you@example.com --dry-run
  *
  * The default runs only runRenewalTick, so an unrelated pending payment,
  * refund or pre-charge notice is not touched. --full runs runBillingTick
@@ -46,7 +46,7 @@ function fail(message) {
 function usage() {
   const lines = [
     "Usage:",
-    "  npm run billing:renewal:test -- --email <address> [options]",
+    "  bun run billing:renewal:test -- --email <address> [options]",
     "",
     "Options:",
     "  --email <address>       User whose subscription to test (required).",
@@ -183,7 +183,7 @@ if (options.help) {
 
 if (!options.email) fail("--email is required (try --help)");
 
-// Load the same files npm run dev loads. Existing shell variables win.
+// Load the same files bun run dev loads. Existing shell variables win.
 const fileEnv = loadEnv("development", process.cwd(), "");
 
 for (const [key, value] of Object.entries(fileEnv)) {

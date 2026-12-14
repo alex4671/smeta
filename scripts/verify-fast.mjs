@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * `npm run verify:fast` — typecheck, lint, format check and unit tests.
+ * `bun run verify:fast` — typecheck, lint, format check and unit tests.
  *
- * The pre-commit hook and the edit loop use this. `npm run verify` adds the
+ * The pre-commit hook and the edit loop use this. `bun run verify` adds the
  * production build, the E2E suite and the commit stamp.
  */
 import { execFileSync } from "node:child_process";

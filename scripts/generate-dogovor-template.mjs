@@ -6,7 +6,7 @@
  * product uses, so the committed PDF and the source cannot drift. The module
  * is loaded through Vite's SSR runner because Node cannot strip TSX here.
  *
- *   npm run template:dogovor
+ *   bun run template:dogovor
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";

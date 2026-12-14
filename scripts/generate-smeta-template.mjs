@@ -6,7 +6,7 @@
  * working estimate with three sections, formulas, a discount/markup block and
  * a five-step instruction sheet. Prices in it are deliberately example-only.
  *
- *   npm run template:excel
+ *   bun run template:excel
  */
 import { mkdir, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";

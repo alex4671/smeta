@@ -2,7 +2,7 @@
 /**
  * Shared driver for the verification scripts.
  *
- * Every check is an `npm run <script>` invocation, so there is still one
+ * Every check is a `bun run <script>` invocation, so there is still one
  * definition of each check in package.json. Checks do not read each other's
  * output, so they run at the same time and the gate waits for the slowest one
  * instead of summing them. Output is buffered per check and replayed only on
@@ -18,10 +18,8 @@ export function runChecks(checks, { env = {} } = {}) {
 function run(check, env) {
   return new Promise((resolve) => {
     const started = Date.now();
-    // One command string, not a command plus args: `shell` + an args array is
-    // deprecated, and npm is a .cmd shim on Windows that a shell has to resolve.
-    const child = spawn(`npm run --silent ${check.script}`, {
-      shell: true,
+    // Run the package script through Bun itself; no npm shim is needed.
+    const child = spawn(process.execPath, ["run", "--silent", check.script], {
       stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, ...env },
     });

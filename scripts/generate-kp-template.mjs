@@ -6,7 +6,7 @@
  * a priced work list, terms and an instruction sheet. Prices are deliberately
  * example-only; the page tells the reader to put their own numbers in.
  *
- *   npm run template:kp
+ *   bun run template:kp
  */
 import { mkdir, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";

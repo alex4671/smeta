@@ -1,0 +1,8 @@
+# Bun is the only package manager, script runner, linter, formatter, type
+# checker and unit test runner. Do not load a developer's .env into tests.
+env = false
+
+[test]
+root = "tests/unit"
+preload = ["./scripts/test-setup.ts"]
+randomize = true

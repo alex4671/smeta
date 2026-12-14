@@ -11,5 +11,5 @@ if (pidFile) {
   writeFileSync(pidFile, String(process.pid));
 }
 
-// Same entry point as `npm run start`, so the tests still exercise production.
+// Same entry point as `bun run start`, so the tests still exercise production.
 await import("../server.js");
