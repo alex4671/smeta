@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { seedSubscription } from "./billing-helpers";
-import { signUp } from "./helpers";
+import { fillInlineField, inlineField, signUp } from "./helpers";
 import { pdfText } from "./pdf-text";
 
 /**
@@ -83,11 +83,8 @@ test("a free account carries an estimate from a template to a revoked link, then
   await page.getByLabel("Примечание", { exact: true }).blur();
   await metaSaved;
 
-  const firstPrice = page.getByLabel("Цена, ₽", { exact: true }).first();
-  await firstPrice.fill("150");
-
   const lineSaved = waitForSave(page, estimateUrl);
-  await firstPrice.blur();
+  await fillInlineField(page, "Цена, ₽", "150");
   await lineSaved;
 
   await expect(page.getByText("226 800 ₽").first()).toBeVisible();
@@ -275,9 +272,8 @@ test("the core screens fit 360, 768 and 1280 and keep keyboard and touch afforda
     .fill(longSection);
   await page.getByRole("button", { name: "Добавить раздел" }).click();
   await page.getByRole("button", { name: "Добавить позицию" }).click();
-  await page.getByLabel("Название", { exact: true }).fill(longItem);
-  await page.getByLabel("Количество", { exact: true }).fill("12,5");
-  await page.getByLabel("Цена, ₽", { exact: true }).fill("1000");
+  await fillInlineField(page, "Название", longItem);
+  await fillInlineField(page, "Количество", "12,5");
 
   const itemSaved = page.waitForResponse(
     (response) =>
@@ -286,7 +282,7 @@ test("the core screens fit 360, 768 and 1280 and keep keyboard and touch afforda
       response.status() < 500,
   );
 
-  await page.getByLabel("Цена, ₽", { exact: true }).blur();
+  await fillInlineField(page, "Цена, ₽", "1000");
   await itemSaved;
   await expect(page.getByText("12 500 ₽").first()).toBeVisible();
 
@@ -399,21 +395,25 @@ test("the core screens fit 360, 768 and 1280 and keep keyboard and touch afforda
 
   await page.goto(estimateUrl);
 
+  // The decimal keyboard lives on the input that replaces the preview while
+  // the field is being edited.
+  await inlineField(page, "Количество").click();
   const quantity = page.getByLabel("Количество", { exact: true });
 
   await expect(quantity).toHaveAttribute("inputmode", "decimal");
+  await page.keyboard.press("Escape");
+
+  await inlineField(page, "Цена, ₽").click();
   await expect(page.getByLabel("Цена, ₽", { exact: true })).toHaveAttribute(
     "inputmode",
     "decimal",
   );
-  await expect(
-    page.getByRole("textbox", { name: "Раздел", exact: true }),
-  ).toHaveValue(longSection);
-  await expect(page.getByLabel("Название", { exact: true })).toHaveValue(
-    longItem,
-  );
+  await page.keyboard.press("Escape");
 
-  const quantityHeight = await quantity.evaluate(
+  await expect(inlineField(page, "Раздел")).toHaveText(longSection);
+  await expect(inlineField(page, "Название")).toHaveText(longItem);
+
+  const quantityHeight = await inlineField(page, "Количество").evaluate(
     (element) => element.getBoundingClientRect().height,
   );
 

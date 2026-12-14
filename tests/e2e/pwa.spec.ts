@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { fillInlineField, inlineField, signUp } from "./helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
@@ -178,21 +178,18 @@ test("undo restores the previous item value and saves it", async ({ page }) => {
   await page.getByRole("button", { name: "Добавить раздел" }).click();
   await page.getByRole("button", { name: "Добавить позицию" }).click();
 
-  const name = page.getByLabel("Название", { exact: true });
-  await name.fill("Обои");
-  await name.blur();
+  await fillInlineField(page, "Название", "Обои");
 
   await expect
     .poll(() => page.getByText("Сохранено", { exact: true }).count())
     .toBeGreaterThan(0);
 
-  await name.fill("Покраска");
-  await name.blur();
+  await fillInlineField(page, "Название", "Покраска");
 
   await page
     .getByRole("button", { name: /Отменить последнее изменение/ })
     .click();
-  await expect(name).toHaveValue("Обои");
+  await expect(inlineField(page, "Название")).toHaveText("Обои");
 
   // The undo dispatches an input, so the normal autosave writes it back. Wait
   // until the item form has no pending save at all, not just the first response.
@@ -206,7 +203,7 @@ test("undo restores the previous item value and saves it", async ({ page }) => {
   });
 
   await page.reload();
-  await expect(name).toHaveValue("Обои");
+  await expect(inlineField(page, "Название")).toHaveText("Обои");
 });
 
 test("keeps the total and actions in a sticky phone bar without covering inputs", async ({
@@ -219,15 +216,14 @@ test("keeps the total and actions in a sticky phone bar without covering inputs"
   await page.getByRole("button", { name: "Добавить раздел" }).click();
   await page.getByRole("button", { name: "Добавить позицию" }).click();
 
-  await page.getByLabel("Название", { exact: true }).fill("Обои");
-  await page.getByLabel("Количество", { exact: true }).fill("12,5");
-  await page.getByLabel("Цена, ₽", { exact: true }).fill("1000");
+  await fillInlineField(page, "Название", "Обои");
+  await fillInlineField(page, "Количество", "12,5");
 
   const saved = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" && response.status() < 500,
   );
-  await page.getByLabel("Цена, ₽", { exact: true }).blur();
+  await fillInlineField(page, "Цена, ₽", "1000");
   await saved;
 
   const bar = page.locator(".estimate-sticky-summary");
@@ -245,14 +241,14 @@ test("keeps the total and actions in a sticky phone bar without covering inputs"
   );
   expect(overflow).toBeLessThanOrEqual(1);
 
-  const quantity = page.getByLabel("Количество", { exact: true });
+  const quantity = inlineField(page, "Количество");
   await quantity.evaluate((element) =>
     element.scrollIntoView({ block: "center" }),
   );
 
   const geometry = await page.evaluate(() => {
-    const input = document.querySelector<HTMLInputElement>(
-      'input[name="quantity"]',
+    const input = document.querySelector<HTMLElement>(
+      '[role="button"][aria-label="Количество"]',
     );
     const summary = document.querySelector<HTMLElement>(
       ".estimate-sticky-summary",
