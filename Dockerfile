@@ -1,13 +1,22 @@
 # One base image reference for every stage, so all layers share the same base.
 ARG NODE_IMAGE=public.ecr.aws/docker/library/node:24-slim
-ARG BUN_IMAGE=oven/bun:canary
+ARG BUN_VERSION=1.4.5-canary.20261214.1
 
 # ---------------------------------------------------------------------------
 # Full dependencies (for the build)
 # The only inputs are package.json + the lockfile, so app-code edits keep this
 # layer cached.
 # ---------------------------------------------------------------------------
-FROM ${BUN_IMAGE} AS deps
+FROM ${NODE_IMAGE} AS bun
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates curl \
+  && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /tmp/bun \
+  && curl -fsSL "https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-${BUN_VERSION}.tgz" | tar -xz -C /tmp/bun \
+  && install -m 0755 /tmp/bun/package/bin/bun /usr/local/bin/bun \
+  && rm -rf /tmp/bun
+
+FROM bun AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
 # better-sqlite3 13 ships prebuilt binaries for this platform, but the
@@ -22,7 +31,7 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
 # node_modules comes from the deps stage as a plain COPY, so a source change
 # never triggers a reinstall.
 # ---------------------------------------------------------------------------
-FROM ${BUN_IMAGE} AS build
+FROM bun AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -33,7 +42,7 @@ RUN bun run build
 # Kept separate so the runtime stage gets node_modules as a deterministic COPY
 # keyed on the lockfile instead of installing again.
 # ---------------------------------------------------------------------------
-FROM ${BUN_IMAGE} AS prod-deps
+FROM bun AS prod-deps
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN --mount=type=cache,target=/root/.bun/install/cache \

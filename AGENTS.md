@@ -4,6 +4,12 @@ React Router **8** framework mode (SSR), file-system routes, Mantine 10, React 1
 TypeScript. Load `.agents/skills/react-router/SKILL.md` before writing React
 Router APIs; it identifies the mode and points at the matching reference.
 
+Bun is the only package manager, script runner, linter, formatter, type checker
+and unit test runner. The exact canary is pinned in `.bun-version` and
+`packageManager`; never use npm, yarn, pnpm, Prettier, ESLint, oxlint, Vitest
+or Jest. Test files keep their `vitest` imports because `bun test` maps them
+to its built-in runner.
+
 ## Routes
 
 - A route is a file: add `app/routes/<name>.tsx`. `app/routes.ts` is just
@@ -15,51 +21,58 @@ Router APIs; it identifies the mode and points at the matching reference.
 
 ## Verify
 
-Verification is the gate. Run the cheapest check that can fail first, not the
-whole gate after every edit:
-
-- Batch independent work: put several shell commands in one `execute` call
-  instead of one call per command, and don't re-run a check after every edit.
-  Finish a coherent slice, then run the narrowest check that covers it.
 - In the edit loop, run the one test file you touched:
-  `npm run test -- tests/unit/<file>.test.ts`. Then run `verify:fast` once
-  before the commit.
-- `npm run verify:fast` — typegen, `tsc`, oxlint, the oxfmt check, Vitest and
-  fast-check unit/property tests. The unit suite dominates (~70s); `tsc` is
-  incremental and route types are regenerated only when a route file or the
-  route config changes, so typecheck is ~5s on a warm tree.
-- `npm run verify` — the same checks plus Playwright against the production
-  build and a real SSR server. The five checks run **concurrently**, so the
-  gate waits for the slowest one instead of summing them. E2E builds once and
-  runs **one** isolated shard, because extra browsers turn correct actions into
-  timing failures. Opt into more with `E2E_SHARDS` or
-  `npm run test:e2e:sharded` (default 3 locally and 2 in CI); each shard gets
-  its own port, SQLite file and artifacts. Run the gate **once, at the end of
-  the task** (before the commit), not after each edit — it is the slowest check
-  and also writes the commit stamp.
-- `npm run test:e2e -- tests/e2e/<file>.spec.ts` — one flow while debugging.
-  `npm run test:e2e:sharded` runs the whole suite the same way `verify` does.
-- `npm run lint:fix` and `npm run format` — mechanical fixes. Config lives in
-  `.oxlintrc.json` and `.oxfmtrc.json`.
-- `.githooks/pre-commit` runs `verify:fast` on every commit;
-  `.github/workflows/verify.yml` runs the full `verify` on `main` and PRs.
+  `bun test tests/unit/<file>.test.ts`. Then run `bun run verify:fast` once.
+- `bun run lint` — `bun lint` reads `.oxlintrc.json`, under 1 second.
+- `bun fmt` — format; `bun run format:check` checks, under 1 second.
+- `bun check` / `bun run typecheck` — TypeScript 7 via Bun, under 5 seconds.
+- `bun test` — unit suite via Bun (`bunfig.toml`: modules isolated, random
+  order, state reset after every file, workers matched to cores). Test files
+  keep their `vitest` imports.
+- `bun run verify:fast` — typecheck, lint, format check and unit tests in
+  parallel. `bun run verify` — the same checks plus production build and E2E.
+- `bun run test:e2e -- tests/e2e/<file>.spec.ts` — one flow.
+- `bun run hooks:install` — install the pinned hk binary and hooks (postinstall
+  does this automatically). **hk** owns the local gate: pre-commit formats and
+  lints staged files; pre-push runs the same fast check as CI. A hook, not a
+  line in AGENTS.md, because agents skip steps.
+- CI is in `.github/workflows/verify.yml`: checks/build/unit/E2E jobs run in
+  parallel with per-job and per-step budgets. Pull requests run only the tests
+  the diff can reach; `scripts/ci/select-tests.mjs` lists the inputs
+  (`FULL_INPUTS`) that rerun everything. `push` to `main` and `merge_group`
+  always run the full suite, so the full suite runs before anything reaches main.
 
 A failing check gets three fix rounds. If it is still failing, stop and ask:
-don't weaken the test, add retries/sleeps, or `--retry` the suite.
+don't weaken the test, add retries/sleeps, or `--retry` the suite. Never hide
+failures: no retries, wider timeouts or skipped tests.
 
 Tests live in `tests/unit` (pure logic and properties) and `tests/e2e` (real
 user flows). Never edit `REVIEW.md`, `tests/`, or the gate to make a change
 pass — they judge the change and are read from the base branch.
 
-The commit hook owns the `Verified:` trailer: don't author or edit it. If a
-commit must skip the gate, put `Verification-Skip: <reason>` in the message.
-Modes live in `.verify-gate.json` (`off` → `observe` → `enforce`); enable the
-hook with `npm run hooks:install`. See `docs/agents/verification.md` and
-`docs/agents/reliability-checklist.md`.
+## Change-detector tests
+
+For two weeks, every test failure you fix is logged in
+`docs/agents/test-failure-log.md` as either a **caught regression** or a
+**change detector**. Delete the files that only detect change and never caught a
+regression. Banned patterns in new or surviving tests:
+
+- literal copy, headings, markup structure, CSS classes or aria labels that do
+  not express a user action or authorization boundary;
+- exact generated dates, `lastmod` values, catalogue counts or re-listed
+  constants copied from production code instead of asserting the invariant;
+- whole-payload or whole-string snapshots where a field/property assertion says
+  the same thing;
+- a second implementation of pure logic inside the test instead of importing
+  the real module.
+
+Never delete tests for authorization, privacy, migrations or concurrency, and
+never delete a test to make a failing change pass. Evidence first, deletion
+second.
 
 ## Parallel tickets
 
-`npm run worktree:add -- <name>` creates an isolated worktree with linked
+`bun run worktree:add -- <name>` creates an isolated worktree with linked
 modules, its own E2E port and database. Use it when two unblocked tickets do
 not touch the same modules. See `docs/agents/parallel-work.md`.
 
