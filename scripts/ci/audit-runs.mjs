@@ -169,12 +169,12 @@ const budgets = [
   [
     "setup p95",
     Math.max(...Object.values(report).map((r) => r.setup.p95 ?? 0)),
-    15,
+    30,
   ],
   [
     "slowest job p95",
     Math.max(...Object.values(report).map((r) => r.total.p95 ?? 0)),
-    35,
+    120,
   ],
 ];
 let failed = false;

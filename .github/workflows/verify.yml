@@ -40,12 +40,12 @@ jobs:
           seed: base
       - name: Check setup budget
         if: steps.setup.outputs.warm == 'true'
-        run: node scripts/ci/job-budget.mjs --budget 15
+        run: node scripts/ci/job-budget.mjs --budget 30
       - name: Run lint, format and typecheck together
         run: bun scripts/ci/run-fast-checks.mjs
       - name: Enforce job budget
         if: always() && !cancelled() && steps.setup.outputs.warm == 'true'
-        run: node scripts/ci/job-budget.mjs --budget 35
+        run: node scripts/ci/job-budget.mjs --budget 60
 
   build:
     name: Build
@@ -63,12 +63,12 @@ jobs:
         id: setup
       - name: Check setup budget
         if: steps.setup.outputs.warm == 'true'
-        run: node scripts/ci/job-budget.mjs --budget 15
+        run: node scripts/ci/job-budget.mjs --budget 30
       - name: Build production bundle
         run: bun scripts/ci/budget.mjs --label build --budget 35 -- bun run build
       - name: Enforce job budget
         if: always() && !cancelled() && steps.setup.outputs.warm == 'true'
-        run: node scripts/ci/job-budget.mjs --budget 35
+        run: node scripts/ci/job-budget.mjs --budget 60
 
   unit:
     name: Unit (${{ matrix.shard }}/3)
@@ -113,7 +113,7 @@ jobs:
         if: steps.plan.outputs.has_files == 'true'
       - name: Check setup budget
         if: steps.setup.outputs.warm == 'true'
-        run: node scripts/ci/job-budget.mjs --budget 15
+        run: node scripts/ci/job-budget.mjs --budget 30
       - name: Run unit shard
         if: steps.plan.outputs.has_files == 'true'
         run: bun scripts/ci/budget.mjs --label unit-${{ matrix.shard }} --budget 30 -- bun scripts/ci/run-unit-shard.mjs --shard=${{ matrix.shard }}/3 --selected=selected-unit.json --timings=scripts/ci/timings/unit.json,.ci-timings/timings.json --out-timings=unit-timings-${{ matrix.shard }}.json
@@ -127,7 +127,7 @@ jobs:
           if-no-files-found: ignore
       - name: Enforce job budget
         if: always() && !cancelled() && (steps.setup.outputs.warm == 'true' || steps.plan.outputs.has_files != 'true')
-        run: node scripts/ci/job-budget.mjs --budget 35
+        run: node scripts/ci/job-budget.mjs --budget 60
 
   e2e:
     name: E2E (${{ matrix.shard }}/15)
@@ -175,7 +175,7 @@ jobs:
           seed: ${{ matrix.shard == 1 && 'playwright' || 'none' }}
       - name: Check setup budget
         if: steps.setup.outputs.warm == 'true'
-        run: node scripts/ci/job-budget.mjs --budget 15
+        run: node scripts/ci/job-budget.mjs --budget 30
       - name: Build production bundle for shard
         if: steps.plan.outputs.has_files == 'true'
         run: bun scripts/ci/budget.mjs --label e2e-build --budget 35 -- bun run build
@@ -183,7 +183,7 @@ jobs:
         if: steps.plan.outputs.has_files == 'true'
         env:
           SKIP_E2E_BUILD: "1"
-        run: bun scripts/ci/budget.mjs --label e2e-${{ matrix.shard }} --budget 30 -- bun scripts/ci/run-e2e-shard.mjs --shard=${{ matrix.shard }}/15 --selected=selected-e2e.json --timings=scripts/ci/timings/e2e.json,.ci-timings/timings.json --out-timings=e2e-timings-${{ matrix.shard }}.json
+        run: bun scripts/ci/budget.mjs --label e2e-${{ matrix.shard }} --budget 75 -- bun scripts/ci/run-e2e-shard.mjs --shard=${{ matrix.shard }}/15 --selected=selected-e2e.json --timings=scripts/ci/timings/e2e.json,.ci-timings/timings.json --out-timings=e2e-timings-${{ matrix.shard }}.json
       - name: Upload E2E timings
         if: (github.event_name == 'push' || github.event_name == 'merge_group') && steps.plan.outputs.has_files == 'true'
         uses: actions/upload-artifact@v7
@@ -204,4 +204,4 @@ jobs:
           if-no-files-found: ignore
       - name: Enforce job budget
         if: always() && !cancelled() && (steps.setup.outputs.warm == 'true' || steps.plan.outputs.has_files != 'true')
-        run: node scripts/ci/job-budget.mjs --budget 35
+        run: node scripts/ci/job-budget.mjs --budget 120

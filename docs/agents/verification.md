@@ -54,12 +54,13 @@ Emergency bypass is `HK=0 git ...`.
 | Lint, format, typecheck | three checks concurrently in one job, all failures listed   | lint 1s, format 1s, typecheck 5s |
 | Build                   | production build                                            | running 35s                      |
 | Unit (3 shards)         | `bun test` on timing-balanced shards, own SQLite per worker | 30s/shard                        |
-| E2E (15 shards)         | Playwright on timing-balanced shards, own port/DB/artifacts | 30s/shard                        |
+| E2E (15 shards)         | Playwright on timing-balanced shards, own port/DB/artifacts | 75s/shard                        |
 
-Every job: waiting < 5s, setup < 15s, job total < 35s (warm cache runs fail
-the job when over budget). Checkout is blobless (`filter: blob:none`); the
-pinned Bun binary, `node_modules` and Playwright browser are cached and seeded
-by `main` pushes. `node_modules` is never saved from a pull request.
+Every job: waiting < 5s, setup < 30s, job total < 60s (E2E < 120s); warm cache
+runs fail the job when over budget. Checkout is blobless
+(`filter: blob:none`); the pinned Bun binary, `node_modules` and Playwright
+browser are cached and seeded by `main` pushes. `node_modules` is never saved
+from a pull request.
 
 Pull requests run only the tests the diff can reach. `scripts/ci/select-tests.mjs`
 builds the import graph for unit files and route-import + URL reachability for
