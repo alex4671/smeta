@@ -2,9 +2,9 @@ import {
   Alert,
   Anchor,
   Badge,
+  Box,
   Button,
   Checkbox,
-  Container,
   Divider,
   Group,
   List,
@@ -17,6 +17,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
+import IconCreditCard from "@tabler/icons-react/icons/IconCreditCard";
 import { useEffect } from "react";
 import { data, Form, Link, useNavigation } from "react-router";
 
@@ -24,6 +25,18 @@ import type { Route } from "./+types/_app.billing._index";
 import { CancellationPanel } from "../components/CancellationPanel";
 import { SavedCard } from "../components/SavedCard";
 import { SubscriptionControls } from "../components/SubscriptionControls";
+import { DataPanel } from "../components/layout/DataPanel";
+import { EmptyState } from "../components/layout/EmptyState";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageShell } from "../components/layout/PageShell";
+import {
+  SidebarActionRow,
+  SidebarActions,
+  SidebarPanel,
+  SidebarStats,
+  SidebarTitleBlock,
+  type SidebarStat,
+} from "../components/layout/SidebarPanel";
 import { requireSession } from "../lib/auth/session.server";
 import {
   getBillingState,
@@ -160,14 +173,11 @@ function ContinueToProvider({ url }: { url: string }) {
 
 function FreeCard() {
   return (
-    <Paper withBorder p="lg" radius="md">
+    <DataPanel
+      title="Бесплатный"
+      actions={<Badge variant="light">Текущий тариф</Badge>}
+    >
       <Stack gap="sm">
-        <Group justify="space-between">
-          <Title order={2} size="h5">
-            Бесплатный
-          </Title>
-          <Badge variant="light">Текущий тариф</Badge>
-        </Group>
         <Text fw={600}>0 ₽</Text>
         <Text size="sm" c="dimmed">
           До трёх смет. Редактор, PDF и публичная ссылка работают полностью, но
@@ -175,7 +185,7 @@ function FreeCard() {
           созданные сметы остаются доступными после отмены платного тарифа.
         </Text>
       </Stack>
-    </Paper>
+    </DataPanel>
   );
 }
 
@@ -256,7 +266,6 @@ function SubscriberPanel({
   actions,
   state,
   notice,
-  offers,
   submission,
   resumeTerms,
 }: {
@@ -264,7 +273,6 @@ function SubscriberPanel({
   actions: BillingViewActions;
   state: BillingPageState;
   notice: BillingCancellationNotice;
-  offers: PlanOffer[];
   submission: (intent: string) => SubmissionPhase;
   resumeTerms: string;
 }) {
@@ -273,17 +281,8 @@ function SubscriberPanel({
   const notActive = view.kind === "incomplete" || view.kind === "canceled";
 
   return (
-    <Paper withBorder p="lg" radius="md">
-      <Stack gap="md">
-        <Group justify="space-between">
-          <Title order={2} size="h5">
-            Ваш тариф {planName}
-          </Title>
-          <Badge color={view.badge.color} variant="light">
-            {view.badge.label}
-          </Badge>
-        </Group>
-
+    <DataPanel title={"Ваш тариф " + planName}>
+      <Stack gap="sm">
         {price ? (
           <Text size="sm">
             {price} / {state.plan?.intervalLabel ?? "период оплаты"}
@@ -314,16 +313,8 @@ function SubscriberPanel({
         ) : null}
 
         <SubscriptionControls actions={actions} submission={submission} />
-
-        {view.kind === "active" ? (
-          <PlanChangePanel
-            pendingPlanId={state.pendingPlanId ?? null}
-            offers={offers}
-            submission={submission}
-          />
-        ) : null}
       </Stack>
-    </Paper>
+    </DataPanel>
   );
 }
 
@@ -339,7 +330,7 @@ function offerLabel(offer: PlanOffer): string {
  */
 function PlanCard({ tier }: { tier: PlanTierOffer }) {
   return (
-    <Paper withBorder p="lg" radius="md">
+    <Paper withBorder p="md" radius="md">
       <Stack gap="sm" h="100%">
         <Group justify="space-between" align="flex-start">
           <Title order={3} size="h5">
@@ -417,103 +408,97 @@ function StartSubscription({
     tiers[0]?.monthly.planId;
 
   return (
-    <Paper withBorder p="lg" radius="md" id="start-subscription">
-      <Form method="post">
-        <input type="hidden" name="intent" value="checkout" />
-        <Stack gap="md">
-          <Stack gap={4}>
-            <Title order={2} size="h5">
-              {title}
-            </Title>
-            <Text size="sm" c="dimmed">
-              За первый период вы заплатите стоимость выбранного тарифа в
-              ЮKassa, затем платежи будут проходить автоматически в начале
-              каждого периода, пока вы не отмените подписку. Указанный там
-              способ оплаты сохраняется, чтобы следующий период можно было
-              списать.
-            </Text>
-          </Stack>
+    <Box id="start-subscription">
+      <DataPanel
+        title={title}
+        description="За первый период вы заплатите стоимость выбранного тарифа в ЮKassa, затем платежи будут проходить автоматически в начале каждого периода, пока вы не отмените подписку. Указанный там способ оплаты сохраняется, чтобы следующий период можно было списать."
+      >
+        <Form method="post">
+          <input type="hidden" name="intent" value="checkout" />
+          <Stack gap="md">
+            <Divider />
 
-          <Divider />
-
-          <Radio.Group
-            name="planId"
-            defaultValue={defaultPlanId}
-            label="Тариф и период"
-          >
-            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md" mt="xs">
-              {tiers.map((tier) => (
-                <PlanCard key={tier.tier} tier={tier} />
-              ))}
-            </SimpleGrid>
-          </Radio.Group>
-
-          <Divider />
-
-          <TextInput
-            name="promoCode"
-            label="Промокод"
-            placeholder="Например, WINTER20"
-            description="Скидка действует на первый оплаченный период. Со следующего периода списывается обычная цена выбранного тарифа."
-            maxLength={40}
-          />
-
-          <Divider />
-
-          <Checkbox
-            name="consent"
-            value="yes"
-            label={
-              <Stack gap={4}>
-                <Text size="sm" component="span">
-                  {terms}
-                </Text>
-                <Text size="xs" c="dimmed" component="span">
-                  Подробнее:{" "}
-                  <Anchor
-                    component={Link}
-                    to="/legal/offer"
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    оферта
-                  </Anchor>
-                  ,{" "}
-                  <Anchor
-                    component={Link}
-                    to="/legal/consents/personal-data"
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    согласие на обработку данных
-                  </Anchor>
-                  ,{" "}
-                  <Anchor
-                    component={Link}
-                    to="/legal/consents/autopayment"
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    согласие на автоплатежи
-                  </Anchor>
-                  . Версия документов: {legalVersion}.
-                </Text>
-              </Stack>
-            }
-          />
-
-          <Group>
-            <Button
-              type="submit"
-              loading={submission("checkout").phase === "submitting"}
+            <Radio.Group
+              name="planId"
+              defaultValue={defaultPlanId}
+              label="Тариф и период"
             >
-              Перейти к оплате
-            </Button>
-            <Text size="xs" c="dimmed">
-              Флажок согласия изначально не установлен; без него оплата
-              невозможна.
-            </Text>
-          </Group>
-        </Stack>
-      </Form>
-    </Paper>
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md" mt="xs">
+                {tiers.map((tier) => (
+                  <PlanCard key={tier.tier} tier={tier} />
+                ))}
+              </SimpleGrid>
+            </Radio.Group>
+
+            <Divider />
+
+            <TextInput
+              size="sm"
+              name="promoCode"
+              label="Промокод"
+              placeholder="Например, WINTER20"
+              description="Скидка действует на первый оплаченный период. Со следующего периода списывается обычная цена выбранного тарифа."
+              maxLength={40}
+            />
+
+            <Divider />
+
+            <Checkbox
+              name="consent"
+              value="yes"
+              label={
+                <Stack gap={4}>
+                  <Text size="sm" component="span">
+                    {terms}
+                  </Text>
+                  <Text size="xs" c="dimmed" component="span">
+                    Подробнее:{" "}
+                    <Anchor
+                      component={Link}
+                      to="/legal/offer"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      оферта
+                    </Anchor>
+                    ,{" "}
+                    <Anchor
+                      component={Link}
+                      to="/legal/consents/personal-data"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      согласие на обработку данных
+                    </Anchor>
+                    ,{" "}
+                    <Anchor
+                      component={Link}
+                      to="/legal/consents/autopayment"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      согласие на автоплатежи
+                    </Anchor>
+                    . Версия документов: {legalVersion}.
+                  </Text>
+                </Stack>
+              }
+            />
+
+            <Group>
+              <Button
+                type="submit"
+                size="sm"
+                loading={submission("checkout").phase === "submitting"}
+              >
+                Перейти к оплате
+              </Button>
+              <Text size="xs" c="dimmed">
+                Флажок согласия изначально не установлен; без него оплата
+                невозможна.
+              </Text>
+            </Group>
+          </Stack>
+        </Form>
+      </DataPanel>
+    </Box>
   );
 }
 
@@ -536,75 +521,64 @@ function PlanChangePanel({
     offers.find((offer) => offer.planId === pendingPlanId) ?? null;
 
   return (
-    <Paper withBorder p="lg" radius="md">
-      <Stack gap="md">
-        <Stack gap={4}>
-          <Title order={3} size="h6">
-            Смена тарифа
-          </Title>
-          <Text size="sm" c="dimmed">
-            Новый тариф начнёт действовать со следующего периода. Сейчас ничего
-            не списывается: текущий период уже оплачен.
-          </Text>
-        </Stack>
-
-        {pending ? (
-          <Alert color="blue" title="Запланирована смена тарифа">
-            <Stack gap="xs">
-              <Text size="sm">
-                Со следующего периода: {pending.name} — {pending.priceLabel} /{" "}
-                {pending.intervalLabel}.
-              </Text>
-              <Form method="post">
-                <input type="hidden" name="intent" value="clear-plan-change" />
-                <Button
-                  type="submit"
-                  variant="default"
-                  size="xs"
-                  loading={
-                    submission("clear-plan-change").phase === "submitting"
-                  }
-                >
-                  Отменить смену
-                </Button>
-              </Form>
-            </Stack>
-          </Alert>
-        ) : null}
-
-        <Form method="post">
-          <input type="hidden" name="intent" value="schedule-plan-change" />
-          <Stack gap="sm">
-            <Select
-              name="planId"
-              label="Тариф на следующий период"
-              placeholder="Выберите тариф"
-              defaultValue={pendingPlanId ?? undefined}
-              data={offers.map((offer) => ({
-                value: offer.planId,
-                label: offerLabel(offer),
-              }))}
-            />
-            <Button
-              type="submit"
-              variant="light"
-              w="fit-content"
-              loading={
-                submission("schedule-plan-change").phase === "submitting"
-              }
-            >
-              Запланировать смену
-            </Button>
+    <DataPanel
+      title="Смена тарифа"
+      description="Новый тариф начнёт действовать со следующего периода. Сейчас ничего не списывается: текущий период уже оплачен."
+    >
+      {pending ? (
+        <Alert color="blue" title="Запланирована смена тарифа">
+          <Stack gap="xs">
+            <Text size="sm">
+              Со следующего периода: {pending.name} — {pending.priceLabel} /{" "}
+              {pending.intervalLabel}.
+            </Text>
+            <Form method="post">
+              <input type="hidden" name="intent" value="clear-plan-change" />
+              <Button
+                type="submit"
+                variant="default"
+                size="xs"
+                loading={submission("clear-plan-change").phase === "submitting"}
+              >
+                Отменить смену
+              </Button>
+            </Form>
           </Stack>
-        </Form>
+        </Alert>
+      ) : null}
 
-        <Text size="xs" c="dimmed">
-          Чтобы перейти на другой тариф сразу, отмените подписку с перерасчётом
-          и оформите новую: неиспользованная часть периода вернётся, скрытых
-          списаний нет.
-        </Text>
-      </Stack>
-    </Paper>
+      <Form method="post">
+        <input type="hidden" name="intent" value="schedule-plan-change" />
+        <Stack gap="sm">
+          <Select
+            size="sm"
+            name="planId"
+            label="Тариф на следующий период"
+            placeholder="Выберите тариф"
+            defaultValue={pendingPlanId ?? undefined}
+            data={offers.map((offer) => ({
+              value: offer.planId,
+              label: offerLabel(offer),
+            }))}
+          />
+          <Button
+            type="submit"
+            variant="light"
+            size="sm"
+            w="fit-content"
+            loading={submission("schedule-plan-change").phase === "submitting"}
+          >
+            Запланировать смену
+          </Button>
+        </Stack>
+      </Form>
+
+      <Text size="xs" c="dimmed">
+        Чтобы перейти на другой тариф сразу, отмените подписку с перерасчётом и
+        оформите новую: неиспользованная часть периода вернётся, скрытых
+        списаний нет.
+      </Text>
+    </DataPanel>
   );
 }
 
@@ -633,20 +607,64 @@ export default function Billing({
   // subscriber and a permanent decline both recover through it.
   const addPaymentMethod =
     view.kind === "past_due" || view.kind === "rebind_required";
+  const stats: SidebarStat[] = [
+    {
+      label: "Тариф",
+      value:
+        view.kind === "free"
+          ? "Бесплатный"
+          : (state.plan?.name ?? "Платный тариф"),
+    },
+    { label: "Платежей", value: String(history.length) },
+    ...(refundHistory.length > 0
+      ? [{ label: "Возвратов", value: String(refundHistory.length) }]
+      : []),
+  ];
 
   return (
-    <Container size="xl" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Stack gap={2}>
-          <Title order={1} size="h3">
-            Оплата
-          </Title>
-          <Text c="dimmed" size="sm">
-            Выберите тариф и управляйте тем, сколько, когда и с какого способа
-            оплаты будет списано.
-          </Text>
-        </Stack>
-
+    <PageShell>
+      <PageGrid
+        sidebar={
+          <SidebarPanel>
+            <SidebarTitleBlock
+              title="Оплата"
+              badges={
+                view.kind !== "free" ? (
+                  <Badge color={view.badge.color} variant="light">
+                    {view.badge.label}
+                  </Badge>
+                ) : undefined
+              }
+              meta="Выберите тариф и управляйте тем, сколько, когда и с какого способа оплаты будет списано."
+            />
+            <Divider />
+            <SidebarStats items={stats} />
+            <Divider />
+            <SidebarActions>
+              {actions.canCheckout ? (
+                <Button
+                  component="a"
+                  href="#start-subscription"
+                  size="sm"
+                  fullWidth
+                >
+                  К тарифам
+                </Button>
+              ) : null}
+              <SidebarActionRow>
+                <Button
+                  component={Link}
+                  to="/account"
+                  size="xs"
+                  variant="default"
+                >
+                  Аккаунт
+                </Button>
+              </SidebarActionRow>
+            </SidebarActions>
+          </SidebarPanel>
+        }
+      >
         {actionData?.error ? (
           <Alert color="red" role="alert" title="Оплата не обновлена">
             {actionData.error}
@@ -680,14 +698,21 @@ export default function Billing({
             actions={actions}
             state={state}
             notice={notice}
-            offers={offers}
             submission={submission}
             resumeTerms={resumeTerms}
           />
         ) : null}
 
+        {view.kind === "active" ? (
+          <PlanChangePanel
+            pendingPlanId={state.pendingPlanId ?? null}
+            offers={offers}
+            submission={submission}
+          />
+        ) : null}
+
         {actions.canCheckout ? (
-          <Stack gap="md">
+          <>
             {actions.showFreeCard ? <FreeCard /> : null}
             <StartSubscription
               tiers={tiers}
@@ -700,58 +725,65 @@ export default function Billing({
               }
               submission={submission}
             />
-          </Stack>
+          </>
         ) : null}
 
-        <Stack gap="sm">
-          <Title order={2} size="h5">
-            История платежей
-          </Title>
-          {history.length > 0 ? (
-            history.map((entry) => (
-              <Group key={entry.id} justify="space-between" wrap="wrap" gap={4}>
-                <Text size="sm" style={{ minWidth: 0 }}>
-                  {formatRuDate(entry.createdAt)} ·{" "}
-                  {paymentKindLabel(entry.kind)}
-                  {entry.isTest && !allowTestPayments ? " · тест" : ""}
-                </Text>
-                <Text size="sm" c="dimmed" style={{ minWidth: 0 }}>
-                  {entry.amountLabel} · {paymentStatusLabel(entry.status)}
-                </Text>
-              </Group>
-            ))
-          ) : (
-            <Text size="sm" c="dimmed">
-              Платежей пока нет. После первой оплаты здесь появятся дата, сумма
-              и статус.
-            </Text>
-          )}
-        </Stack>
+        {history.length > 0 ? (
+          <DataPanel title="История платежей">
+            <Stack gap={0}>
+              {history.map((entry, index) => (
+                <Box key={entry.id}>
+                  {index === 0 ? null : <Divider />}
+                  <Group justify="space-between" wrap="wrap" gap={4} py="xs">
+                    <Text size="sm" style={{ minWidth: 0 }}>
+                      {formatRuDate(entry.createdAt)} ·{" "}
+                      {paymentKindLabel(entry.kind)}
+                      {entry.isTest && !allowTestPayments ? " · тест" : ""}
+                    </Text>
+                    <Text size="sm" c="dimmed" style={{ minWidth: 0 }}>
+                      {entry.amountLabel} · {paymentStatusLabel(entry.status)}
+                    </Text>
+                  </Group>
+                </Box>
+              ))}
+            </Stack>
+          </DataPanel>
+        ) : (
+          <EmptyState
+            icon={<IconCreditCard size={22} stroke={1.75} />}
+            title="История платежей"
+            description="Платежей пока нет. После первой оплаты здесь появятся дата, сумма и статус."
+          />
+        )}
 
         {refundHistory.length > 0 ? (
-          <Stack gap="sm">
-            <Title order={2} size="h5">
-              Возвраты
-            </Title>
-            {refundHistory.some((entry) => entry.status === "pending") ? (
-              <Text size="sm" c="dimmed">
-                Возврат в ожидании повторяется автоматически. Деньги ещё не
-                поступили на карту.
-              </Text>
-            ) : null}
-            {refundHistory.map((entry) => (
-              <Group key={entry.id} justify="space-between" wrap="wrap" gap={4}>
-                <Text size="sm" style={{ minWidth: 0 }}>
-                  {formatRuDate(entry.createdAt)} · возврат
+          <DataPanel title="Возвраты">
+            <Stack gap="sm">
+              {refundHistory.some((entry) => entry.status === "pending") ? (
+                <Text size="sm" c="dimmed">
+                  Возврат в ожидании повторяется автоматически. Деньги ещё не
+                  поступили на карту.
                 </Text>
-                <Text size="sm" c="dimmed" style={{ minWidth: 0 }}>
-                  {entry.amountLabel} · {refundStatusLabel(entry.status)}
-                </Text>
-              </Group>
-            ))}
-          </Stack>
+              ) : null}
+              <Stack gap={0}>
+                {refundHistory.map((entry, index) => (
+                  <Box key={entry.id}>
+                    {index === 0 ? null : <Divider />}
+                    <Group justify="space-between" wrap="wrap" gap={4} py="xs">
+                      <Text size="sm" style={{ minWidth: 0 }}>
+                        {formatRuDate(entry.createdAt)} · возврат
+                      </Text>
+                      <Text size="sm" c="dimmed" style={{ minWidth: 0 }}>
+                        {entry.amountLabel} · {refundStatusLabel(entry.status)}
+                      </Text>
+                    </Group>
+                  </Box>
+                ))}
+              </Stack>
+            </Stack>
+          </DataPanel>
         ) : null}
-      </Stack>
-    </Container>
+      </PageGrid>
+    </PageShell>
   );
 }

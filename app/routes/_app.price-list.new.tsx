@@ -1,16 +1,12 @@
-import {
-  Button,
-  Container,
-  Group,
-  Paper,
-  Stack,
-  Text,
-  Title,
-} from "@mantine/core";
+import { Button } from "@mantine/core";
 import { Link, data, redirect } from "react-router";
 
 import type { Route } from "./+types/_app.price-list.new";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { PriceItemForm } from "../components/price-list/PriceItemForm";
 import { requireUser } from "../lib/auth/session.server";
 import { parsePriceItemInput } from "../lib/price-list/inputs";
@@ -63,21 +59,17 @@ export default function NewPriceItem({
   actionData,
 }: Route.ComponentProps) {
   return (
-    <Container size="md" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
-          <Stack gap={2}>
-            <Title order={1} size="h3">
-              Новая позиция
-            </Title>
-            <Text c="dimmed" size="sm">
-              Работа или материал, который можно вставить в смету.
-            </Text>
-          </Stack>
-          <Button component={Link} to="/price-list" variant="default">
-            К прайс-листу
-          </Button>
-        </Group>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Новая позиция"
+          description="Работа или материал, который можно вставить в смету."
+          actions={
+            <Button component={Link} to="/price-list" variant="default">
+              К прайс-листу
+            </Button>
+          }
+        />
 
         {actionData && "error" in actionData ? (
           <Notification
@@ -87,7 +79,10 @@ export default function NewPriceItem({
           />
         ) : null}
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel
+          title="Данные позиции"
+          description="Заполните название, единицу, цену и себестоимость — остальное можно добавить позже."
+        >
           <PriceItemForm
             action="/price-list/new"
             intent="create"
@@ -95,8 +90,8 @@ export default function NewPriceItem({
             values={{ kind: loaderData.kind }}
             submitLabel="Сохранить позицию"
           />
-        </Paper>
-      </Stack>
-    </Container>
+        </DataPanel>
+      </PageGrid>
+    </PageShell>
   );
 }

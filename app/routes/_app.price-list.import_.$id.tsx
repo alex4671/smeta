@@ -1,22 +1,30 @@
 import {
   Badge,
   Button,
-  Container,
+  Divider,
   Group,
   NativeSelect,
-  Paper,
   Radio,
   SimpleGrid,
   Stack,
   Table,
   Text,
-  Title,
 } from "@mantine/core";
 import { useEffect, useRef, useState } from "react";
 import { data, Form, Link, redirect, useRevalidator } from "react-router";
 
 import type { Route } from "./+types/_app.price-list.import_.$id";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageShell } from "../components/layout/PageShell";
+import {
+  SidebarActionRow,
+  SidebarActions,
+  SidebarPanel,
+  SidebarStats,
+  SidebarTitleBlock,
+} from "../components/layout/SidebarPanel";
 import { requireUser } from "../lib/auth/session.server";
 import {
   IMPORT_FIELD_LABELS,
@@ -248,6 +256,11 @@ export default function PriceImportJob({
     job.state === "pending" ||
     job.state === "processing" ||
     job.state === "writing";
+  const showProgress =
+    (job.state === "pending" && !mappingIncomplete) ||
+    job.state === "processing" ||
+    job.state === "writing";
+  const hasStats = job.state === "ready" || job.state === "completed";
 
   // A new job phase gets a fresh two-minute budget. Adjusting state during
   // render is the documented way to react to a changed prop without an effect.
@@ -284,27 +297,68 @@ export default function PriceImportJob({
   }, [polling, poll.expired, poll.state, job.state]);
 
   return (
-    <Container size="lg" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
-          <Stack gap={2} style={{ minWidth: 0 }}>
-            <Title order={1} size="h3" style={{ overflowWrap: "anywhere" }}>
-              {job.fileName}
-            </Title>
-            <Group gap="xs" wrap="wrap">
-              <Badge color={job.stateColor} variant="light">
-                {job.stateLabel}
-              </Badge>
-              <Text size="sm" c="dimmed">
-                {job.format.toUpperCase()} · строк: {job.totalRows}
-              </Text>
-            </Group>
-          </Stack>
-          <Button component={Link} to="/price-list" variant="default">
-            К прайс-листу
-          </Button>
-        </Group>
+    <PageShell>
+      <PageGrid
+        sidebar={
+          <SidebarPanel>
+            <SidebarTitleBlock
+              title={job.fileName}
+              badges={
+                <Badge color={job.stateColor} variant="light">
+                  {job.stateLabel}
+                </Badge>
+              }
+              meta={`${job.format.toUpperCase()} · строк: ${job.totalRows}`}
+            />
 
+            {hasStats ? (
+              <>
+                <Divider />
+                <SidebarStats
+                  items={[
+                    { label: "Новых позиций", value: job.okRows },
+                    { label: "Дубликатов", value: job.duplicateRows },
+                    { label: "Ошибок", value: job.errorRows },
+                    { label: "Всего строк", value: job.totalRows },
+                  ]}
+                />
+              </>
+            ) : null}
+
+            <Divider />
+
+            <SidebarActions>
+              <Button component={Link} to="/price-list" size="sm" fullWidth>
+                К прайс-листу
+              </Button>
+              {showProgress || job.state !== "completed" ? (
+                <SidebarActionRow>
+                  {showProgress ? (
+                    <Form method="get">
+                      <Button type="submit" size="xs" variant="default">
+                        Обновить
+                      </Button>
+                    </Form>
+                  ) : null}
+                  {job.state !== "completed" ? (
+                    <Form method="post">
+                      <input type="hidden" name="intent" value="cancel" />
+                      <Button
+                        type="submit"
+                        size="xs"
+                        variant="default"
+                        color="red"
+                      >
+                        Отменить импорт
+                      </Button>
+                    </Form>
+                  ) : null}
+                </SidebarActionRow>
+              ) : null}
+            </SidebarActions>
+          </SidebarPanel>
+        }
+      >
         {actionData && "error" in actionData ? (
           <Notification
             type="error"
@@ -314,32 +368,25 @@ export default function PriceImportJob({
         ) : null}
 
         {confirmed && job.state !== "failed" ? (
-          <Paper withBorder p="md" radius="md">
+          <DataPanel title="Статус импорта">
             <Text size="sm">
               {job.state === "completed"
                 ? `Импорт завершён: записано ${job.writtenRows}, обновлено ${job.updatedRows}, пропущено ${job.skippedRows}.`
                 : "Импорт подтверждён. Запись идёт в фоне — обновите страницу через несколько секунд."}
             </Text>
-          </Paper>
+          </DataPanel>
         ) : null}
 
         {job.failureReason ? (
-          <Paper withBorder p="md" radius="md">
-            <Stack gap={2}>
-              <Text fw={600} size="sm">
-                Не удалось обработать файл
-              </Text>
-              <Text size="sm" c="dimmed" style={{ overflowWrap: "anywhere" }}>
-                {job.failureReason}
-              </Text>
-            </Stack>
-          </Paper>
+          <DataPanel title="Не удалось обработать файл">
+            <Text size="sm" c="dimmed" style={{ overflowWrap: "anywhere" }}>
+              {job.failureReason}
+            </Text>
+          </DataPanel>
         ) : null}
 
-        {(job.state === "pending" && !mappingIncomplete) ||
-        job.state === "processing" ||
-        job.state === "writing" ? (
-          <Paper withBorder p="md" radius="md">
+        {showProgress ? (
+          <DataPanel title="Обработка файла">
             <Stack gap="sm" align="flex-start">
               <Text size="sm">
                 {job.state === "pending"
@@ -348,11 +395,6 @@ export default function PriceImportJob({
                     ? "Файл обрабатывается. Предпросмотр появится после этого шага."
                     : `Записываем строки: ${job.writtenRows + job.updatedRows + job.skippedRows} из ${job.okRows + job.duplicateRows}.`}
               </Text>
-              <Form method="get">
-                <Button type="submit" variant="default">
-                  Обновить
-                </Button>
-              </Form>
               {poll.expired ? (
                 <Text size="xs" c="dimmed">
                   Автообновление остановлено. Нажмите «Обновить», чтобы
@@ -360,24 +402,21 @@ export default function PriceImportJob({
                 </Text>
               ) : null}
             </Stack>
-          </Paper>
+          </DataPanel>
         ) : null}
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel
+          title="Сопоставление колонок"
+          description="Название и единица обязательны: вместе они определяют дубликат. Остальные колонки можно не выбирать."
+        >
           <Form method="post">
             <input type="hidden" name="intent" value="map" />
             <Stack gap="sm">
-              <Title order={2} size="h5">
-                Сопоставление колонок
-              </Title>
-              <Text size="sm" c="dimmed">
-                Название и единица обязательны: вместе они определяют дубликат.
-                Остальные колонки можно не выбирать.
-              </Text>
               <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="sm">
                 {IMPORT_TARGET_FIELDS.map((field) => (
                   <NativeSelect
                     key={field}
+                    size="sm"
                     label={IMPORT_FIELD_LABELS[field]}
                     name={"map_" + field}
                     defaultValue={
@@ -390,6 +429,7 @@ export default function PriceImportJob({
               <Group gap="sm" wrap="wrap">
                 <Button
                   type="submit"
+                  size="sm"
                   variant="default"
                   disabled={job.state === "completed"}
                 >
@@ -403,45 +443,13 @@ export default function PriceImportJob({
               </Group>
             </Stack>
           </Form>
-        </Paper>
+        </DataPanel>
 
         {job.state === "ready" ? (
           <>
-            <Paper withBorder p="md" radius="md">
-              <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
-                <Stack gap={2}>
-                  <Text size="xs" c="dimmed">
-                    Новых позиций
-                  </Text>
-                  <Text fw={600}>{job.okRows}</Text>
-                </Stack>
-                <Stack gap={2}>
-                  <Text size="xs" c="dimmed">
-                    Дубликатов
-                  </Text>
-                  <Text fw={600}>{job.duplicateRows}</Text>
-                </Stack>
-                <Stack gap={2}>
-                  <Text size="xs" c="dimmed">
-                    Ошибок
-                  </Text>
-                  <Text fw={600}>{job.errorRows}</Text>
-                </Stack>
-                <Stack gap={2}>
-                  <Text size="xs" c="dimmed">
-                    Всего строк
-                  </Text>
-                  <Text fw={600}>{job.totalRows}</Text>
-                </Stack>
-              </SimpleGrid>
-            </Paper>
-
             {problems.length > 0 ? (
-              <Paper withBorder p="md" radius="md">
+              <DataPanel title="Строки с ошибками">
                 <Stack gap="xs">
-                  <Title order={2} size="h5">
-                    Строки с ошибками
-                  </Title>
                   {problems.map((row) => (
                     <Text
                       key={row.id}
@@ -457,20 +465,15 @@ export default function PriceImportJob({
                     </Text>
                   ) : null}
                 </Stack>
-              </Paper>
+              </DataPanel>
             ) : null}
 
             {duplicates.length > 0 ? (
-              <Paper withBorder p="md" radius="md">
+              <DataPanel
+                title="Дубликаты"
+                description="Эти строки совпадают с прайсом или с более ранней строкой файла по виду, названию и единице. Без вашего выбора они не запишутся."
+              >
                 <Stack gap="xs">
-                  <Title order={2} size="h5">
-                    Дубликаты
-                  </Title>
-                  <Text size="sm" c="dimmed">
-                    Эти строки совпадают с прайсом или с более ранней строкой
-                    файла по виду, названию и единице. Без вашего выбора они не
-                    запишутся.
-                  </Text>
                   {duplicates.map((row) => (
                     <Text
                       key={row.id}
@@ -490,16 +493,17 @@ export default function PriceImportJob({
                     </Text>
                   ) : null}
                 </Stack>
-              </Paper>
+              </DataPanel>
             ) : null}
 
-            <Paper withBorder p="md" radius="md">
+            <DataPanel title="Предпросмотр">
               <Stack gap="sm">
-                <Title order={2} size="h5">
-                  Предпросмотр
-                </Title>
                 <Table.ScrollContainer minWidth={640}>
-                  <Table striped highlightOnHover>
+                  <Table
+                    highlightOnHover
+                    verticalSpacing="xs"
+                    style={{ fontSize: "var(--mantine-font-size-sm)" }}
+                  >
                     <Table.Thead>
                       <Table.Tr>
                         <Table.Th>Строка</Table.Th>
@@ -537,9 +541,9 @@ export default function PriceImportJob({
                   Показаны первые {preview.length} строк.
                 </Text>
               </Stack>
-            </Paper>
+            </DataPanel>
 
-            <Paper withBorder p="md" radius="md">
+            <DataPanel title="Подтверждение импорта">
               <Form method="post">
                 <input type="hidden" name="intent" value="confirm" />
                 <Stack gap="md">
@@ -565,7 +569,7 @@ export default function PriceImportJob({
                     <input type="hidden" name="duplicatePolicy" value="skip" />
                   )}
                   <Group gap="sm" wrap="wrap">
-                    <Button type="submit" disabled={!hasRows}>
+                    <Button type="submit" size="sm" disabled={!hasRows}>
                       Импортировать
                     </Button>
                     <Text size="xs" c="dimmed">
@@ -576,36 +580,24 @@ export default function PriceImportJob({
                   </Group>
                 </Stack>
               </Form>
-            </Paper>
+            </DataPanel>
           </>
         ) : null}
 
         {job.state === "completed" ? (
-          <Paper withBorder p="md" radius="md">
+          <DataPanel title="Итог импорта">
             <Stack gap="sm" align="flex-start">
-              <Title order={2} size="h5">
-                Итог импорта
-              </Title>
               <Text size="sm">
                 Записано новых: {job.writtenRows}. Обновлено: {job.updatedRows}.
                 Пропущено: {job.skippedRows}. Ошибок в файле: {job.errorRows}.
               </Text>
-              <Button component={Link} to="/price-list">
+              <Button component={Link} to="/price-list" size="sm">
                 Открыть прайс-лист
               </Button>
             </Stack>
-          </Paper>
+          </DataPanel>
         ) : null}
-
-        {job.state !== "completed" ? (
-          <Form method="post">
-            <input type="hidden" name="intent" value="cancel" />
-            <Button type="submit" variant="default" color="red">
-              Отменить импорт
-            </Button>
-          </Form>
-        ) : null}
-      </Stack>
-    </Container>
+      </PageGrid>
+    </PageShell>
   );
 }

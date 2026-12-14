@@ -1,21 +1,27 @@
 import {
   Anchor,
+  Box,
   Button,
-  Container,
+  Divider,
   Group,
   NativeSelect,
-  Paper,
   SimpleGrid,
   Stack,
   Text,
   TextInput,
-  Title,
 } from "@mantine/core";
+import IconBuilding from "@tabler/icons-react/icons/IconBuilding";
+import IconSearchOff from "@tabler/icons-react/icons/IconSearchOff";
 import { data, Form, Link } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/_app.objects._index";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { EmptyState } from "../components/layout/EmptyState";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { requireUser } from "../lib/auth/session.server";
 import { parseObjectInput } from "../lib/clients/clients";
 import {
@@ -88,26 +94,22 @@ export default function Objects({
   const { objects, clients, search } = loaderData;
 
   return (
-    <Container size="xl" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
-          <Stack gap={2}>
-            <Title order={1} size="h3">
-              Объекты
-            </Title>
-            <Text c="dimmed" size="sm">
-              Адреса, клиенты и все сметы по каждому объекту.
-            </Text>
-          </Stack>
-          <Group gap="sm" wrap="wrap">
-            <Button component={Link} to="/clients" variant="default">
-              Клиенты
-            </Button>
-            <Button component={Link} to="/estimates" variant="default">
-              К сметам
-            </Button>
-          </Group>
-        </Group>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Объекты"
+          description="Адреса, клиенты и все сметы по каждому объекту."
+          actions={
+            <>
+              <Button component={Link} to="/clients" variant="default">
+                Клиенты
+              </Button>
+              <Button component={Link} to="/estimates" variant="default">
+                К сметам
+              </Button>
+            </>
+          }
+        />
 
         {actionData && "ok" in actionData ? (
           <Notification
@@ -124,48 +126,52 @@ export default function Objects({
           />
         ) : null}
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel
+          title="Фильтры"
+          description="Поиск по названию или адресу — запрос остаётся в адресе страницы."
+        >
           <Form method="get" action="/objects" key={search}>
             <Group gap="sm" align="flex-end" wrap="wrap">
               <TextInput
                 label="Поиск"
                 name="q"
+                size="sm"
                 defaultValue={search}
                 placeholder="Название или адрес"
                 style={{ flex: 1, minWidth: 220 }}
               />
-              <Button type="submit" variant="default">
+              <Button type="submit" variant="default" size="sm">
                 Показать
               </Button>
-              <Button component={Link} to="/objects" variant="subtle">
+              <Button component={Link} to="/objects" variant="subtle" size="sm">
                 Сбросить
               </Button>
             </Group>
           </Form>
-        </Paper>
+        </DataPanel>
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel title="Новый объект">
           <Form method="post">
-            <Stack gap="md">
-              <Title order={2} size="h5">
-                Новый объект
-              </Title>
+            <Stack gap="sm">
               <input type="hidden" name="intent" value="create" />
-              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
                 <TextInput
                   label="Название объекта"
                   name="name"
+                  size="sm"
                   required
                   placeholder="Квартира, офис, дом"
                 />
                 <TextInput
                   label="Адрес"
                   name="address"
+                  size="sm"
                   placeholder="Улица, дом, квартира"
                 />
                 <NativeSelect
                   label="Клиент объекта"
                   name="clientId"
+                  size="sm"
                   data={[
                     { value: "", label: "Без клиента" },
                     ...clients.map((entry) => ({
@@ -175,82 +181,99 @@ export default function Objects({
                   ]}
                 />
               </SimpleGrid>
-              <Button type="submit" style={{ alignSelf: "flex-start" }}>
+              <Button
+                type="submit"
+                size="sm"
+                style={{ alignSelf: "flex-start" }}
+              >
                 Создать объект
               </Button>
             </Stack>
           </Form>
-        </Paper>
+        </DataPanel>
 
-        {objects.length === 0 ? (
-          <Paper withBorder p="xl" radius="md">
-            <Stack gap="sm" align="flex-start">
-              <Title order={2} size="h5">
-                {search ? "Ничего не найдено" : "Пока нет объектов"}
-              </Title>
-              <Text size="sm" c="dimmed">
-                {search
-                  ? "Измените запрос или сбросьте поиск."
-                  : "Создайте объект здесь или прямо в смете — он появится в этом списке."}
-              </Text>
-            </Stack>
-          </Paper>
-        ) : (
-          <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-            {objects.map((entry) => (
-              <Paper
-                key={entry.id}
-                withBorder
-                p="md"
-                radius="md"
-                data-testid="object-card"
-              >
-                <Stack gap="xs">
+        {objects.length > 0 ? (
+          <DataPanel
+            title="Список"
+            description="Откройте карточку объекта, чтобы изменить данные и увидеть сметы."
+          >
+            <Stack gap={0}>
+              {objects.map((entry, index) => (
+                <Box key={entry.id} data-testid="object-card">
+                  {index === 0 ? null : <Divider />}
                   <Group
                     justify="space-between"
-                    gap="sm"
-                    wrap="wrap"
                     align="flex-start"
+                    wrap="wrap"
+                    gap="md"
+                    py="sm"
                   >
-                    <Anchor
-                      component={Link}
-                      to={"/objects/" + entry.id}
-                      fw={600}
-                      style={{ overflowWrap: "anywhere" }}
-                    >
-                      {entry.name}
-                    </Anchor>
+                    <Stack gap={3} style={{ minWidth: 0, flex: "1 1 260px" }}>
+                      <Group gap="sm" wrap="wrap" align="center">
+                        <Anchor
+                          component={Link}
+                          to={"/objects/" + entry.id}
+                          fw={600}
+                          size="sm"
+                          style={{ overflowWrap: "anywhere" }}
+                        >
+                          {entry.name}
+                        </Anchor>
+                      </Group>
+                      <Text
+                        size="sm"
+                        c="dimmed"
+                        style={{ overflowWrap: "anywhere" }}
+                      >
+                        {entry.address ?? "Адрес не указан"}
+                      </Text>
+                      <Text size="sm" style={{ overflowWrap: "anywhere" }}>
+                        Клиент: {entry.clientName ?? "не указан"}
+                      </Text>
+                      <Text size="sm">
+                        Смет: {entry.estimateCount}
+                        {entry.openCount > 0
+                          ? " · открытых: " + entry.openCount
+                          : ""}
+                      </Text>
+                      {entry.lastEstimateLabel ? (
+                        <Text size="xs" c="dimmed">
+                          Последняя смета: {entry.lastEstimateLabel}
+                        </Text>
+                      ) : null}
+                    </Stack>
                     <Text fw={600} style={{ whiteSpace: "nowrap" }}>
                       {entry.debtLabel}
                     </Text>
                   </Group>
-                  <Text
-                    size="sm"
-                    c="dimmed"
-                    style={{ overflowWrap: "anywhere" }}
-                  >
-                    {entry.address ?? "Адрес не указан"}
-                  </Text>
-                  <Text size="sm">
-                    Клиент: {entry.clientName ?? "не указан"}
-                  </Text>
-                  <Text size="sm">
-                    Смет: {entry.estimateCount}
-                    {entry.openCount > 0
-                      ? " · открытых: " + entry.openCount
-                      : ""}
-                  </Text>
-                  {entry.lastEstimateLabel ? (
-                    <Text size="xs" c="dimmed">
-                      Последняя смета: {entry.lastEstimateLabel}
-                    </Text>
-                  ) : null}
-                </Stack>
-              </Paper>
-            ))}
-          </SimpleGrid>
+                </Box>
+              ))}
+            </Stack>
+          </DataPanel>
+        ) : search ? (
+          <EmptyState
+            icon={<IconSearchOff size={22} stroke={1.75} />}
+            title="Ничего не найдено"
+            description="Измените запрос или сбросьте поиск."
+            actions={
+              <Button
+                component={Link}
+                to="/objects"
+                variant="default"
+                size="sm"
+              >
+                Сбросить поиск
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={<IconBuilding size={22} stroke={1.75} />}
+            title="Пока нет объектов"
+            description="Создайте объект здесь или прямо в смете — он появится в этом списке."
+          />
         )}
-      </Stack>
-    </Container>
+      </PageGrid>
+    </PageShell>
   );
 }

@@ -1,5 +1,5 @@
-import { Button, Container, Paper, Stack, Text, Title } from "@mantine/core";
-import { data, Form, useNavigation } from "react-router";
+import { Button, Divider } from "@mantine/core";
+import { data, Form, Link, useNavigation } from "react-router";
 
 import type { Route } from "./+types/_app.account";
 import { AccountBillingSection } from "../components/AccountBillingSection";
@@ -11,6 +11,16 @@ import { AccountPasswordSection } from "../components/AccountPasswordSection";
 import { AccountProfileSection } from "../components/AccountProfileSection";
 import { AccountSessionsSection } from "../components/AccountSessionsSection";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageShell } from "../components/layout/PageShell";
+import {
+  SidebarActionRow,
+  SidebarActions,
+  SidebarPanel,
+  SidebarStats,
+  SidebarTitleBlock,
+} from "../components/layout/SidebarPanel";
 import { accountPhases } from "../lib/auth/account-phase";
 import { currentEmailChangePhase } from "../lib/auth/email-change-phase";
 import {
@@ -162,19 +172,48 @@ export default function Account({
   // own intent's phase and only the form in flight shows a loading state.
   const submission = (intent: string) =>
     submissionPhase(navigation, { path: "/account", intent });
+  const stats = [
+    ...(isMember
+      ? []
+      : [
+          {
+            label: "Тариф",
+            value: billing.plan?.name ?? "Бесплатный",
+          },
+        ]),
+    { label: "Сессии", value: String(sessions.length) },
+  ];
 
   return (
-    <Container size="xl" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Stack gap={2}>
-          <Title order={1} size="h3">
-            Аккаунт
-          </Title>
-          <Text c="dimmed" size="sm">
-            Ваш профиль, данные для входа и активные сессии.
-          </Text>
-        </Stack>
-
+    <PageShell>
+      <PageGrid
+        sidebar={
+          <SidebarPanel>
+            <SidebarTitleBlock
+              title="Аккаунт"
+              meta="Ваш профиль, данные для входа и активные сессии."
+            />
+            <Divider />
+            <SidebarStats items={stats} />
+            <Divider />
+            <SidebarActions>
+              <Button component={Link} to="/profile" size="sm" fullWidth>
+                Профиль исполнителя
+              </Button>
+              <SidebarActionRow>
+                <Button
+                  component={Link}
+                  to="/estimates"
+                  size="xs"
+                  variant="default"
+                >
+                  К сметам
+                </Button>
+              </SidebarActionRow>
+            </SidebarActions>
+          </SidebarPanel>
+        }
+      >
         {actionData?.ok ? (
           <Notification
             type="success"
@@ -192,35 +231,28 @@ export default function Account({
         ) : null}
 
         {isMember ? (
-          <Paper withBorder p="lg" radius="md">
-            <Stack gap="sm">
-              <Title order={2} size="h5">
-                {roleLabel}
-              </Title>
-              <Text size="sm" c="dimmed">
-                Здесь только ваши личные настройки. Сметы, клиенты и объекты
-                команды доступны в рабочих разделах. Выйти из команды можно
-                здесь — доступ к данным команды закроется сразу.
-              </Text>
-              <Form
-                method="post"
-                onSubmit={(event) => {
-                  if (
-                    !window.confirm(
-                      "Выйти из команды? Доступ к сметам и объектам команды закроется.",
-                    )
-                  ) {
-                    event.preventDefault();
-                  }
-                }}
-              >
-                <input type="hidden" name="intent" value="leave-team" />
-                <Button type="submit" color="red" variant="light">
-                  Выйти из команды
-                </Button>
-              </Form>
-            </Stack>
-          </Paper>
+          <DataPanel
+            title={roleLabel}
+            description="Здесь только ваши личные настройки. Сметы, клиенты и объекты команды доступны в рабочих разделах. Выйти из команды можно здесь — доступ к данным команды закроется сразу."
+          >
+            <Form
+              method="post"
+              onSubmit={(event) => {
+                if (
+                  !window.confirm(
+                    "Выйти из команды? Доступ к сметам и объектам команды закроется.",
+                  )
+                ) {
+                  event.preventDefault();
+                }
+              }}
+            >
+              <input type="hidden" name="intent" value="leave-team" />
+              <Button type="submit" color="red" variant="light" size="sm">
+                Выйти из команды
+              </Button>
+            </Form>
+          </DataPanel>
         ) : null}
 
         {isMember ? null : (
@@ -265,7 +297,7 @@ export default function Account({
           changesPassword={changesPassword}
           submission={submission}
         />
-      </Stack>
-    </Container>
+      </PageGrid>
+    </PageShell>
   );
 }

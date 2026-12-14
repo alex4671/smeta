@@ -149,7 +149,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         }}
       >
         <Container size="xl">
-          <Group gap="md" wrap="wrap" py="xs">
+          <Group gap="md" wrap="wrap" py="sm">
             <Anchor
               component={Link}
               to="/dashboard"
@@ -173,13 +173,14 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
               <Group
                 component="nav"
                 aria-label="Разделы"
-                gap="md"
+                gap="sm"
                 wrap="nowrap"
               >
                 <Anchor
                   component={Link}
                   to="/estimates"
                   fw={500}
+                  size="sm"
                   style={{ display: "flex", alignItems: "center" }}
                 >
                   Сметы
@@ -189,6 +190,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                     component={Link}
                     to="/sales"
                     fw={500}
+                    size="sm"
                     style={{ display: "flex", alignItems: "center" }}
                   >
                     Продажи
@@ -198,6 +200,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                   component={Link}
                   to="/clients"
                   fw={500}
+                  size="sm"
                   style={{ display: "flex", alignItems: "center" }}
                 >
                   Клиенты
@@ -206,6 +209,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                   component={Link}
                   to="/objects"
                   fw={500}
+                  size="sm"
                   style={{ display: "flex", alignItems: "center" }}
                 >
                   Объекты
@@ -215,6 +219,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                     component={Link}
                     to="/price-list"
                     fw={500}
+                    size="sm"
                     style={{ display: "flex", alignItems: "center" }}
                   >
                     Прайс-лист
@@ -224,6 +229,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                   component={Link}
                   to="/audit"
                   fw={500}
+                  size="sm"
                   style={{ display: "flex", alignItems: "center" }}
                 >
                   Проверка
@@ -234,6 +240,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                       component={Link}
                       to="/brigade"
                       fw={500}
+                      size="sm"
                       style={{ display: "flex", alignItems: "center" }}
                     >
                       Страница
@@ -242,6 +249,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                       component={Link}
                       to="/team"
                       fw={500}
+                      size="sm"
                       style={{ display: "flex", alignItems: "center" }}
                     >
                       Команда
@@ -250,6 +258,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                       component={Link}
                       to="/invite"
                       fw={500}
+                      size="sm"
                       style={{ display: "flex", alignItems: "center" }}
                     >
                       Пригласить
@@ -270,6 +279,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                     component={Link}
                     to="/integrations"
                     fw={500}
+                    size="sm"
                     style={{ display: "flex", alignItems: "center" }}
                   >
                     Интеграции
@@ -293,7 +303,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                       variant="subtle"
                       size="lg"
                     >
-                      <IconUser size={20} stroke={1.75} />
+                      <IconUser size={18} stroke={1.75} />
                     </ActionIcon>
                   </Tooltip>
                   <Tooltip label="Оплата">
@@ -304,7 +314,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                       variant="subtle"
                       size="lg"
                     >
-                      <IconCreditCard size={20} stroke={1.75} />
+                      <IconCreditCard size={18} stroke={1.75} />
                     </ActionIcon>
                   </Tooltip>
                   <Tooltip label="Тариф Про">
@@ -315,7 +325,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                       variant="subtle"
                       size="lg"
                     >
-                      <IconSparkles size={20} stroke={1.75} />
+                      <IconSparkles size={18} stroke={1.75} />
                     </ActionIcon>
                   </Tooltip>
                 </>
@@ -328,7 +338,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                   variant="subtle"
                   size="lg"
                 >
-                  <IconSettings size={20} stroke={1.75} />
+                  <IconSettings size={18} stroke={1.75} />
                 </ActionIcon>
               </Tooltip>
               {canManageSettings ? (
@@ -344,7 +354,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                     size="lg"
                     loading={isSigningOut}
                   >
-                    <IconLogout size={20} stroke={1.75} />
+                    <IconLogout size={18} stroke={1.75} />
                   </ActionIcon>
                 </Tooltip>
               </Form>

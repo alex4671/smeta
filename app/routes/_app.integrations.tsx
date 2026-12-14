@@ -4,7 +4,6 @@ import {
   Button,
   Checkbox,
   Code,
-  Container,
   Divider,
   Group,
   Paper,
@@ -13,14 +12,20 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
 } from "@mantine/core";
+import IconKey from "@tabler/icons-react/icons/IconKey";
+import IconSend from "@tabler/icons-react/icons/IconSend";
+import IconWebhook from "@tabler/icons-react/icons/IconWebhook";
 import { data, Form, Link } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/_app.integrations";
 import { Notification } from "../components/Notification";
-import { Section } from "../components/Section";
+import { DataPanel } from "../components/layout/DataPanel";
+import { EmptyState } from "../components/layout/EmptyState";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { requireUser } from "../lib/auth/session.server";
 import { getEntitlements } from "../lib/billing/entitlement.server";
 import {
@@ -278,12 +283,9 @@ export default function IntegrationsPage({
 }: Route.ComponentProps) {
   if (!loaderData.allowed) {
     return (
-      <Container size="lg" py={{ base: "xl", sm: 80 }}>
-        <Paper withBorder p="xl" radius="md">
-          <Stack gap="md" align="flex-start">
-            <Title order={1} size="h3">
-              Интеграции
-            </Title>
+      <PageShell>
+        <PageGrid>
+          <DataPanel title="Интеграции">
             <Alert color="blue" variant="light" title="Нужен тариф «Бригада»">
               <Stack gap="sm">
                 <Text size="sm">
@@ -295,15 +297,16 @@ export default function IntegrationsPage({
                   component={Link}
                   to="/billing"
                   variant="light"
+                  size="sm"
                   style={{ alignSelf: "flex-start" }}
                 >
                   Перейти к тарифам
                 </Button>
               </Stack>
             </Alert>
-          </Stack>
-        </Paper>
-      </Container>
+          </DataPanel>
+        </PageGrid>
+      </PageShell>
     );
   }
 
@@ -323,17 +326,12 @@ export default function IntegrationsPage({
     | undefined;
 
   return (
-    <Container size="lg" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Stack gap={2}>
-          <Title order={1} size="h3">
-            Интеграции
-          </Title>
-          <Text c="dimmed" size="sm">
-            API для чтения и создания смет, клиентов и объектов, исходящие
-            webhooks и выгрузка CSV. Секреты видны только на сервере.
-          </Text>
-        </Stack>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Интеграции"
+          description="API для чтения и создания смет, клиентов и объектов, исходящие webhooks и выгрузка CSV. Секреты видны только на сервере."
+        />
 
         {result?.ok ? (
           <Notification type="success" message={result.ok} resetKey={result} />
@@ -371,7 +369,7 @@ export default function IntegrationsPage({
           </Alert>
         ) : null}
 
-        <Section
+        <DataPanel
           title="API-ключи"
           description="Ключ даёт доступ только к выбранным правам. Отзыв действует сразу."
         >
@@ -384,8 +382,9 @@ export default function IntegrationsPage({
                 placeholder="amoCRM, отчётность, 1С"
                 required
                 maxLength={80}
+                size="sm"
               />
-              <SimpleGrid cols={{ base: 1, sm: 2 }}>
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
                 {scopes.map((scope: { value: ApiScope; label: string }) => (
                   <Checkbox
                     key={scope.value}
@@ -396,19 +395,24 @@ export default function IntegrationsPage({
                   />
                 ))}
               </SimpleGrid>
-              <Button type="submit" style={{ alignSelf: "flex-start" }}>
+              <Button
+                type="submit"
+                size="sm"
+                style={{ alignSelf: "flex-start" }}
+              >
                 Создать ключ
               </Button>
             </Stack>
           </Form>
 
           {keys.length === 0 ? (
-            <Text size="sm" c="dimmed">
-              Ключей пока нет.
-            </Text>
+            <EmptyState
+              icon={<IconKey size={22} stroke={1.75} />}
+              title="Ключей пока нет."
+            />
           ) : (
             <Table.ScrollContainer minWidth={640}>
-              <Table verticalSpacing="sm" highlightOnHover>
+              <Table highlightOnHover verticalSpacing="xs">
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th>Название</Table.Th>
@@ -421,7 +425,9 @@ export default function IntegrationsPage({
                 <Table.Tbody>
                   {keys.map((key) => (
                     <Table.Tr key={key.id}>
-                      <Table.Td>{key.name}</Table.Td>
+                      <Table.Td>
+                        <Text size="sm">{key.name}</Text>
+                      </Table.Td>
                       <Table.Td>
                         <Code>{key.keyPrefix}</Code>
                       </Table.Td>
@@ -429,7 +435,7 @@ export default function IntegrationsPage({
                         <Text size="xs">{key.scopes.join(", ")}</Text>
                       </Table.Td>
                       <Table.Td>
-                        <Text size="xs">{key.createdAt}</Text>
+                        <Text size="sm">{key.createdAt}</Text>
                         <Text size="xs" c="dimmed">
                           {key.revokedAt
                             ? "Отозван " + key.revokedAt
@@ -440,7 +446,9 @@ export default function IntegrationsPage({
                       </Table.Td>
                       <Table.Td>
                         {key.revokedAt ? (
-                          <Badge color="gray">Отозван</Badge>
+                          <Badge color="gray" variant="light">
+                            Отозван
+                          </Badge>
                         ) : (
                           <Form method="post">
                             <input
@@ -484,22 +492,23 @@ export default function IntegrationsPage({
               nextCursor.
             </Text>
           </Stack>
-        </Section>
+        </DataPanel>
 
-        <Section
+        <DataPanel
           title="Исходящие webhooks"
           description="Подпись HMAC, повторы с backoff и журнал доставок. Каждое событие несёт идентификатор доставки."
         >
           <Form method="post">
             <input type="hidden" name="intent" value="create-webhook" />
             <Stack gap="sm">
-              <SimpleGrid cols={{ base: 1, sm: 2 }}>
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
                 <TextInput
                   name="name"
                   label="Название"
                   placeholder="Приёмник CRM"
                   required
                   maxLength={100}
+                  size="sm"
                 />
                 <TextInput
                   name="url"
@@ -507,12 +516,13 @@ export default function IntegrationsPage({
                   placeholder="https://example.com/smeta/webhook"
                   required
                   maxLength={500}
+                  size="sm"
                 />
               </SimpleGrid>
               <Text size="sm" fw={600}>
                 События
               </Text>
-              <SimpleGrid cols={{ base: 1, sm: 2 }}>
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
                 {eventTypes.map((event) => (
                   <Checkbox
                     key={event.value}
@@ -523,25 +533,33 @@ export default function IntegrationsPage({
                   />
                 ))}
               </SimpleGrid>
-              <Button type="submit" style={{ alignSelf: "flex-start" }}>
+              <Button
+                type="submit"
+                size="sm"
+                style={{ alignSelf: "flex-start" }}
+              >
                 Подключить webhook
               </Button>
             </Stack>
           </Form>
 
           {endpoints.length === 0 ? (
-            <Text size="sm" c="dimmed">
-              Приёмников пока нет.
-            </Text>
+            <EmptyState
+              icon={<IconWebhook size={22} stroke={1.75} />}
+              title="Приёмников пока нет."
+            />
           ) : (
             <Stack gap="sm">
               {endpoints.map((endpoint) => (
-                <Paper key={endpoint.id} withBorder p="sm" radius="sm">
+                <Paper key={endpoint.id} withBorder p="sm" radius="md">
                   <Stack gap={4}>
                     <Group justify="space-between" gap="sm" wrap="wrap">
                       <Group gap="xs">
                         <Text fw={600}>{endpoint.name}</Text>
-                        <Badge color={endpoint.active ? "green" : "gray"}>
+                        <Badge
+                          color={endpoint.active ? "green" : "gray"}
+                          variant="light"
+                        >
                           {endpoint.active ? "Включён" : "Выключен"}
                         </Badge>
                       </Group>
@@ -599,17 +617,18 @@ export default function IntegrationsPage({
           )}
 
           <Divider />
-          <Stack gap={4}>
+          <Stack gap="sm">
             <Text size="sm" fw={600}>
               Журнал доставок
             </Text>
             {deliveries.length === 0 ? (
-              <Text size="sm" c="dimmed">
-                Доставок пока не было.
-              </Text>
+              <EmptyState
+                icon={<IconSend size={22} stroke={1.75} />}
+                title="Доставок пока не было."
+              />
             ) : (
               <Table.ScrollContainer minWidth={720}>
-                <Table verticalSpacing="xs">
+                <Table highlightOnHover verticalSpacing="xs">
                   <Table.Thead>
                     <Table.Tr>
                       <Table.Th>Время</Table.Th>
@@ -623,9 +642,11 @@ export default function IntegrationsPage({
                     {deliveries.map((delivery) => (
                       <Table.Tr key={delivery.id}>
                         <Table.Td>
-                          <Text size="xs">{delivery.createdAt}</Text>
+                          <Text size="sm">{delivery.createdAt}</Text>
                         </Table.Td>
-                        <Table.Td>{delivery.endpointName}</Table.Td>
+                        <Table.Td>
+                          <Text size="sm">{delivery.endpointName}</Text>
+                        </Table.Td>
                         <Table.Td>
                           <Text size="xs">{delivery.eventLabel}</Text>
                         </Table.Td>
@@ -648,9 +669,9 @@ export default function IntegrationsPage({
               </Table.ScrollContainer>
             )}
           </Stack>
-        </Section>
+        </DataPanel>
 
-        <Section
+        <DataPanel
           title="Выгрузка и готовые коннекторы"
           description="CSV открывается в Google Sheets и импортируется в 1С. Отдельных живых коннекторов amoCRM и Битрикс24 пока нет."
         >
@@ -659,7 +680,8 @@ export default function IntegrationsPage({
               component="a"
               href="/integrations/export"
               variant="light"
-              style={{ alignSelf: "flex-start" }}
+              size="sm"
+              w="fit-content"
             >
               Скачать сметы в CSV
             </Button>
@@ -675,8 +697,8 @@ export default function IntegrationsPage({
               синхронизация: изменения из CRM обратно в смету не приходят.
             </Text>
           </Stack>
-        </Section>
-      </Stack>
-    </Container>
+        </DataPanel>
+      </PageGrid>
+    </PageShell>
   );
 }

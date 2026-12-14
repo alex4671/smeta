@@ -1,20 +1,23 @@
 import {
   Alert,
   Badge,
+  Box,
   Button,
-  Container,
+  Divider,
   FileInput,
   Group,
-  Paper,
   Stack,
   Text,
-  Title,
 } from "@mantine/core";
 import IconArrowLeft from "@tabler/icons-react/icons/IconArrowLeft";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import type { Route } from "./+types/_app.estimates.import";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { requireUser } from "../lib/auth/session.server";
 import {
   ESTIMATE_IMPORT_FILE_HELP,
@@ -128,28 +131,22 @@ export default function EstimateImport({
   const quota = actionData?.quota ?? loaderData.quota;
 
   return (
-    <Container size="md" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
-          <Stack gap={2}>
-            <Title order={1} size="h3">
-              Импорт старой сметы
-            </Title>
-            <Text c="dimmed" size="sm">
-              Загрузите старую смету, проверьте строки и перенесите их в новую
-              смету или свой прайс. Ничего не запишется без вашего
-              подтверждения.
-            </Text>
-          </Stack>
-          <Button
-            component={Link}
-            to="/estimates"
-            variant="default"
-            leftSection={<IconArrowLeft size={18} stroke={2} />}
-          >
-            К сметам
-          </Button>
-        </Group>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Импорт старой сметы"
+          description="Загрузите старую смету, проверьте строки и перенесите их в новую смету или свой прайс. Ничего не запишется без вашего подтверждения."
+          actions={
+            <Button
+              component={Link}
+              to="/estimates"
+              variant="default"
+              leftSection={<IconArrowLeft size={18} stroke={2} />}
+            >
+              К сметам
+            </Button>
+          }
+        />
 
         <Alert color="yellow" title="Что распознаётся">
           CSV и Excel (.xlsx). Старый .xls, PDF и фото пока не читаются: мы не
@@ -158,11 +155,11 @@ export default function EstimateImport({
         </Alert>
 
         {loaderData.canceled ? (
-          <Paper withBorder p="md" radius="md">
+          <Alert color="blue" variant="light">
             <Text size="sm">
               Импорт отменён, в смету и прайс ничего не записано.
             </Text>
-          </Paper>
+          </Alert>
         ) : null}
 
         {actionData && "error" in actionData && actionData.error ? (
@@ -173,10 +170,10 @@ export default function EstimateImport({
           />
         ) : null}
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel title="Загрузка файла">
           <Form method="post" encType="multipart/form-data">
             <input type="hidden" name="intent" value="upload" />
-            <Stack gap="md">
+            <Stack gap="sm">
               <FileInput
                 label="Файл старой сметы"
                 name="file"
@@ -184,6 +181,7 @@ export default function EstimateImport({
                 description={ESTIMATE_IMPORT_FILE_HELP}
                 placeholder="Выберите CSV или Excel"
                 required
+                size="sm"
                 data-testid="estimate-import-file"
               />
               <Text size="sm" c="dimmed" data-testid="estimate-import-quota">
@@ -192,21 +190,20 @@ export default function EstimateImport({
               </Text>
               <Button
                 type="submit"
+                size="sm"
                 loading={uploading}
                 disabled={quota.remaining <= 0}
                 w={{ base: "100%", sm: "auto" }}
+                style={{ alignSelf: "flex-start" }}
               >
                 Загрузить и показать предпросмотр
               </Button>
             </Stack>
           </Form>
-        </Paper>
+        </DataPanel>
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel title="Как это работает">
           <Stack gap="sm">
-            <Title order={2} size="h5">
-              Как это работает
-            </Title>
             <Text size="sm" c="dimmed">
               ИИ смотрит только на строку заголовков и подсказывает, где
               название, единица, количество и цена. Строки и цены читаются из
@@ -219,24 +216,27 @@ export default function EstimateImport({
               подтверждения. Сам загруженный файл не сохраняется.
             </Text>
           </Stack>
-        </Paper>
+        </DataPanel>
 
         {loaderData.jobs.length > 0 ? (
-          <Paper withBorder p="md" radius="md">
-            <Stack gap="sm">
-              <Title order={2} size="h5">
-                Последние импорты
-              </Title>
-              {loaderData.jobs.map((job) => (
-                <Paper key={job.id} withBorder p="sm" radius="sm">
+          <DataPanel title="Последние импорты">
+            <Stack gap={0}>
+              {loaderData.jobs.map((job, index) => (
+                <Box key={job.id}>
+                  {index === 0 ? null : <Divider />}
                   <Group
                     justify="space-between"
                     align="flex-start"
                     wrap="wrap"
                     gap="sm"
+                    py="sm"
                   >
                     <Stack gap={2} style={{ minWidth: 0 }}>
-                      <Text fw={600} style={{ overflowWrap: "anywhere" }}>
+                      <Text
+                        size="sm"
+                        fw={600}
+                        style={{ overflowWrap: "anywhere" }}
+                      >
                         {job.fileName}
                       </Text>
                       <Text size="sm" c="dimmed">
@@ -256,12 +256,12 @@ export default function EstimateImport({
                       </Button>
                     </Group>
                   </Group>
-                </Paper>
+                </Box>
               ))}
             </Stack>
-          </Paper>
+          </DataPanel>
         ) : null}
-      </Stack>
-    </Container>
+      </PageGrid>
+    </PageShell>
   );
 }

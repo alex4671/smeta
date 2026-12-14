@@ -1,18 +1,20 @@
 import {
   Badge,
   Button,
-  Container,
   CopyButton,
   Divider,
   Group,
-  Paper,
   Stack,
   Table,
   Text,
-  Title,
 } from "@mantine/core";
 
 import type { Route } from "./+types/_app.invite";
+import { DataPanel } from "../components/layout/DataPanel";
+import { EmptyState } from "../components/layout/EmptyState";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { appLink } from "../lib/auth/urls";
 import { requireSession } from "../lib/auth/session.server";
 import { listReferrals, referralSummary } from "../lib/growth/referral.server";
@@ -69,20 +71,20 @@ export default function Invite({ loaderData }: Route.ComponentProps) {
   const { summary, link, referrals, rewardDays } = loaderData;
 
   return (
-    <Container size="md" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Stack gap={2}>
-          <Title order={1} size="h3">
-            Пригласить коллегу
-          </Title>
-          <Text c="dimmed" size="sm">
-            Поделитесь ссылкой. Когда коллега зарегистрируется и впервые оплатит
-            тариф, вы получите {rewardDays} бонусных дней к своему оплаченному
-            периоду. Бонус начисляется только после его оплаты.
-          </Text>
-        </Stack>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Пригласить коллегу"
+          description={
+            <>
+              Поделитесь ссылкой. Когда коллега зарегистрируется и впервые
+              оплатит тариф, вы получите {rewardDays} бонусных дней к своему
+              оплаченному периоду. Бонус начисляется только после его оплаты.
+            </>
+          }
+        />
 
-        <Paper withBorder p="lg" radius="md">
+        <DataPanel title="Реферальная ссылка">
           <Stack gap="md">
             <Group justify="space-between" gap="sm" wrap="wrap">
               <Text fw={600}>Ваш код: {summary.code}</Text>
@@ -99,7 +101,7 @@ export default function Invite({ loaderData }: Route.ComponentProps) {
             <Group gap="sm" wrap="wrap">
               <CopyButton value={link}>
                 {({ copied, copy }) => (
-                  <Button variant="light" onClick={copy}>
+                  <Button variant="light" size="sm" onClick={copy}>
                     {copied ? "Ссылка скопирована" : "Скопировать ссылку"}
                   </Button>
                 )}
@@ -110,20 +112,18 @@ export default function Invite({ loaderData }: Route.ComponentProps) {
               </Text>
             </Group>
           </Stack>
-        </Paper>
+        </DataPanel>
 
-        <Paper withBorder p="lg" radius="md">
-          <Stack gap="sm">
-            <Title order={2} size="h5">
-              Приглашённые
-            </Title>
+        <DataPanel title="Приглашённые">
+          <Stack gap="md">
             {referrals.length === 0 ? (
-              <Text size="sm" c="dimmed">
-                Пока никого. Ссылка работает без ограничения по времени.
-              </Text>
+              <EmptyState
+                title="Пока никого"
+                description="Ссылка работает без ограничения по времени."
+              />
             ) : (
               <Table.ScrollContainer minWidth={420}>
-                <Table>
+                <Table highlightOnHover>
                   <Table.Thead>
                     <Table.Tr>
                       <Table.Th>Дата</Table.Th>
@@ -134,12 +134,18 @@ export default function Invite({ loaderData }: Route.ComponentProps) {
                   <Table.Tbody>
                     {referrals.map((entry) => (
                       <Table.Tr key={entry.id}>
-                        <Table.Td>{entry.createdAt}</Table.Td>
-                        <Table.Td>{statusLabel(entry.status)}</Table.Td>
                         <Table.Td>
-                          {entry.status === "rewarded" && entry.rewardDays
-                            ? entry.rewardDays + " дней"
-                            : "—"}
+                          <Text size="sm">{entry.createdAt}</Text>
+                        </Table.Td>
+                        <Table.Td>
+                          <Text size="sm">{statusLabel(entry.status)}</Text>
+                        </Table.Td>
+                        <Table.Td>
+                          <Text size="sm">
+                            {entry.status === "rewarded" && entry.rewardDays
+                              ? entry.rewardDays + " дней"
+                              : "—"}
+                          </Text>
                         </Table.Td>
                       </Table.Tr>
                     ))}
@@ -156,8 +162,8 @@ export default function Invite({ loaderData }: Route.ComponentProps) {
               <Text size="sm">Начислено дней: {summary.rewardDays}</Text>
             </Group>
           </Stack>
-        </Paper>
-      </Stack>
-    </Container>
+        </DataPanel>
+      </PageGrid>
+    </PageShell>
   );
 }

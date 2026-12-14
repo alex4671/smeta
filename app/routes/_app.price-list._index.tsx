@@ -2,27 +2,33 @@ import {
   ActionIcon,
   Anchor,
   Badge,
+  Box,
   Button,
   Checkbox,
-  Container,
+  Divider,
   Group,
   NativeSelect,
-  Paper,
   SimpleGrid,
   Stack,
   Text,
   TextInput,
-  Title,
 } from "@mantine/core";
 import IconArchive from "@tabler/icons-react/icons/IconArchive";
+import IconArchiveOff from "@tabler/icons-react/icons/IconArchiveOff";
+import IconListDetails from "@tabler/icons-react/icons/IconListDetails";
+import IconSearchOff from "@tabler/icons-react/icons/IconSearchOff";
 import IconStar from "@tabler/icons-react/icons/IconStar";
 import IconStarFilled from "@tabler/icons-react/icons/IconStarFilled";
-import IconArchiveOff from "@tabler/icons-react/icons/IconArchiveOff";
 import { data, Form, Link } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/_app.price-list._index";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { EmptyState } from "../components/layout/EmptyState";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { requireUser } from "../lib/auth/session.server";
 import { parseBulkPriceItemInput } from "../lib/price-list/inputs";
 import {
@@ -164,35 +170,38 @@ export default function PriceList({
     { value: "", label: "Все категории" },
     ...categories.map((category) => ({ value: category, label: category })),
   ];
+  const filtered = Boolean(
+    filters.search || filters.category || filters.favoritesOnly,
+  );
 
   return (
-    <Container size="xl" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
-          <Stack gap={2}>
-            <Title order={1} size="h3">
-              Прайс-лист
-            </Title>
-            <Text c="dimmed" size="sm">
-              Работы и материалы, которые можно вставить в смету в два клика.
-            </Text>
-          </Stack>
-          <Group gap="sm" wrap="wrap">
-            <Button
-              component={Link}
-              to="/price-list/packages"
-              variant="default"
-            >
-              Пакеты работ
-            </Button>
-            <Button component={Link} to="/price-list/import" variant="default">
-              Импорт из файла
-            </Button>
-            <Button component={Link} to="/price-list/new">
-              Новая позиция
-            </Button>
-          </Group>
-        </Group>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Прайс-лист"
+          description="Работы и материалы, которые можно вставить в смету в два клика."
+          actions={
+            <>
+              <Button
+                component={Link}
+                to="/price-list/packages"
+                variant="default"
+              >
+                Пакеты работ
+              </Button>
+              <Button
+                component={Link}
+                to="/price-list/import"
+                variant="default"
+              >
+                Импорт из файла
+              </Button>
+              <Button component={Link} to="/price-list/new">
+                Новая позиция
+              </Button>
+            </>
+          }
+        />
 
         {actionData && "error" in actionData ? (
           <Notification
@@ -209,19 +218,24 @@ export default function PriceList({
           />
         ) : null}
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel
+          title="Фильтры"
+          description="Поиск по названию или категории, вид и архив."
+        >
           <Form method="get" action="/price-list">
             <Stack gap="sm">
               <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
                 <TextInput
                   label="Поиск"
                   name="q"
+                  size="sm"
                   defaultValue={filters.search}
                   placeholder="Название или категория"
                 />
                 <NativeSelect
                   label="Вид"
                   name="kind"
+                  size="sm"
                   defaultValue={filters.kind}
                   data={[
                     { value: "all", label: "Все виды" },
@@ -234,6 +248,7 @@ export default function PriceList({
                 <NativeSelect
                   label="Категория"
                   name="category"
+                  size="sm"
                   defaultValue={filters.category}
                   data={categoryOptions}
                 />
@@ -248,116 +263,178 @@ export default function PriceList({
                   <Checkbox
                     name="favorites"
                     value="1"
+                    size="sm"
                     label="Только избранные"
                     defaultChecked={filters.favoritesOnly}
                   />
                   <Checkbox
                     name="archived"
                     value="1"
+                    size="sm"
                     label="Показать архив"
                     defaultChecked={filters.includeArchived}
                   />
                 </Group>
                 <Group gap="sm" wrap="wrap">
-                  <Button type="submit" variant="default">
+                  <Button type="submit" size="sm" variant="default">
                     Найти
                   </Button>
-                  <Button component={Link} to="/price-list" variant="subtle">
+                  <Button
+                    component={Link}
+                    to="/price-list"
+                    size="sm"
+                    variant="subtle"
+                  >
                     Сбросить
                   </Button>
                 </Group>
               </Group>
             </Stack>
           </Form>
-        </Paper>
+        </DataPanel>
 
         {items.length > 0 ? (
-          <Paper withBorder p="md" radius="md">
+          <DataPanel
+            title="Массовое изменение выбранных позиций"
+            description="Отметьте позиции галочками в списке. Пустое поле не меняет значение."
+          >
             <Form method="post" id={BULK_FORM_ID}>
               <input type="hidden" name="intent" value="bulk-update" />
               <Stack gap="sm">
-                <Text fw={600} size="sm">
-                  Массовое изменение выбранных позиций
-                </Text>
                 <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
                   <TextInput
                     label="Новая цена, ₽"
                     name="price"
+                    size="sm"
                     inputMode="decimal"
                     placeholder="Оставьте пустым, чтобы не менять"
                   />
                   <TextInput
                     label="Новая категория"
                     name="category"
+                    size="sm"
                     placeholder="Оставьте пустым, чтобы не менять"
                   />
-                  <Button type="submit" style={{ alignSelf: "flex-end" }}>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    style={{ alignSelf: "flex-end" }}
+                  >
                     Применить к выбранным
                   </Button>
                 </SimpleGrid>
-                <Text size="xs" c="dimmed">
-                  Отметьте позиции галочками в списке. Пустое поле не меняет
-                  значение.
-                </Text>
               </Stack>
             </Form>
-          </Paper>
+          </DataPanel>
         ) : null}
 
         {items.length === 0 ? (
-          <Paper withBorder p="xl" radius="md">
-            <Stack align="flex-start" gap="sm">
-              <Title order={2} size="h5">
-                {filters.search || filters.category || filters.favoritesOnly
-                  ? "Ничего не найдено"
-                  : "Прайс-лист пока пуст"}
-              </Title>
-              <Text size="sm" c="dimmed">
-                {filters.search || filters.category || filters.favoritesOnly
-                  ? "Измените запрос или сбросьте фильтры."
-                  : "Добавьте первую работу или материал — потом вставляйте их в смету одной кнопкой."}
-              </Text>
+          <EmptyState
+            icon={
+              filtered ? (
+                <IconSearchOff size={22} stroke={1.75} />
+              ) : (
+                <IconListDetails size={22} stroke={1.75} />
+              )
+            }
+            title={filtered ? "Ничего не найдено" : "Прайс-лист пока пуст"}
+            description={
+              filtered
+                ? "Измените запрос или сбросьте фильтры."
+                : "Добавьте первую работу или материал — потом вставляйте их в смету одной кнопкой."
+            }
+            actions={
               <Button component={Link} to="/price-list/new" variant="default">
                 Добавить позицию
               </Button>
-            </Stack>
-          </Paper>
+            }
+          />
         ) : (
-          <Stack gap="sm">
-            {items.map((item) => (
-              <Paper key={item.id} withBorder p="md" radius="md">
-                <Stack gap="xs">
+          <DataPanel
+            title="Позиции"
+            description="Откройте позицию, чтобы изменить цену, состав или посмотреть использование."
+          >
+            <Stack gap={0}>
+              {items.map((item, index) => (
+                <Box key={item.id}>
+                  {index === 0 ? null : <Divider />}
                   <Group
                     justify="space-between"
                     align="flex-start"
                     wrap="wrap"
-                    gap="sm"
+                    gap="md"
+                    py="sm"
                   >
-                    <Group gap="sm" wrap="wrap" align="center">
+                    <Group
+                      gap="sm"
+                      align="flex-start"
+                      wrap="nowrap"
+                      style={{ minWidth: 0, flex: "1 1 260px" }}
+                    >
                       <Checkbox
                         form={BULK_FORM_ID}
                         name="ids"
                         value={item.id}
+                        size="sm"
+                        mt={2}
                         aria-label={`Выбрать ${item.name}`}
                       />
-                      <Anchor
-                        component={Link}
-                        to={"/price-list/" + item.id}
-                        fw={600}
-                        style={{ overflowWrap: "anywhere" }}
-                      >
-                        {item.name}
-                      </Anchor>
-                      {item.favorite ? (
-                        <Badge color="yellow" variant="light">
-                          Избранное
-                        </Badge>
-                      ) : null}
-                      {item.archivedAt ? (
-                        <Badge color="gray" variant="light">
-                          В архиве
-                        </Badge>
-                      ) : null}
+                      <Stack gap={3} style={{ minWidth: 0 }}>
+                        <Group gap="sm" wrap="wrap" align="center">
+                          <Anchor
+                            component={Link}
+                            to={"/price-list/" + item.id}
+                            fw={600}
+                            style={{ overflowWrap: "anywhere" }}
+                          >
+                            {item.name}
+                          </Anchor>
+                          {item.favorite ? (
+                            <Badge color="yellow" variant="light">
+                              Избранное
+                            </Badge>
+                          ) : null}
+                          {item.archivedAt ? (
+                            <Badge color="gray" variant="light">
+                              В архиве
+                            </Badge>
+                          ) : null}
+                        </Group>
+
+                        <Text
+                          size="sm"
+                          c="dimmed"
+                          style={{ overflowWrap: "anywhere" }}
+                        >
+                          {item.kindLabel} · {item.category || "Без категории"}{" "}
+                          · {item.priceLabel} / {item.unit}
+                        </Text>
+                        <Group gap="lg" wrap="wrap">
+                          <Text size="sm" c="dimmed">
+                            Себестоимость: {item.costLabel}
+                          </Text>
+                          <Anchor
+                            component={Link}
+                            to={`/price-list/${item.id}#usage`}
+                            size="sm"
+                          >
+                            Используется: {item.usageCount}
+                          </Anchor>
+                        </Group>
+                        {item.sku || item.supplier ? (
+                          <Text
+                            size="xs"
+                            c="dimmed"
+                            style={{ overflowWrap: "anywhere" }}
+                          >
+                            {item.sku ? `Артикул: ${item.sku}` : null}
+                            {item.sku && item.supplier ? " · " : null}
+                            {item.supplier
+                              ? `Поставщик: ${item.supplier}`
+                              : null}
+                          </Text>
+                        ) : null}
+                      </Stack>
                     </Group>
 
                     <Group gap={2}>
@@ -419,44 +496,12 @@ export default function PriceList({
                       </Form>
                     </Group>
                   </Group>
-
-                  <Text
-                    size="sm"
-                    c="dimmed"
-                    style={{ overflowWrap: "anywhere" }}
-                  >
-                    {item.kindLabel} · {item.category || "Без категории"} ·{" "}
-                    {item.priceLabel} / {item.unit}
-                  </Text>
-                  <Group gap="lg" wrap="wrap">
-                    <Text size="sm" c="dimmed">
-                      Себестоимость: {item.costLabel}
-                    </Text>
-                    <Anchor
-                      component={Link}
-                      to={`/price-list/${item.id}#usage`}
-                      size="sm"
-                    >
-                      Используется: {item.usageCount}
-                    </Anchor>
-                  </Group>
-                  {item.sku || item.supplier ? (
-                    <Text
-                      size="xs"
-                      c="dimmed"
-                      style={{ overflowWrap: "anywhere" }}
-                    >
-                      {item.sku ? `Артикул: ${item.sku}` : null}
-                      {item.sku && item.supplier ? " · " : null}
-                      {item.supplier ? `Поставщик: ${item.supplier}` : null}
-                    </Text>
-                  ) : null}
-                </Stack>
-              </Paper>
-            ))}
-          </Stack>
+                </Box>
+              ))}
+            </Stack>
+          </DataPanel>
         )}
-      </Stack>
-    </Container>
+      </PageGrid>
+    </PageShell>
   );
 }

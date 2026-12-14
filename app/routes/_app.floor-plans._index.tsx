@@ -1,21 +1,26 @@
 import {
   Alert,
+  Box,
   Button,
-  Container,
+  Divider,
   FileInput,
   Group,
-  Paper,
   Stack,
   Text,
   TextInput,
-  Title,
 } from "@mantine/core";
 import IconArrowLeft from "@tabler/icons-react/icons/IconArrowLeft";
+import IconHome from "@tabler/icons-react/icons/IconHome";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/_app.floor-plans._index";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { EmptyState } from "../components/layout/EmptyState";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { requireUser } from "../lib/auth/session.server";
 import {
   createFloorPlan,
@@ -99,28 +104,22 @@ export default function FloorPlans({
       .phase === "submitting";
 
   return (
-    <Container size="md" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
-          <Stack gap={2}>
-            <Title order={1} size="h3">
-              Планировка по фото
-            </Title>
-            <Text c="dimmed" size="sm">
-              Загрузите фото или PDF как справочник и введите комнаты, площади и
-              проёмы. Из подтверждённых комнат соберём черновик сметы по вашему
-              прайсу.
-            </Text>
-          </Stack>
-          <Button
-            component={Link}
-            to="/estimates"
-            variant="default"
-            leftSection={<IconArrowLeft size={18} stroke={2} />}
-          >
-            К сметам
-          </Button>
-        </Group>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Планировка по фото"
+          description="Загрузите фото или PDF как справочник и введите комнаты, площади и проёмы. Из подтверждённых комнат соберём черновик сметы по вашему прайсу."
+          actions={
+            <Button
+              component={Link}
+              to="/estimates"
+              variant="default"
+              leftSection={<IconArrowLeft size={18} stroke={2} />}
+            >
+              К сметам
+            </Button>
+          }
+        />
 
         <Alert color="yellow" title="Размеры проверяет человек">
           Распознавание фото и PDF пока недоступно: мы не имитируем компьютерное
@@ -137,17 +136,11 @@ export default function FloorPlans({
           />
         ) : null}
 
-        <Paper withBorder p="md" radius="md">
-          <Stack gap="md">
-            <Stack gap={2}>
-              <Title order={2} size="h5">
-                Загрузить файл планировки
-              </Title>
-              <Text size="sm" c="dimmed">
-                JPG, PNG, WEBP или PDF до 10 МБ. Файл хранится 30 дней и
-                удаляется вместе с планировкой.
-              </Text>
-            </Stack>
+        <DataPanel
+          title="Загрузить файл планировки"
+          description="JPG, PNG, WEBP или PDF до 10 МБ. Файл хранится 30 дней и удаляется вместе с планировкой."
+        >
+          <Stack gap="sm">
             <Form method="post" encType="multipart/form-data">
               <Stack gap="sm">
                 <input type="hidden" name="intent" value="upload" />
@@ -156,6 +149,7 @@ export default function FloorPlans({
                   label="Название объекта"
                   placeholder="Например: Квартира на Ленина"
                   maxLength={120}
+                  size="sm"
                 />
                 <FileInput
                   name="file"
@@ -164,9 +158,10 @@ export default function FloorPlans({
                   accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
                   required
                   data-testid="floor-plan-file"
+                  size="sm"
                 />
                 <Group gap="sm" wrap="wrap">
-                  <Button type="submit" loading={uploading}>
+                  <Button type="submit" loading={uploading} size="sm">
                     Загрузить и ввести комнаты
                   </Button>
                   <Text size="xs" c="dimmed">
@@ -177,48 +172,68 @@ export default function FloorPlans({
             </Form>
             <Form method="post">
               <input type="hidden" name="intent" value="create" />
-              <Button type="submit" variant="default" loading={creating}>
+              <Button
+                type="submit"
+                variant="default"
+                loading={creating}
+                size="sm"
+              >
                 Начать без файла
               </Button>
             </Form>
           </Stack>
-        </Paper>
+        </DataPanel>
 
-        <Stack gap="sm">
-          <Title order={2} size="h5">
-            Мои планировки
-          </Title>
+        <DataPanel
+          title="Мои планировки"
+          description="Откройте планировку, чтобы ввести комнаты и собрать черновик сметы."
+        >
           {loaderData.plans.length === 0 ? (
-            <Text size="sm" c="dimmed">
-              Пока нет ни одной планировки. Загрузите файл или начните с ручного
-              ввода комнат.
-            </Text>
+            <EmptyState
+              icon={<IconHome size={22} stroke={1.75} />}
+              title="Пока нет ни одной планировки"
+              description="Загрузите файл или начните с ручного ввода комнат."
+            />
           ) : (
-            loaderData.plans.map((plan) => (
-              <Paper key={plan.id} withBorder p="md" radius="md">
-                <Group justify="space-between" align="center" wrap="wrap">
-                  <Stack gap={2}>
-                    <Text fw={600} style={{ overflowWrap: "anywhere" }}>
-                      {plan.title}
-                    </Text>
-                    <Text size="xs" c="dimmed">
-                      Создана {formatRuDate(plan.createdAt)} ·{" "}
-                      {plan.fileName ?? "ручной ввод"}
-                    </Text>
-                  </Stack>
-                  <Button
-                    component={Link}
-                    to={"/floor-plans/" + plan.id}
-                    variant="default"
+            <Stack gap={0}>
+              {loaderData.plans.map((plan, index) => (
+                <Box key={plan.id}>
+                  {index === 0 ? null : <Divider />}
+                  <Group
+                    justify="space-between"
+                    align="center"
+                    wrap="wrap"
+                    gap="sm"
+                    py="sm"
                   >
-                    Открыть
-                  </Button>
-                </Group>
-              </Paper>
-            ))
+                    <Stack gap={2} style={{ minWidth: 0 }}>
+                      <Text
+                        fw={600}
+                        size="sm"
+                        style={{ overflowWrap: "anywhere" }}
+                      >
+                        {plan.title}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        Создана {formatRuDate(plan.createdAt)} ·{" "}
+                        {plan.fileName ?? "ручной ввод"}
+                      </Text>
+                    </Stack>
+                    <Button
+                      component={Link}
+                      to={"/floor-plans/" + plan.id}
+                      variant="default"
+                      size="compact-sm"
+                    >
+                      Открыть
+                    </Button>
+                  </Group>
+                </Box>
+              ))}
+            </Stack>
           )}
-        </Stack>
-      </Stack>
-    </Container>
+        </DataPanel>
+      </PageGrid>
+    </PageShell>
   );
 }

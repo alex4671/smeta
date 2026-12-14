@@ -1,8 +1,8 @@
 import {
   Alert,
   Badge,
+  Box,
   Button,
-  Container,
   Divider,
   Group,
   NativeSelect,
@@ -14,6 +14,7 @@ import {
   Textarea,
   Title,
 } from "@mantine/core";
+import IconPackage from "@tabler/icons-react/icons/IconPackage";
 import { useState } from "react";
 import {
   data,
@@ -26,6 +27,11 @@ import { z } from "zod";
 
 import type { Route } from "./+types/_app.estimates_.$id.procurement";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { EmptyState } from "../components/layout/EmptyState";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { gateFeature } from "../lib/billing/entitlement.server";
 import { FEATURE_GATE_COPY } from "../lib/billing/feature-copy";
 import { requireUser } from "../lib/auth/session.server";
@@ -385,7 +391,10 @@ function OfferList({
         <Paper key={offer.id} withBorder p="xs" radius="sm">
           <Group justify="space-between" gap="xs" wrap="wrap">
             <Group gap="xs" wrap="wrap">
-              <Text fw={600} style={{ overflowWrap: "anywhere" }}>
+              <Text
+                fw={600}
+                style={{ display: "block", overflowWrap: "anywhere" }}
+              >
                 {offer.supplier}
               </Text>
               <Badge variant="light">{offer.priceLabel}</Badge>
@@ -421,7 +430,11 @@ function OfferList({
             </Group>
           </Group>
           {offer.note ? (
-            <Text size="sm" c="dimmed" style={{ overflowWrap: "anywhere" }}>
+            <Text
+              size="sm"
+              c="dimmed"
+              style={{ display: "block", overflowWrap: "anywhere" }}
+            >
               {offer.note}
             </Text>
           ) : null}
@@ -439,38 +452,41 @@ function ProcurementRowCard({
   extras: RowExtras;
 }) {
   return (
-    <Paper withBorder p="md" radius="md" data-testid="procurement-item">
-      <Stack gap="sm">
-        <Group justify="space-between" align="flex-start" gap="sm" wrap="wrap">
-          <Stack gap={2} style={{ minWidth: 0 }}>
-            <Group gap="xs" wrap="wrap">
-              <Text fw={600} style={{ overflowWrap: "anywhere" }}>
-                {row.name}
-              </Text>
-              {row.unit ? (
-                <Text size="xs" c="dimmed">
-                  {row.unit}
-                </Text>
-              ) : null}
-              <Badge variant="light" color="gray">
-                {row.categoryLabel}
-              </Badge>
-            </Group>
-            <Text size="xs" c="dimmed">
-              По смете: {formatQuantityMilli(row.derivedQuantityMilli)}{" "}
-              {row.unit}
-              {row.supplierLabel !== UNASSIGNED_SUPPLIER
-                ? " · " + row.supplierLabel
-                : ""}
-            </Text>
-          </Stack>
-          <Group gap="xs" wrap="wrap">
-            <Badge variant="light">{row.statusLabel}</Badge>
-            <Text fw={600} data-testid="procurement-row-cost">
-              {formatRub(row.costMinor)}
-            </Text>
-          </Group>
+    <DataPanel
+      data-testid="procurement-item"
+      title={
+        <span style={{ display: "block", overflowWrap: "anywhere" }}>
+          {row.name}
+        </span>
+      }
+      actions={
+        <Group gap="xs" wrap="wrap">
+          <Badge variant="light">{row.statusLabel}</Badge>
+          <Text fw={600} data-testid="procurement-row-cost">
+            {formatRub(row.costMinor)}
+          </Text>
         </Group>
+      }
+    >
+      <Stack gap="sm">
+        <Stack gap={2} style={{ minWidth: 0 }}>
+          <Group gap="xs" wrap="wrap">
+            {row.unit ? (
+              <Text size="xs" c="dimmed">
+                {row.unit}
+              </Text>
+            ) : null}
+            <Badge variant="light" color="gray">
+              {row.categoryLabel}
+            </Badge>
+          </Group>
+          <Text size="xs" c="dimmed">
+            По смете: {formatQuantityMilli(row.derivedQuantityMilli)} {row.unit}
+            {row.supplierLabel !== UNASSIGNED_SUPPLIER
+              ? " · " + row.supplierLabel
+              : ""}
+          </Text>
+        </Stack>
 
         <Divider />
 
@@ -484,6 +500,7 @@ function ProcurementRowCard({
                 label="Статус"
                 name="status"
                 defaultValue={row.status}
+                size="sm"
                 data={PROCUREMENT_STATUSES.map((status) => ({
                   value: status,
                   label: PROCUREMENT_STATUS_LABELS[status],
@@ -495,6 +512,7 @@ function ProcurementRowCard({
                 name="quantity"
                 inputMode="decimal"
                 defaultValue={row.quantityInput}
+                size="sm"
                 description={
                   row.quantityOverridden
                     ? "Изменено вручную. Очистите поле, чтобы вернуться к количеству из сметы."
@@ -508,6 +526,7 @@ function ProcurementRowCard({
                 defaultValue={row.supplierOverride ?? ""}
                 placeholder={row.supplier ?? "Не выбран"}
                 description="Можно выбрать из цен ниже или вписать вручную."
+                size="sm"
               />
               <Textarea
                 key={"note-" + row.note}
@@ -518,10 +537,13 @@ function ProcurementRowCard({
                 minRows={1}
                 maxRows={4}
                 placeholder="Например: другой цвет, ждать поставку"
+                size="sm"
               />
             </SimpleGrid>
             <Group gap="sm" wrap="wrap">
-              <Button type="submit">Сохранить отметку</Button>
+              <Button type="submit" size="sm">
+                Сохранить отметку
+              </Button>
             </Group>
           </Stack>
         </Form>
@@ -557,6 +579,7 @@ function ProcurementRowCard({
                 name="offerSupplier"
                 placeholder="Название магазина"
                 required
+                size="sm"
               />
               <TextInput
                 label="Цена за единицу, ₽"
@@ -564,22 +587,24 @@ function ProcurementRowCard({
                 inputMode="decimal"
                 placeholder="0"
                 required
+                size="sm"
               />
               <TextInput
                 label="Комментарий"
                 name="offerNote"
                 placeholder="Срок, наличие, доставка"
+                size="sm"
               />
             </SimpleGrid>
             <Group mt="sm">
-              <Button type="submit" variant="light">
+              <Button type="submit" variant="light" size="sm">
                 Добавить цену
               </Button>
             </Group>
           </Form>
         </Stack>
       </Stack>
-    </Paper>
+    </DataPanel>
   );
 }
 
@@ -599,12 +624,15 @@ function DetachedRowCard({
   };
 }) {
   return (
-    <Paper withBorder p="md" radius="md" data-testid="procurement-detached">
-      <Stack gap="xs">
+    <DataPanel
+      data-testid="procurement-detached"
+      title={
+        <span style={{ display: "block", overflowWrap: "anywhere" }}>
+          {row.name}
+        </span>
+      }
+      actions={
         <Group gap="xs" wrap="wrap">
-          <Text fw={600} style={{ overflowWrap: "anywhere" }}>
-            {row.name}
-          </Text>
           <Badge variant="light" color="gray">
             Удалено из сметы
           </Badge>
@@ -613,11 +641,18 @@ function DetachedRowCard({
             {row.categoryLabel}
           </Badge>
         </Group>
-        <Text size="sm">
+      }
+    >
+      <Stack gap="xs">
+        <Text size="sm" style={{ display: "block", overflowWrap: "anywhere" }}>
           {row.quantityLabel} {row.unit} · {row.supplierLabel}
         </Text>
         {row.note ? (
-          <Text size="sm" c="dimmed" style={{ overflowWrap: "anywhere" }}>
+          <Text
+            size="sm"
+            c="dimmed"
+            style={{ display: "block", overflowWrap: "anywhere" }}
+          >
             {row.note}
           </Text>
         ) : null}
@@ -631,7 +666,7 @@ function DetachedRowCard({
           он не входит.
         </Text>
       </Stack>
-    </Paper>
+    </DataPanel>
   );
 }
 
@@ -661,85 +696,77 @@ export default function ProcurementPage({
   }
 
   return (
-    <Container
-      size="lg"
-      py={{ base: "xl", sm: 80 }}
-      className="procurement-page"
-      data-testid="procurement-page"
-    >
-      <Stack gap="lg">
-        <Group
-          justify="space-between"
-          align="flex-start"
-          gap="md"
-          wrap="wrap"
-          className="procurement-no-print"
-        >
-          <Stack gap={2} style={{ minWidth: 0 }}>
-            <Title order={1} size="h3" style={{ overflowWrap: "anywhere" }}>
-              Закупки: {estimate.title}
-            </Title>
-            <Text c="dimmed" size="sm">
-              Вариант бюджета: {variantLabel}.
-              {estimate.clientName
-                ? " Заказчик: " + estimate.clientName + "."
-                : ""}
-              {estimate.objectName
-                ? " Объект: " + estimate.objectName + "."
-                : ""}{" "}
-              Список и цены видны только вам.
-            </Text>
-          </Stack>
-          <Group gap="sm" wrap="wrap">
-            <Button
-              component={Link}
-              to={"/estimates/" + estimate.id}
-              variant="default"
-            >
-              К смете
-            </Button>
-            <Button variant="default" onClick={() => window.print()}>
-              Печать
-            </Button>
-            <Button variant="default" onClick={copyList}>
-              {copied ? "Скопировано" : "Копировать список"}
-            </Button>
-          </Group>
-        </Group>
+    <PageShell className="procurement-page">
+      <Box data-testid="procurement-page">
+        <PageGrid>
+          <Box className="procurement-no-print">
+            <PageHeader
+              title={"Закупки: " + estimate.title}
+              description={
+                <span style={{ display: "block", overflowWrap: "anywhere" }}>
+                  Вариант бюджета: {variantLabel}.
+                  {estimate.clientName
+                    ? " Заказчик: " + estimate.clientName + "."
+                    : ""}
+                  {estimate.objectName
+                    ? " Объект: " + estimate.objectName + "."
+                    : ""}{" "}
+                  Список и цены видны только вам.
+                </span>
+              }
+              actions={
+                <>
+                  <Button
+                    component={Link}
+                    to={"/estimates/" + estimate.id}
+                    variant="default"
+                  >
+                    К смете
+                  </Button>
+                  <Button variant="default" onClick={() => window.print()}>
+                    Печать
+                  </Button>
+                  <Button variant="default" onClick={copyList}>
+                    {copied ? "Скопировано" : "Копировать список"}
+                  </Button>
+                </>
+              }
+            />
+          </Box>
 
-        {actionData && "error" in actionData ? (
-          <Notification
-            type="error"
-            message={actionData.error}
-            resetKey={actionData}
-          />
-        ) : null}
-        {actionData && "ok" in actionData ? (
-          <Notification
-            type="success"
-            message={actionData.ok}
-            resetKey={actionData}
-          />
-        ) : null}
+          {actionData && "error" in actionData ? (
+            <Notification
+              type="error"
+              message={actionData.error}
+              resetKey={actionData}
+            />
+          ) : null}
+          {actionData && "ok" in actionData ? (
+            <Notification
+              type="success"
+              message={actionData.ok}
+              resetKey={actionData}
+            />
+          ) : null}
 
-        <Alert
-          color="blue"
-          title="Сравнение цен — ручное"
-          data-testid="procurement-manual-note"
-        >
-          Сервис не подключается к магазинам и не парсит их сайты. Цены
-          поставщиков вы вводите сами, чтобы сравнить предложения по одной
-          позиции. Проверяйте наличие и срок поставки у поставщика.
-        </Alert>
+          <Alert
+            color="blue"
+            title="Сравнение цен — ручное"
+            data-testid="procurement-manual-note"
+          >
+            Сервис не подключается к магазинам и не парсит их сайты. Цены
+            поставщиков вы вводите сами, чтобы сравнить предложения по одной
+            позиции. Проверяйте наличие и срок поставки у поставщика.
+          </Alert>
 
-        <Paper withBorder p="md" radius="md">
-          <Stack gap="sm">
-            <Group justify="space-between" gap="sm" wrap="wrap">
-              <Text fw={600}>Итог закупок</Text>
+          <DataPanel
+            title="Итог закупок"
+            actions={
               <Text size="xs" c="dimmed">
                 Позиций: {summary.positions}
               </Text>
-            </Group>
+            }
+          >
             <SimpleGrid cols={{ base: 2, md: 4 }} spacing="sm">
               <Stack gap={2}>
                 <Text size="xs" c="dimmed">
@@ -784,97 +811,88 @@ export default function ProcurementPage({
               не изменено вручную. Закупочные цены и маржа не показываются
               заказчику: у него нет доступа к этой странице.
             </Text>
-          </Stack>
-        </Paper>
+          </DataPanel>
 
-        {groups.length === 0 ? (
-          <Paper withBorder p="xl" radius="md">
-            <Stack gap="sm">
-              <Title order={2} size="h5">
-                Материалов для закупки нет
-              </Title>
-              <Text size="sm" c="dimmed">
-                В варианте «{variantLabel}» нет материалов. Добавьте их в смету
-                или переключите вариант — здесь появятся позиции с количеством,
-                рассчитанным по норме и отходам. Отметки сохраняются между
-                изменениями сметы.
-              </Text>
-              <Button
-                component={Link}
-                to={"/estimates/" + estimate.id}
-                variant="default"
-                style={{ alignSelf: "flex-start" }}
-              >
-                Вернуться в смету
-              </Button>
-            </Stack>
-          </Paper>
-        ) : (
-          groups.map((group) => (
-            <Paper
-              key={group.supplierLabel}
-              withBorder
-              p="md"
-              radius="md"
-              data-testid="procurement-group"
-            >
-              <Stack gap="md">
-                <Group justify="space-between" gap="sm" wrap="wrap">
-                  <Title
-                    order={2}
-                    size="h5"
-                    style={{ overflowWrap: "anywhere" }}
-                  >
+          {groups.length === 0 ? (
+            <EmptyState
+              icon={<IconPackage size={22} stroke={1.75} />}
+              title="Материалов для закупки нет"
+              description={
+                "В варианте «" +
+                variantLabel +
+                "» нет материалов. Добавьте их в смету или переключите вариант — здесь появятся позиции с количеством, рассчитанным по норме и отходам. Отметки сохраняются между изменениями сметы."
+              }
+              actions={
+                <Button
+                  component={Link}
+                  to={"/estimates/" + estimate.id}
+                  variant="default"
+                >
+                  Вернуться в смету
+                </Button>
+              }
+            />
+          ) : (
+            groups.map((group) => (
+              <DataPanel
+                key={group.supplierLabel}
+                data-testid="procurement-group"
+                title={
+                  <span style={{ display: "block", overflowWrap: "anywhere" }}>
                     {group.supplierLabel}
-                  </Title>
+                  </span>
+                }
+                actions={
                   <Group gap="xs" wrap="wrap">
                     <Badge variant="light" color="gray">
                       Позиций: {group.positions}
                     </Badge>
                     <Text fw={600}>{formatRub(group.costMinor)}</Text>
                   </Group>
-                </Group>
+                }
+              >
+                <Stack gap="md">
+                  {group.categories.map((category) => (
+                    <Stack key={category.categoryLabel} gap="sm">
+                      <Group justify="space-between" gap="sm" wrap="wrap">
+                        <Text fw={600} size="sm" c="dimmed">
+                          {category.categoryLabel}
+                        </Text>
+                        <Text size="sm" c="dimmed">
+                          {formatRub(category.costMinor)}
+                        </Text>
+                      </Group>
+                      {category.rows.map((row) => (
+                        <ProcurementRowCard
+                          key={row.id}
+                          row={row}
+                          extras={extras[row.id] ?? { offers: [] }}
+                        />
+                      ))}
+                    </Stack>
+                  ))}
+                </Stack>
+              </DataPanel>
+            ))
+          )}
 
-                {group.categories.map((category) => (
-                  <Stack key={category.categoryLabel} gap="sm">
-                    <Group justify="space-between" gap="sm" wrap="wrap">
-                      <Text fw={600} size="sm" c="dimmed">
-                        {category.categoryLabel}
-                      </Text>
-                      <Text size="sm" c="dimmed">
-                        {formatRub(category.costMinor)}
-                      </Text>
-                    </Group>
-                    {category.rows.map((row) => (
-                      <ProcurementRowCard
-                        key={row.id}
-                        row={row}
-                        extras={extras[row.id] ?? { offers: [] }}
-                      />
-                    ))}
-                  </Stack>
-                ))}
-              </Stack>
-            </Paper>
-          ))
-        )}
-
-        {detached.length > 0 ? (
-          <Stack gap="sm" data-testid="procurement-detached-list">
-            <Title order={2} size="h5">
-              Удалено из сметы
-            </Title>
-            <Text size="sm" c="dimmed">
-              Эти материалы больше не входят в смету. Отметки и введённые цены
-              сохранены, но в итог закупок не входят.
-            </Text>
-            {detached.map((row) => (
-              <DetachedRowCard key={row.id} row={row} />
-            ))}
-          </Stack>
-        ) : null}
-      </Stack>
-    </Container>
+          {detached.length > 0 ? (
+            <Stack gap="sm" data-testid="procurement-detached-list">
+              <Title order={2} size="h5">
+                Удалено из сметы
+              </Title>
+              <Text size="sm" c="dimmed">
+                Эти материалы больше не входят в смету. Отметки и введённые цены
+                сохранены, но в итог закупок не входят.
+              </Text>
+              {detached.map((row) => (
+                <DetachedRowCard key={row.id} row={row} />
+              ))}
+            </Stack>
+          ) : null}
+        </PageGrid>
+      </Box>
+    </PageShell>
   );
 }
 
@@ -888,28 +906,30 @@ export function ErrorBoundary() {
   const forbidden = isRouteErrorResponse(error) && error.status === 403;
 
   return (
-    <Container size="sm" py={{ base: "xl", sm: 80 }}>
-      <Alert
-        color={forbidden ? "blue" : "red"}
-        title={forbidden ? "Закупки" : "Не удалось открыть закупки"}
-        data-testid={forbidden ? "procurement-forbidden" : undefined}
-      >
-        <Stack gap="sm">
-          <Text size="sm">
-            {forbidden
-              ? FEATURE_GATE_COPY.materials.hint
-              : "Обновите страницу или вернитесь к смете."}
-          </Text>
-          <Button
-            component={Link}
-            to="/estimates"
-            variant="light"
-            style={{ alignSelf: "flex-start" }}
-          >
-            К сметам
-          </Button>
-        </Stack>
-      </Alert>
-    </Container>
+    <PageShell>
+      <Box maw={640} mx="auto">
+        <Alert
+          color={forbidden ? "blue" : "red"}
+          title={forbidden ? "Закупки" : "Не удалось открыть закупки"}
+          data-testid={forbidden ? "procurement-forbidden" : undefined}
+        >
+          <Stack gap="sm">
+            <Text size="sm">
+              {forbidden
+                ? FEATURE_GATE_COPY.materials.hint
+                : "Обновите страницу или вернитесь к смете."}
+            </Text>
+            <Button
+              component={Link}
+              to="/estimates"
+              variant="light"
+              style={{ alignSelf: "flex-start" }}
+            >
+              К сметам
+            </Button>
+          </Stack>
+        </Alert>
+      </Box>
+    </PageShell>
   );
 }

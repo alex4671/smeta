@@ -1,18 +1,12 @@
-import {
-  Button,
-  Container,
-  Group,
-  Paper,
-  Stack,
-  Text,
-  TextInput,
-  Textarea,
-  Title,
-} from "@mantine/core";
+import { Button, SimpleGrid, Stack, TextInput, Textarea } from "@mantine/core";
 import { data, Form, Link, redirect } from "react-router";
 
 import type { Route } from "./+types/_app.price-list.packages.new";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { requireUser } from "../lib/auth/session.server";
 import { parsePricePackageMeta } from "../lib/price-list/package-inputs";
 import { createPricePackage } from "../lib/price-list/packages.server";
@@ -40,21 +34,21 @@ export async function action({ request, context }: Route.ActionArgs) {
 
 export default function NewPricePackage({ actionData }: Route.ComponentProps) {
   return (
-    <Container size="md" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
-          <Stack gap={2}>
-            <Title order={1} size="h3">
-              Новый пакет
-            </Title>
-            <Text c="dimmed" size="sm">
-              Сначала назовите набор, затем добавьте в него строки из прайса.
-            </Text>
-          </Stack>
-          <Button component={Link} to="/price-list/packages" variant="default">
-            К пакетам
-          </Button>
-        </Group>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Новый пакет"
+          description="Сначала назовите набор, затем добавьте в него строки из прайса."
+          actions={
+            <Button
+              component={Link}
+              to="/price-list/packages"
+              variant="default"
+            >
+              К пакетам
+            </Button>
+          }
+        />
 
         {actionData && "error" in actionData ? (
           <Notification
@@ -64,16 +58,29 @@ export default function NewPricePackage({ actionData }: Route.ComponentProps) {
           />
         ) : null}
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel
+          title="Параметры пакета"
+          description="Название и описание показываются при вставке пакета в смету."
+        >
           <Form method="post">
-            <Stack gap="md">
-              <TextInput
-                label="Название"
-                name="name"
-                placeholder="Ванная под ключ"
-                required
-                maxLength={120}
-              />
+            <Stack gap="sm">
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                <TextInput
+                  label="Название"
+                  name="name"
+                  placeholder="Ванная под ключ"
+                  required
+                  maxLength={120}
+                  size="sm"
+                />
+                <TextInput
+                  label="Категория (необязательно)"
+                  name="category"
+                  placeholder="Ванная"
+                  maxLength={100}
+                  size="sm"
+                />
+              </SimpleGrid>
               <Textarea
                 label="Описание (необязательно)"
                 name="description"
@@ -81,20 +88,20 @@ export default function NewPricePackage({ actionData }: Route.ComponentProps) {
                 autosize
                 minRows={2}
                 maxLength={1000}
+                size="sm"
               />
-              <TextInput
-                label="Категория (необязательно)"
-                name="category"
-                placeholder="Ванная"
-                maxLength={100}
-              />
-              <Button type="submit" w={{ base: "100%", sm: "auto" }}>
+              <Button
+                type="submit"
+                size="sm"
+                w={{ base: "100%", sm: "auto" }}
+                style={{ alignSelf: "flex-start" }}
+              >
                 Создать пакет
               </Button>
             </Stack>
           </Form>
-        </Paper>
-      </Stack>
-    </Container>
+        </DataPanel>
+      </PageGrid>
+    </PageShell>
   );
 }

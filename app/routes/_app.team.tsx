@@ -3,22 +3,27 @@ import {
   Badge,
   Button,
   Checkbox,
-  Container,
   CopyButton,
   Divider,
   Group,
   NativeSelect,
-  Paper,
+  SimpleGrid,
   Stack,
   Table,
   Text,
-  Title,
+  TextInput,
 } from "@mantine/core";
+import { Fragment } from "react";
 import { data, Form, Link, useNavigation } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/_app.team";
 import { Notification } from "../components/Notification";
+import { DataPanel } from "../components/layout/DataPanel";
+import { EmptyState } from "../components/layout/EmptyState";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { requireSession } from "../lib/auth/session.server";
 import { requireWorkspace } from "../lib/team/workspace-context.server";
 import {
@@ -285,38 +290,36 @@ export default function Team({ loaderData, actionData }: Route.ComponentProps) {
 
   if (!loaderData.enabled) {
     return (
-      <Container size="md" py={{ base: "xl", sm: 80 }}>
-        <Paper withBorder p="xl" radius="md">
-          <Stack gap="md" align="flex-start">
-            <Title order={1} size="h3">
-              Команда доступна на «Бригаде»
-            </Title>
-            <Text c="dimmed">
-              Роли сметчика и прораба, назначение объектов и журнал действий
-              входят в тариф «Бригада» и выше. Сейчас у вас тариф «
-              {loaderData.tierLabel}».
-            </Text>
-            <Button component={Link} to="/billing">
-              Посмотреть тарифы
-            </Button>
-          </Stack>
-        </Paper>
-      </Container>
+      <PageShell>
+        <PageGrid>
+          <EmptyState
+            title="Команда доступна на «Бригаде»"
+            description={
+              <>
+                Роли сметчика и прораба, назначение объектов и журнал действий
+                входят в тариф «Бригада» и выше. Сейчас у вас тариф «
+                {loaderData.tierLabel}».
+              </>
+            }
+            actions={
+              <Button component={Link} to="/billing">
+                Посмотреть тарифы
+              </Button>
+            }
+          />
+        </PageGrid>
+      </PageShell>
     );
   }
 
   return (
-    <Container size="xl" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Stack gap={2}>
-          <Title order={1} size="h3">
-            Команда
-          </Title>
-          <Text c="dimmed" size="sm">
-            Сметчик и прораб работают в вашем пространстве и видят только
-            назначенные им объекты. Маржа, оплаты и настройки остаются у
-            владельца.
-          </Text>
+    <PageShell>
+      <PageGrid>
+        <Stack gap="xs">
+          <PageHeader
+            title="Команда"
+            description="Сметчик и прораб работают в вашем пространстве и видят только назначенные им объекты. Маржа, оплаты и настройки остаются у владельца."
+          />
           <Text size="sm" c="dimmed" data-testid="team-seats">
             Занято мест: {loaderData.seats.used} из {loaderData.seats.limit}.
           </Text>
@@ -337,9 +340,8 @@ export default function Team({ loaderData, actionData }: Route.ComponentProps) {
           />
         ) : null}
         {actionData && "inviteUrl" in actionData && actionData.inviteUrl ? (
-          <Paper withBorder p="md" radius="md">
+          <DataPanel title="Ссылка приглашения">
             <Stack gap="xs">
-              <Text fw={600}>Ссылка приглашения</Text>
               <Text
                 size="sm"
                 data-testid="invite-url"
@@ -349,52 +351,46 @@ export default function Team({ loaderData, actionData }: Route.ComponentProps) {
               </Text>
               <CopyButton value={String(actionData.inviteUrl)}>
                 {({ copied, copy }) => (
-                  <Button variant="light" onClick={copy} w="fit-content">
+                  <Button
+                    variant="light"
+                    size="sm"
+                    onClick={copy}
+                    w="fit-content"
+                  >
                     {copied ? "Скопировано" : "Скопировать ссылку"}
                   </Button>
                 )}
               </CopyButton>
             </Stack>
-          </Paper>
+          </DataPanel>
         ) : null}
 
-        <Paper withBorder p="md" radius="md">
+        <DataPanel title="Пригласить">
           <Form method="post">
-            <Stack gap="md">
+            <Stack gap="sm">
               <input type="hidden" name="intent" value="invite" />
-              <Title order={2} size="h5">
-                Пригласить
-              </Title>
-              <Group align="flex-end" wrap="wrap">
-                <label style={{ flex: 1, minWidth: 240 }}>
-                  <Text size="sm" fw={500} mb={4}>
-                    Электронная почта
-                  </Text>
-                  <input
-                    name="email"
-                    type="email"
-                    required
-                    placeholder="master@example.com"
-                    style={{
-                      width: "100%",
-                      padding: "0 12px",
-                      border: "1px solid var(--mantine-color-default-border)",
-                      borderRadius: 6,
-                      background: "transparent",
-                      color: "inherit",
-                    }}
-                  />
-                </label>
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                <TextInput
+                  label="Электронная почта"
+                  name="email"
+                  type="email"
+                  required
+                  size="sm"
+                  placeholder="master@example.com"
+                />
                 <NativeSelect
                   label="Роль"
                   name="role"
+                  size="sm"
                   defaultValue="estimator"
                   data={INVITABLE_ROLES.map((role) => ({
                     value: role,
                     label: invitableRoleLabel(role),
                   }))}
                 />
-                <Button type="submit" loading={inviting}>
+              </SimpleGrid>
+              <Group gap="sm" wrap="wrap">
+                <Button type="submit" size="sm" loading={inviting}>
                   Пригласить
                 </Button>
               </Group>
@@ -408,223 +404,238 @@ export default function Team({ loaderData, actionData }: Route.ComponentProps) {
               </Text>
             </Stack>
           </Form>
-        </Paper>
+        </DataPanel>
 
         {loaderData.invitations.length > 0 ? (
-          <Paper withBorder p="md" radius="md">
+          <DataPanel title="Ждут принятия">
             <Stack gap="sm">
-              <Title order={2} size="h5">
-                Ждут принятия
-              </Title>
-              {loaderData.invitations.map((invitation) => (
-                <Group
-                  key={invitation.id}
-                  justify="space-between"
-                  align="center"
-                  wrap="wrap"
-                  gap="sm"
-                >
-                  <Stack gap={0}>
-                    <Text
-                      size="sm"
-                      fw={500}
-                      style={{ overflowWrap: "anywhere" }}
-                    >
-                      {invitation.email} · {invitation.roleLabel}
-                    </Text>
-                    <Text size="xs" c="dimmed">
-                      {invitation.stateLabel} · до{" "}
-                      {formatRuDate(invitation.expiresAt)}
-                    </Text>
-                  </Stack>
-                  <Group gap="xs" wrap="wrap">
-                    <CopyButton value={invitation.url}>
-                      {({ copied, copy }) => (
-                        <Button size="xs" variant="light" onClick={copy}>
-                          {copied ? "Скопировано" : "Ссылка"}
-                        </Button>
-                      )}
-                    </CopyButton>
-                    <Form method="post">
-                      <input type="hidden" name="intent" value="revoke" />
-                      <input
-                        type="hidden"
-                        name="invitationId"
-                        value={invitation.id}
-                      />
-                      <Button
-                        size="xs"
-                        variant="subtle"
-                        color="red"
-                        type="submit"
+              {loaderData.invitations.map((invitation, index) => (
+                <Fragment key={invitation.id}>
+                  {index === 0 ? null : <Divider />}
+                  <Group
+                    justify="space-between"
+                    align="center"
+                    wrap="wrap"
+                    gap="sm"
+                  >
+                    <Stack gap={0} style={{ minWidth: 0 }}>
+                      <Text
+                        size="sm"
+                        fw={500}
+                        style={{ overflowWrap: "anywhere" }}
                       >
-                        Отозвать
-                      </Button>
-                    </Form>
+                        {invitation.email} · {invitation.roleLabel}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {invitation.stateLabel} · до{" "}
+                        {formatRuDate(invitation.expiresAt)}
+                      </Text>
+                    </Stack>
+                    <Group gap="xs" wrap="wrap">
+                      <CopyButton value={invitation.url}>
+                        {({ copied, copy }) => (
+                          <Button size="xs" variant="light" onClick={copy}>
+                            {copied ? "Скопировано" : "Ссылка"}
+                          </Button>
+                        )}
+                      </CopyButton>
+                      <Form method="post">
+                        <input type="hidden" name="intent" value="revoke" />
+                        <input
+                          type="hidden"
+                          name="invitationId"
+                          value={invitation.id}
+                        />
+                        <Button
+                          size="xs"
+                          variant="subtle"
+                          color="red"
+                          type="submit"
+                        >
+                          Отозвать
+                        </Button>
+                      </Form>
+                    </Group>
                   </Group>
-                </Group>
+                </Fragment>
               ))}
             </Stack>
-          </Paper>
+          </DataPanel>
         ) : null}
 
-        <Paper withBorder p="md" radius="md">
-          <Stack gap="sm">
-            <Title order={2} size="h5">
-              Участники
-            </Title>
-            {loaderData.members.length === 0 ? (
-              <Text size="sm" c="dimmed">
-                Пока никого. Приглашение придёт на почту, а ссылку можно
-                скопировать и передать вручную.
-              </Text>
-            ) : (
-              <Stack gap="md">
-                {loaderData.members.map((member) => (
-                  <Paper key={member.memberId} withBorder p="md" radius="sm">
-                    <Stack gap="sm">
-                      <Group justify="space-between" wrap="wrap" gap="sm">
-                        <Stack gap={0}>
-                          <Text fw={600}>{member.name || "Без имени"}</Text>
-                          <Text size="xs" c="dimmed">
-                            {member.email}
-                          </Text>
-                        </Stack>
-                        <Badge variant="light">{member.roleLabel}</Badge>
-                      </Group>
+        <DataPanel title="Участники">
+          {loaderData.members.length === 0 ? (
+            <EmptyState
+              title="Пока никого"
+              description="Приглашение придёт на почту, а ссылку можно скопировать и передать вручную."
+            />
+          ) : (
+            <Stack gap="md">
+              {loaderData.members.map((member, index) => (
+                <Fragment key={member.memberId}>
+                  {index === 0 ? null : <Divider />}
+                  <Stack gap="sm">
+                    <Group justify="space-between" wrap="wrap" gap="sm">
+                      <Stack gap={0} style={{ minWidth: 0 }}>
+                        <Text fw={600} style={{ overflowWrap: "anywhere" }}>
+                          {member.name || "Без имени"}
+                        </Text>
+                        <Text
+                          size="xs"
+                          c="dimmed"
+                          style={{ overflowWrap: "anywhere" }}
+                        >
+                          {member.email}
+                        </Text>
+                      </Stack>
+                      <Badge variant="light">{member.roleLabel}</Badge>
+                    </Group>
 
-                      <Group align="flex-end" wrap="wrap" gap="sm">
-                        <Form method="post">
-                          <input
-                            type="hidden"
-                            name="intent"
-                            value="change-role"
-                          />
-                          <input
-                            type="hidden"
-                            name="userId"
-                            value={member.userId}
-                          />
-                          <NativeSelect
-                            label="Роль"
-                            name="role"
-                            defaultValue={member.role}
-                            data={INVITABLE_ROLES.map((role) => ({
-                              value: role,
-                              label: invitableRoleLabel(role),
-                            }))}
-                          />
-                          <Button type="submit" variant="default" mt="xs">
-                            Сохранить роль
-                          </Button>
-                        </Form>
-                        <Form method="post">
-                          <input
-                            type="hidden"
-                            name="intent"
-                            value="remove-member"
-                          />
-                          <input
-                            type="hidden"
-                            name="userId"
-                            value={member.userId}
-                          />
-                          <Button type="submit" color="red" variant="subtle">
-                            Удалить из команды
-                          </Button>
-                        </Form>
-                      </Group>
-
-                      <Divider />
-
+                    <Group align="flex-end" wrap="wrap" gap="sm">
                       <Form method="post">
                         <input
                           type="hidden"
                           name="intent"
-                          value="assign-objects"
+                          value="change-role"
                         />
                         <input
                           type="hidden"
                           name="userId"
                           value={member.userId}
                         />
-                        <Stack gap="xs">
-                          <Text size="sm" fw={500}>
-                            Объекты
-                          </Text>
-                          {loaderData.objects.length === 0 ? (
-                            <Text size="sm" c="dimmed">
-                              Сначала создайте объект — без него участник не
-                              увидит ни одной сметы.
-                            </Text>
-                          ) : (
-                            <Checkbox.Group
-                              defaultValue={member.objectIds}
-                              name="objectIds"
-                            >
-                              <Stack gap={6}>
-                                {loaderData.objects.map((object) => (
-                                  <Checkbox
-                                    key={object.id}
-                                    value={object.id}
-                                    label={object.name}
-                                  />
-                                ))}
-                              </Stack>
-                            </Checkbox.Group>
-                          )}
-                          <Button
-                            type="submit"
-                            variant="default"
-                            w="fit-content"
-                          >
-                            Сохранить объекты
-                          </Button>
-                        </Stack>
+                        <NativeSelect
+                          label="Роль"
+                          name="role"
+                          size="sm"
+                          defaultValue={member.role}
+                          data={INVITABLE_ROLES.map((role) => ({
+                            value: role,
+                            label: invitableRoleLabel(role),
+                          }))}
+                        />
+                        <Button
+                          type="submit"
+                          variant="default"
+                          size="sm"
+                          mt="xs"
+                        >
+                          Сохранить роль
+                        </Button>
                       </Form>
-                    </Stack>
-                  </Paper>
-                ))}
-              </Stack>
-            )}
-          </Stack>
-        </Paper>
+                      <Form method="post">
+                        <input
+                          type="hidden"
+                          name="intent"
+                          value="remove-member"
+                        />
+                        <input
+                          type="hidden"
+                          name="userId"
+                          value={member.userId}
+                        />
+                        <Button
+                          type="submit"
+                          color="red"
+                          variant="subtle"
+                          size="sm"
+                        >
+                          Удалить из команды
+                        </Button>
+                      </Form>
+                    </Group>
 
-        <Paper withBorder p="md" radius="md">
-          <Stack gap="sm">
-            <Title order={2} size="h5">
-              Журнал действий
-            </Title>
-            {loaderData.activity.length === 0 ? (
-              <Text size="sm" c="dimmed">
-                Здесь появятся приглашения, роли и назначения объектов.
-              </Text>
-            ) : (
-              <Table.ScrollContainer minWidth={420}>
-                <Table>
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>Когда</Table.Th>
-                      <Table.Th>Кто</Table.Th>
-                      <Table.Th>Что</Table.Th>
-                    </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {loaderData.activity.map((entry) => (
-                      <Table.Tr key={entry.id}>
-                        <Table.Td>{entry.createdAtLabel}</Table.Td>
-                        <Table.Td>
+                    <Divider />
+
+                    <Form method="post">
+                      <input
+                        type="hidden"
+                        name="intent"
+                        value="assign-objects"
+                      />
+                      <input
+                        type="hidden"
+                        name="userId"
+                        value={member.userId}
+                      />
+                      <Stack gap="xs">
+                        <Text size="sm" fw={500}>
+                          Объекты
+                        </Text>
+                        {loaderData.objects.length === 0 ? (
+                          <EmptyState
+                            title="Пока нет объектов"
+                            description="Сначала создайте объект — без него участник не увидит ни одной сметы."
+                          />
+                        ) : (
+                          <Checkbox.Group
+                            defaultValue={member.objectIds}
+                            name="objectIds"
+                          >
+                            <Stack gap={6}>
+                              {loaderData.objects.map((object) => (
+                                <Checkbox
+                                  key={object.id}
+                                  value={object.id}
+                                  label={object.name}
+                                />
+                              ))}
+                            </Stack>
+                          </Checkbox.Group>
+                        )}
+                        <Button
+                          type="submit"
+                          variant="default"
+                          size="sm"
+                          w="fit-content"
+                        >
+                          Сохранить объекты
+                        </Button>
+                      </Stack>
+                    </Form>
+                  </Stack>
+                </Fragment>
+              ))}
+            </Stack>
+          )}
+        </DataPanel>
+
+        <DataPanel title="Журнал действий">
+          {loaderData.activity.length === 0 ? (
+            <EmptyState
+              title="Журнал пуст"
+              description="Здесь появятся приглашения, роли и назначения объектов."
+            />
+          ) : (
+            <Table.ScrollContainer minWidth={420}>
+              <Table highlightOnHover>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>Когда</Table.Th>
+                    <Table.Th>Кто</Table.Th>
+                    <Table.Th>Что</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {loaderData.activity.map((entry) => (
+                    <Table.Tr key={entry.id}>
+                      <Table.Td>
+                        <Text size="sm">{entry.createdAtLabel}</Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm">
                           {entry.actorName ?? "Удалённый аккаунт"}
-                        </Table.Td>
-                        <Table.Td>{entry.actionLabel}</Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              </Table.ScrollContainer>
-            )}
-          </Stack>
-        </Paper>
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm">{entry.actionLabel}</Text>
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </Table.ScrollContainer>
+          )}
+        </DataPanel>
 
         <Text size="xs" c="dimmed">
           Журнал хранит только идентификаторы и тип действия: адреса и имена
@@ -634,7 +645,7 @@ export default function Team({ loaderData, actionData }: Route.ComponentProps) {
         <Anchor component={Link} to="/dashboard" size="sm">
           Назад в панель
         </Anchor>
-      </Stack>
-    </Container>
+      </PageGrid>
+    </PageShell>
   );
 }

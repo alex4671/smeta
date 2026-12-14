@@ -1,17 +1,11 @@
-import {
-  Alert,
-  Anchor,
-  Badge,
-  Container,
-  Group,
-  Paper,
-  Stack,
-  Text,
-  Title,
-} from "@mantine/core";
+import { Alert, Anchor, Badge, Group, Stack, Text } from "@mantine/core";
 import { Link } from "react-router";
 
 import type { Route } from "./+types/_app.billing.return";
+import { DataPanel } from "../components/layout/DataPanel";
+import { PageGrid } from "../components/layout/PageGrid";
+import { PageHeader } from "../components/layout/PageHeader";
+import { PageShell } from "../components/layout/PageShell";
 import { requireSession } from "../lib/auth/session.server";
 import { applyProviderPayment } from "../lib/billing/activation.server";
 import {
@@ -147,28 +141,22 @@ export default function BillingReturn({ loaderData }: Route.ComponentProps) {
         : "red";
 
   return (
-    <Container size="sm" py={{ base: "xl", sm: 80 }}>
-      <Stack gap="lg">
-        <Stack gap={2}>
-          <Title order={1} size="h3">
-            Результат оплаты
-          </Title>
-          <Text c="dimmed" size="sm">
-            {amountLabel} · {stateLabel}
-          </Text>
-        </Stack>
+    <PageShell>
+      <PageGrid>
+        <PageHeader
+          title="Результат оплаты"
+          description={amountLabel + " · " + stateLabel}
+        />
 
-        <Paper withBorder p="lg" radius="md">
+        <DataPanel
+          title={state === "active" ? "Тариф активирован" : "Статус платежа"}
+          actions={
+            <Badge color={color} variant="light">
+              {stateLabel}
+            </Badge>
+          }
+        >
           <Stack gap="md">
-            <Group justify="space-between">
-              <Text fw={600}>
-                {state === "active" ? "Тариф активирован" : "Статус платежа"}
-              </Text>
-              <Badge color={color} variant="light">
-                {stateLabel}
-              </Badge>
-            </Group>
-
             <Alert color={color} title="Что произошло">
               {message}
             </Alert>
@@ -194,8 +182,8 @@ export default function BillingReturn({ loaderData }: Route.ComponentProps) {
               ) : null}
             </Group>
           </Stack>
-        </Paper>
-      </Stack>
-    </Container>
+        </DataPanel>
+      </PageGrid>
+    </PageShell>
   );
 }
