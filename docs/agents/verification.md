@@ -63,8 +63,17 @@ by `main` pushes. `node_modules` is never saved from a pull request.
 
 Pull requests run only the tests the diff can reach. `scripts/ci/select-tests.mjs`
 builds the import graph for unit files and route-import + URL reachability for
-E2E; `FULL_INPUTS` lists everything that forces a full run (workflows, lockfile,
-configs, scripts, test helpers/fixtures, drizzle, public/assets, app/root.tsx).
+E2E. Any change to these inputs reruns everything (and the selection step prints
+this list on every full run):
+
+- `.github/workflows/**`, `.github/actions/**`
+- `.bun-version`, `package.json`, `bun.lock`, `bunfig.toml`, `tsconfig.json`
+- `vite.config.ts`, `react-router.config.ts`, `playwright.config.ts`
+- `.oxlintrc.json`, `.oxfmtrc.json`, `.editorconfig`
+- `scripts/**`, `drizzle/**`, `public/**`, `assets/**`, `app/root.tsx`
+- `tests/helpers/**`, `tests/**/helpers.ts`, `tests/**/*helpers.ts`,
+  `tests/**/*fixtures.ts`, `tests/**/*-fixture.ts`
+
 A changed source file reached by no test also forces a full run. Full-suite runs
 on `main` and in the merge queue record per-file timings; the next runs balance
 shards from them, and every shard plan asserts every candidate file lands in

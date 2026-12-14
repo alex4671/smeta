@@ -18,7 +18,7 @@
   лимит 3 сметы, подпись «Сделано в Смете» у бесплатных;
 - лендинг с примером PDF, тарифом и FAQ.
 
-Проверка на 3090ec0: `npm run verify` — typecheck, lint, format, build,
+Проверка на 3090ec0: `bun run verify` — typecheck, lint, format, build,
 1266 unit-тестов и 94 Playwright-теста прошли; штамп записан.
 
 ## Открытые риски на 2026-12-02
@@ -52,6 +52,6 @@
 - неограниченный multipart логотипа — потолок 1 МБ по `Content-Length` до
   `formData()`.
 
-Финальный `npm run verify` на 4ade09e: typecheck, lint, format, build,
+Финальный `bun run verify` на 4ade09e: typecheck, lint, format, build,
 1266+ unit-тестов и **95** Playwright-тестов; коммит несёт
 `Verified: typecheck, lint, format, unit, build, e2e`.

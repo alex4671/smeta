@@ -78,13 +78,13 @@ Chrome через расширение `browse` на `qa.localhost` и `share.lo
 - **P3:** убраны дубли в тарифах, обновлён текст про оплату, тап-таргеты футера
   ≥44 px на мобильном, «IP: unknown» заменён на отсутствие строки.
 
-Проверка: `npm run verify` с `E2E_DATABASE_URL=./data/e2e.db` — typecheck,
+Проверка: `bun run verify` с `E2E_DATABASE_URL=./data/e2e.db` — typecheck,
 lint, format, unit, production build и **178/178** Playwright; штамп записан.
 
 ## Осталось
 
 - `tests/e2e/env.ts` по умолчанию берёт `./data/app.db`, поэтому
-  `npm run verify` без `E2E_DATABASE_URL` не стартует: `reset-e2e-db` отказывается
+  `bun run verify` без `E2E_DATABASE_URL` не стартует: `reset-e2e-db` отказывается
   трогать не-e2e файл. Harness не меняли без отдельного решения.
 - `features.telegram` и `features.priceBook` по-прежнему никто не читает.
 - QA-аккаунт и `incomplete`-подписка остаются в `data/app.db`.

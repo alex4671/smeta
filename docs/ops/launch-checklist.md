@@ -17,7 +17,7 @@
 - Бэкап: ежедневный volume backup в R2, 00:00 UTC, keep 7, контейнер
   останавливается на время копирования. Один прогон и restore в чистый том
   проверены.
-- Полный `npm run verify` в GitHub Actions на `696e188` — success.
+- Полный `bun run verify` в GitHub Actions на `696e188` — success.
 - Dokploy MCP: `opencode mcp list` → `✓ dokploy connected`
   (`.opencode/opencode.json`, пресет `core`, ключ исключён из git).
 - QA-аккаунт после проверки удалён; база чистая.
@@ -72,7 +72,7 @@
       первичной БД/uploads в РФ; уведомление РКН о трансграничной передаче.
 - [ ] **Удаление аккаунта и бэкапы.** Код удаляет uploads, но бэкапы живут
       по retention; описать удаление из бэкапов.
-- [ ] **`NODE_ENV=production`.** Dockerfile его ставит; `npm start` без
+- [ ] **`NODE_ENV=production`.** Dockerfile его ставит; `bun run start` без
       него включает dev-семантику. Не запускать прод вручную без `NODE_ENV`.
 
 ## P1 — продукт и доверие

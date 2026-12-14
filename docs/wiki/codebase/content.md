@@ -52,8 +52,8 @@
    Если файлы сгруппированы под pathless-layout `_marketing`, имя —
    `_marketing.<name>.tsx`; префикс `_` не меняет URL.
 4. Sitemap и JSON-LD править не нужно — они читают `GUIDES` и поля гайда.
-5. Итерация: `npm run test -- tests/unit/content-seo.test.ts`; перед коммитом
-   один раз `npm run verify:fast`.
+5. Итерация: `bun run test -- tests/unit/content-seo.test.ts`; перед коммитом
+   один раз `bun run verify:fast`.
 
 ## Дополнительные ссылки
 

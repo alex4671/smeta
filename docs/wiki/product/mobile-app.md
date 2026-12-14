@@ -16,7 +16,7 @@ PDF, публичные ссылки и офлайн-черновик остаю
   `mobile/android/gradle.properties` (плейсхолдер `smeta.example.ru`
   заменяется перед релизом).
 - Иконка и splash — побайтные копии `public/icons/icon-512.png`;
-  `npm run mobile:icons` синхронизирует их.
+  `bun run mobile:icons` синхронизирует их.
 - Deep links: `autoVerify` intent-filter только на
   `https://<host>/estimates/*`. Публичные `/s/*` и юридические страницы
   остаются в браузере.
@@ -45,7 +45,7 @@ Push:
 - существующие email/Telegram-уведомления и веб-интерфейс не менялись.
   Системный push — отдельный тикет, а не «уже работает».
 
-Проверки: `npm run verify:fast`; APK в CI не собирается, потому что на
+Проверки: `bun run verify:fast`; APK в CI не собирается, потому что на
 машине агента нет Android SDK. Подробности сборки и подписи —
 `mobile/android/README.md`.
 

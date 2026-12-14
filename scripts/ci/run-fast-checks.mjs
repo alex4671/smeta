@@ -1,16 +1,17 @@
 #!/usr/bin/env bun
 /**
- * One job, three checks. They run concurrently and every failure is listed
- * with its budget verdict instead of stopping at the first failure.
+ * One job, three checks. Lint runs alone so the CPU it gets is the budgeted
+ * one; format and typecheck run concurrently beside each other, and every
+ * failure is listed instead of stopping at the first failure.
  */
 import { spawn } from "node:child_process";
 
-const CHECKS = [
-  {
-    name: "lint",
-    args: ["lint", "--no-script", "--deny-warnings", "--threads=8", "."],
-    budget: 1,
-  },
+const LINT = {
+  name: "lint",
+  args: ["lint", "--no-script", "--deny-warnings", "--threads=4", "."],
+  budget: 1,
+};
+const REST = [
   { name: "format", args: ["run", "--silent", "format:check"], budget: 1 },
   { name: "typecheck", args: ["run", "--silent", "typecheck"], budget: 5 },
 ];
@@ -51,7 +52,10 @@ function runCheck(check) {
   });
 }
 
-const results = await Promise.all(CHECKS.map(runCheck));
+const results = [
+  await runCheck(LINT),
+  ...(await Promise.all(REST.map(runCheck))),
+];
 for (const result of results) {
   const status = result.ok ? "ok  " : "FAIL";
   const budget = result.overBudget

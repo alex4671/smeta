@@ -71,7 +71,7 @@ Package id — `ru.smeta.app`. Он записан в трёх местах, к�
 После изменения иконки PWA выполните:
 
 ```bash
-npm run mobile:icons
+bun run mobile:icons
 ```
 
 Скрипт копирует `public/icons/icon-512.png` в
@@ -269,7 +269,7 @@ App Links. Держите старый assetlinks, пока доля стары�
 ## Проверки
 
 ```bash
-npm run verify:fast
+bun run verify:fast
 ```
 
 Тест `tests/unit/mobile-app.test.ts` проверяет:
