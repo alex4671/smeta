@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           filter: blob:none
-          fetch-depth: 0
+          fetch-depth: 1
       - uses: ./.github/actions/setup
         id: setup
         with:
@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           filter: blob:none
-          fetch-depth: 0
+          fetch-depth: 1
       - uses: ./.github/actions/setup
         id: setup
       - name: Check setup budget
@@ -85,7 +85,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           filter: blob:none
-          fetch-depth: 0
+          fetch-depth: 2
       - name: Select reachable unit tests
         id: select
         shell: bash
@@ -136,7 +136,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           filter: blob:none
-          fetch-depth: 0
+          fetch-depth: 2
       - name: Select reachable E2E tests
         id: select
         shell: bash

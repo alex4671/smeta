@@ -64,10 +64,12 @@ runs:
       id: playwright
       uses: actions/cache/restore@v6
       with:
-        path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+        path: |
+          ~/.cache/ms-playwright/chromium_headless_shell-*
+          ~/.cache/ms-playwright/ffmpeg-*
+        key: playwright-shell-${{ runner.os }}-${{ hashFiles('bun.lock') }}
         restore-keys: |
-          playwright-${{ runner.os }}-
+          playwright-shell-${{ runner.os }}-
 
     - name: Install Playwright browser
       if: inputs.playwright == 'true' && steps.playwright.outputs.cache-hit != 'true'
@@ -78,8 +80,10 @@ runs:
       if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.seed == 'playwright' && steps.playwright.outputs.cache-hit != 'true'
       uses: actions/cache/save@v6
       with:
-        path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+        path: |
+          ~/.cache/ms-playwright/chromium_headless_shell-*
+          ~/.cache/ms-playwright/ffmpeg-*
+        key: playwright-shell-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
     - name: Record cache state
       id: cache-state
