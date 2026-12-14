@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { fillInlineField, inlineField, signUp } from "./helpers";
+import { fillInlineField, inlineField, openTab, signUp } from "./helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
 
@@ -23,13 +23,6 @@ function waitForSave(page: Page, estimateUrl: string) {
       response.request().method() === "POST" &&
       response.status() < 500,
   );
-}
-
-/** The rail is the page's only navigation: a tab is a button. */
-async function openTab(page: Page, name: string): Promise<void> {
-  // A click before hydration is a no-op: the tab is client state, not a link.
-  await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name, exact: true }).click();
 }
 
 /**

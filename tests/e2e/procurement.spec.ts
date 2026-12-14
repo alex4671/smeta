@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { fillInlineField, inlineField } from "./helpers";
 import { signUpOnPlan } from "./plan-helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
@@ -86,9 +87,7 @@ async function createEstimate(page: Page): Promise<string> {
     .getByLabel("Название нового раздела", { exact: true })
     .fill("Санузел");
   await page.getByRole("button", { name: "Добавить раздел" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Раздел", exact: true }),
-  ).toHaveValue("Санузел");
+  await expect(inlineField(page, "Раздел")).toHaveText("Санузел");
 
   return estimateUrl;
 }
@@ -124,13 +123,13 @@ test("the foreman collects a purchase list, compares manual prices and keeps mar
   await page
     .getByRole("button", { name: "Вставить Укладка плитки 33" })
     .click();
-  await page.getByLabel("Количество", { exact: true }).fill("10");
   const savedQuantity = waitForSave(page, estimateUrl);
-  await page.getByLabel("Количество", { exact: true }).blur();
+  await fillInlineField(page, "Количество", "10");
   await savedQuantity;
   await expect(page.getByLabel("Количество материала")).toHaveValue("11,55");
 
-  await page.getByRole("link", { name: "Закупки", exact: true }).click();
+  await page.getByRole("button", { name: "Действия со сметой" }).click();
+  await page.getByRole("menuitem", { name: "Закупки", exact: true }).click();
   await expect(page).toHaveURL(estimateUrl + "/procurement");
 
   const procurement = page.getByTestId("procurement-page");

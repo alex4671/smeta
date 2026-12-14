@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { inlineField, openTab } from "./helpers";
 import { signUpOnPlan } from "./plan-helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
@@ -40,9 +41,7 @@ async function createEstimate(page: Page): Promise<string> {
     .getByLabel("Название нового раздела", { exact: true })
     .fill("Санузел");
   await page.getByRole("button", { name: "Добавить раздел" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Раздел", exact: true }),
-  ).toHaveValue("Санузел");
+  await expect(inlineField(page, "Раздел")).toHaveText("Санузел");
 
   return estimateUrl;
 }
@@ -53,9 +52,7 @@ async function insertMaterial(page: Page) {
     .getByLabel("Поиск по прайсу", { exact: true })
     .fill("Керамогранит 19");
   await page.getByRole("button", { name: "Вставить Керамогранит 19" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Название", exact: true }).first(),
-  ).toHaveValue("Керамогранит 19");
+  await expect(inlineField(page, "Название")).toHaveText("Керамогранит 19");
 }
 
 async function addFact(
@@ -95,6 +92,8 @@ test("the owner records material facts, sees a negative margin and the client do
 
   await expect(page.getByTestId("estimate-plan-cost")).toHaveText("400 ₽");
   await expect(page.getByTestId("estimate-margin")).toHaveText("600 ₽");
+
+  await openTab(page, "Деньги");
   await expect(summary.getByText("Фактов пока нет.")).toBeVisible();
 
   // A fact above the plan: 700 ₽ spent, so the margin drops to 300 ₽.
@@ -106,10 +105,13 @@ test("the owner records material facts, sees a negative margin and the client do
     "300 ₽",
   );
   await expect(summary.getByTestId("fact-over-plan")).toBeVisible();
+
+  await openTab(page, "Смета");
   await expect(page.getByTestId("estimate-margin")).toHaveText("300 ₽");
 
   // A second fact pushes the cost past the client price: the margin turns
   // negative and stays visible without blocking the document.
+  await openTab(page, "Деньги");
   await addFact(page, estimateUrl, "500", "Факт-Поставщик-19");
 
   await expect(summary.getByTestId("material-facts-fact")).toHaveText(
@@ -119,6 +121,8 @@ test("the owner records material facts, sees a negative margin and the client do
     "−200 ₽",
   );
   await expect(summary.getByTestId("margin-negative")).toBeVisible();
+
+  await openTab(page, "Смета");
   await expect(page.getByTestId("estimate-margin")).toHaveText("−200 ₽");
 
   // The customer sees the material and its price, never the purchase, the
@@ -147,6 +151,7 @@ test("the owner records material facts, sees a negative margin and the client do
 
   // The fact panel is usable at 360 px.
   await page.setViewportSize({ width: 360, height: 800 });
+  await openTab(page, "Деньги");
   await summary.scrollIntoViewIfNeeded();
   await expect(summary).toBeVisible();
   expect(

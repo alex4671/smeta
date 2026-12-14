@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { fillInlineField, inlineField, openTab } from "./helpers";
 import { signUpOnPlan } from "./plan-helpers";
 
 const ESTIMATE_URL = /\/estimates\/[0-9a-f-]{36}$/;
@@ -25,21 +26,14 @@ async function createEstimateWithLine(page: Page): Promise<string> {
   await sectionAdded;
 
   await page.getByRole("button", { name: "Добавить позицию" }).click();
-  // The schedule form also has a "Название" field, so the line is selected by
-  // its own input name rather than by a page-wide label.
-  const itemName = page
-    .locator('form[data-draft-key^="item:"] input[name="name"]')
-    .first();
   const nameSaved = waitForAction(page, estimateUrl, "save-item");
-  await itemName.fill("Поклейка обоев");
-  await itemName.press("Tab");
+  await fillInlineField(page, "Название", "Поклейка обоев");
   await nameSaved;
-  await expect(itemName).toHaveValue("Поклейка обоев");
-  await page.getByRole("combobox", { name: /Единица/ }).fill("м²");
-  await page.getByLabel("Количество", { exact: true }).fill("12,5");
-  await page.getByLabel("Цена, ₽", { exact: true }).fill("1000");
+  await expect(inlineField(page, "Название")).toHaveText("Поклейка обоев");
+  await fillInlineField(page, "Единица", "м²");
+  await fillInlineField(page, "Количество", "12,5");
   const itemSaved = waitForAction(page, estimateUrl, "save-item");
-  await page.getByLabel("Цена, ₽", { exact: true }).blur();
+  await fillInlineField(page, "Цена, ₽", "1000");
   await itemSaved;
 
   return estimateUrl;
@@ -87,6 +81,7 @@ test("schedule stages, dependencies, act completion and client visibility", asyn
   const panel = page.getByTestId("schedule-panel");
   const newForm = page.getByTestId("schedule-new-task-form");
 
+  await openTab(page, "Работы");
   await panel.scrollIntoViewIfNeeded();
 
   // First stage: visible to the customer, no predecessor yet.
@@ -138,6 +133,7 @@ test("schedule stages, dependencies, act completion and client visibility", asyn
   ).toHaveText("Просрочен");
 
   // Issue an act, then close the first stage with that act.
+  await openTab(page, "Деньги");
   await page.getByTestId("acts-panel").scrollIntoViewIfNeeded();
   await page.getByLabel("Начало периода", { exact: true }).fill("2026-12-01");
   await page.getByLabel("Конец периода", { exact: true }).fill("2026-12-05");
@@ -151,6 +147,7 @@ test("schedule stages, dependencies, act completion and client visibility", asyn
     .first()
     .textContent())!;
 
+  await openTab(page, "Работы");
   await panel.scrollIntoViewIfNeeded();
   const firstRow = taskRow(page, "Демонтаж");
   await firstRow.getByLabel("Акт", { exact: true }).selectOption({
@@ -160,6 +157,9 @@ test("schedule stages, dependencies, act completion and client visibility", asyn
   await firstRow.getByRole("button", { name: "Отметить выполненным" }).click();
   await completed;
 
+  // The complete form posts to the bare editor URL, so the rail returns to
+  // the estimate tab.
+  await openTab(page, "Работы");
   await expect(firstRow.getByTestId("schedule-task-phase")).toHaveText(
     "Выполнен",
   );
@@ -171,7 +171,7 @@ test("schedule stages, dependencies, act completion and client visibility", asyn
   ).toHaveText("Запланирован");
 
   // The customer sees the visible stages, not the internal task or note.
-  await page.getByTestId("schedule-panel").scrollIntoViewIfNeeded();
+  await openTab(page, "Смета");
   const shareUrl = await page
     .getByLabel("Ссылка для заказчика", { exact: true })
     .inputValue();

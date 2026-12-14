@@ -91,6 +91,13 @@ export async function fillInlineField(
   await input.press("Enter");
 }
 
+/** The rail is the page's only navigation: a tab is a button. */
+export async function openTab(page: Page, name: string): Promise<void> {
+  // A click before hydration is a no-op: the tab is client state, not a link.
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name, exact: true }).click();
+}
+
 /** The text an inline field shows while it is not being edited. */
 export function inlineField(
   page: Page,
