@@ -39,10 +39,12 @@ const result = spawnSync(command, args, {
 const seconds = Number(process.hrtime.bigint() - started) / 1e9;
 
 if (seconds > budget) {
+  const cold = process.env.CI_CACHE_WARM === "false";
   console.error(
-    `[budget] ${label} took ${seconds.toFixed(2)}s, over its ${budget}s budget`,
+    `[budget] ${label} took ${seconds.toFixed(2)}s, over its ${budget}s budget` +
+      (cold ? " (cold-cache bootstrap; not failing)" : ""),
   );
-  process.exit(1);
+  if (!cold) process.exit(1);
 }
 
 if (result.error) {

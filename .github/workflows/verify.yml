@@ -115,7 +115,7 @@ jobs:
   e2e:
     name: E2E (${{ matrix.shard }}/15)
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 4
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:

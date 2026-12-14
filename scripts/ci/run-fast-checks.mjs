@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 const CHECKS = [
   {
     name: "lint",
-    args: ["lint", "--no-script", "--deny-warnings", "--threads=4", "."],
+    args: ["lint", "--no-script", "--deny-warnings", "--threads=8", "."],
     budget: 1,
   },
   { name: "format", args: ["run", "--silent", "format:check"], budget: 1 },
@@ -27,12 +27,13 @@ function runCheck(check) {
     child.on("close", (code) => {
       const seconds = Number(process.hrtime.bigint() - started) / 1e9;
       const overBudget = seconds > check.budget;
+      const cold = process.env.CI_CACHE_WARM === "false";
       resolve({
         ...check,
         code: code ?? 1,
         seconds,
         overBudget,
-        ok: (code ?? 1) === 0 && !overBudget,
+        ok: (code ?? 1) === 0 && (!overBudget || cold),
         output,
       });
     });

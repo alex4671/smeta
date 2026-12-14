@@ -102,7 +102,9 @@ runs:
       run: |
         if [ "$BUN_HIT" = "true" ] && [ "$MODULES_HIT" = "true" ] && { [ "$NEED_PLAYWRIGHT" != "true" ] || [ "$PLAYWRIGHT_HIT" = "true" ]; }; then
           echo "warm=true" >> "$GITHUB_OUTPUT"
+          echo "CI_CACHE_WARM=true" >> "$GITHUB_ENV"
         else
           echo "warm=false" >> "$GITHUB_OUTPUT"
+          echo "CI_CACHE_WARM=false" >> "$GITHUB_ENV"
           echo "Cache warm-up run: setup/job budgets are recorded but skipped until main seeds the caches." >> "$GITHUB_STEP_SUMMARY"
         fi
