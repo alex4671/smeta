@@ -205,6 +205,24 @@ html.js .no-js-only {
     --ai-size-input-xl: 2.75rem !important;
   }
 
+  /* Scroller arrows float over a scroll strip as standalone controls, not
+     icons inside an input. Raise their size token and the strip itself so both
+     axes clear the touch minimum without clipping the control. */
+  .mantine-Scroller-root {
+    min-height: 2.75rem;
+  }
+
+  .mantine-Scroller-control:not(.mantine-Input-wrapper *) {
+    --scroller-control-size: 2.75rem !important;
+    min-height: var(--scroller-control-size);
+  }
+
+  /* The editor tabs are buttons too; on a phone they wrap into rows instead
+     of hiding behind the edge of a scroll strip. */
+  .estimate-tab {
+    min-height: 2.75rem;
+  }
+
   .mantine-Checkbox-body,
   .mantine-Radio-body {
     min-height: 2.75rem;
@@ -293,22 +311,20 @@ html.js .no-js-only {
   color: #fff;
 }
 
-/* The editor tabs are a vertical list on a desktop and a scrollable strip on a
+/* The editor tabs are a vertical list on a desktop and wrap into rows on a
    phone, where six stacked rows would push the estimate off the first screen. */
 .estimate-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
-  overflow-x: auto;
   padding-bottom: 2px;
-  scrollbar-width: none;
-}
-
-.estimate-tabs::-webkit-scrollbar {
-  display: none;
 }
 
 .estimate-tab {
+  display: inline-flex;
   flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
   padding: 8px 10px;
   border-radius: var(--mantine-radius-sm);
   white-space: nowrap;
@@ -326,6 +342,7 @@ html.js .no-js-only {
 @media (min-width: 62em) {
   .estimate-tabs {
     flex-direction: column;
+    flex-wrap: nowrap;
     overflow: visible;
   }
 
