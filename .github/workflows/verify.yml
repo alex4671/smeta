@@ -1,60 +1,166 @@
-# Runs on main and on every pull request.
+# Runs on PRs, main and the merge queue.
 # Keep this file and REVIEW.md protected by branch protection: a change must
 # not be able to weaken the checks that judge it.
 name: Verify
 
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
+  merge_group:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: verify-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
+  SELECTION_BASE: ${{ github.event.pull_request.base.sha || '' }}
+
 jobs:
-  verify:
-    name: Typecheck, lint, format, unit, e2e
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-
+  checks:
+    name: Lint, format, typecheck
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 3
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up Node
-        uses: actions/setup-node@v7
+      - name: Start job timer
+        shell: bash
+        run: echo "CI_JOB_STARTED_MS=$(date +%s%3N)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
         with:
-          node-version: 24
-          cache: npm
+          filter: blob:none
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Check setup budget
+        run: node scripts/ci/job-budget.mjs --budget 15
+      - name: Run lint, format and typecheck together
+        run: bun scripts/ci/run-fast-checks.mjs
+      - name: Enforce job budget
+        if: always() && !cancelled()
+        run: node scripts/ci/job-budget.mjs --budget 35
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Cache Playwright browsers
-        uses: actions/cache@v6
+  build:
+    name: Build
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 3
+    steps:
+      - name: Start job timer
+        shell: bash
+        run: echo "CI_JOB_STARTED_MS=$(date +%s%3N)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            playwright-${{ runner.os }}-
+          filter: blob:none
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Check setup budget
+        run: node scripts/ci/job-budget.mjs --budget 15
+      - name: Build production bundle
+        run: bun scripts/ci/budget.mjs --label build --budget 35 -- bun run build
+      - name: Enforce job budget
+        if: always() && !cancelled()
+        run: node scripts/ci/job-budget.mjs --budget 35
 
-      - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+  unit:
+    name: Unit (${{ matrix.shard }}/2)
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - name: Start job timer
+        shell: bash
+        run: echo "CI_JOB_STARTED_MS=$(date +%s%3N)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          filter: blob:none
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Check setup budget
+        run: node scripts/ci/job-budget.mjs --budget 15
+      - name: Select reachable unit tests
+        id: select
+        run: bun scripts/ci/select-tests.mjs --kind unit --base "$SELECTION_BASE" --out selected-unit.json
+      - name: Restore timing baseline from main
+        if: steps.select.outputs.has_files == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/ci/fetch-timings.mjs --out .ci-timings/timings.json
+      - name: Run unit shard
+        if: steps.select.outputs.has_files == 'true'
+        run: bun scripts/ci/budget.mjs --label unit-${{ matrix.shard }} --budget 30 -- bun scripts/ci/run-unit-shard.mjs --shard=${{ matrix.shard }}/2 --selected=selected-unit.json --timings=scripts/ci/timings/unit.json,.ci-timings/timings.json --out-timings=unit-timings-${{ matrix.shard }}.json
+      - name: Upload unit timings
+        if: (github.event_name == 'push' || github.event_name == 'merge_group') && steps.select.outputs.has_files == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-timings-unit-${{ matrix.shard }}
+          path: unit-timings-${{ matrix.shard }}.json
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Enforce job budget
+        if: always() && !cancelled()
+        run: node scripts/ci/job-budget.mjs --budget 35
 
-      - name: Verify
-        run: npm run verify
-
+  e2e:
+    name: E2E (${{ matrix.shard }}/16)
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 4
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    steps:
+      - name: Start job timer
+        shell: bash
+        run: echo "CI_JOB_STARTED_MS=$(date +%s%3N)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          filter: blob:none
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        with:
+          playwright: "true"
+      - name: Check setup budget
+        run: node scripts/ci/job-budget.mjs --budget 15
+      - name: Select reachable E2E tests
+        id: select
+        run: bun scripts/ci/select-tests.mjs --kind e2e --base "$SELECTION_BASE" --out selected-e2e.json
+      - name: Restore timing baseline from main
+        if: steps.select.outputs.has_files == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/ci/fetch-timings.mjs --out .ci-timings/timings.json
+      - name: Build production bundle for shard
+        if: steps.select.outputs.has_files == 'true'
+        run: bun scripts/ci/budget.mjs --label e2e-build --budget 35 -- bun run build
+      - name: Run E2E shard
+        if: steps.select.outputs.has_files == 'true'
+        env:
+          SKIP_E2E_BUILD: "1"
+        run: bun scripts/ci/budget.mjs --label e2e-${{ matrix.shard }} --budget 30 -- bun scripts/ci/run-e2e-shard.mjs --shard=${{ matrix.shard }}/16 --selected=selected-e2e.json --timings=scripts/ci/timings/e2e.json,.ci-timings/timings.json --out-timings=e2e-timings-${{ matrix.shard }}.json
+      - name: Upload E2E timings
+        if: (github.event_name == 'push' || github.event_name == 'merge_group') && steps.select.outputs.has_files == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-timings-e2e-${{ matrix.shard }}
+          path: e2e-timings-${{ matrix.shard }}.json
+          retention-days: 14
+          if-no-files-found: ignore
       - name: Upload E2E failure artifacts
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-artifacts
+          name: playwright-artifacts-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           retention-days: 7
           if-no-files-found: ignore
+      - name: Enforce job budget
+        if: always() && !cancelled()
+        run: node scripts/ci/job-budget.mjs --budget 35

@@ -1,0 +1,63 @@
+name: Setup Bun + cached dependencies
+description: Checkout is done by the caller; this pins Bun, restores node_modules and optionally Playwright browsers.
+
+inputs:
+  playwright:
+    description: Install/cache Chromium for E2E jobs
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Cache pinned Bun
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.bun/bin
+          ~/.bun/installed
+        key: bun-${{ runner.os }}-${{ hashFiles('.bun-version') }}
+        restore-keys: |
+          bun-${{ runner.os }}-
+
+    - name: Install pinned Bun canary
+      shell: bash
+      run: bash scripts/ci/install-bun.sh
+
+    - name: Set up Node runtime
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24
+
+    - name: Cache node_modules
+      id: node-modules
+      uses: actions/cache@v6
+      with:
+        path: node_modules
+        key: node-modules-${{ runner.os }}-${{ hashFiles('bun.lock', 'package.json', '.bun-version') }}
+        restore-keys: |
+          node-modules-${{ runner.os }}-
+
+    - name: Install dependencies
+      shell: bash
+      run: bun install --frozen-lockfile --prefer-offline --no-progress
+
+    - name: Cache Playwright browser
+      if: inputs.playwright == 'true'
+      id: playwright
+      uses: actions/cache@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+        restore-keys: |
+          playwright-${{ runner.os }}-
+
+    - name: Install Playwright browser
+      if: inputs.playwright == 'true' && steps.playwright.outputs.cache-hit != 'true'
+      shell: bash
+      run: bun x playwright install --with-deps chromium
+
+    - name: Verify cached Playwright browser
+      if: inputs.playwright == 'true' && steps.playwright.outputs.cache-hit == 'true'
+      shell: bash
+      run: bun x playwright install chromium
