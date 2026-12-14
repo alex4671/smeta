@@ -190,6 +190,17 @@ function ComparisonView({
   );
 }
 
+/** The newest revision, compared with the newest distinct one before it. */
+function defaultSelection(revisions: EditorRevision[]): {
+  fromId: string;
+  toId: string;
+} {
+  const toId = revisions[0]?.id ?? "";
+  const fromId = revisions.find((revision) => revision.id !== toId)?.id ?? toId;
+
+  return { fromId, toId };
+}
+
 /**
  * The editor's version history: save a named snapshot, compare any two and
  * restore one. Restore is confirmed because it replaces the whole live
@@ -203,9 +214,12 @@ export function EstimateVersionsPanel({
   const fetcher = useFetcher<EditorActionData>();
   const [label, setLabel] = useState("");
   const [fromId, setFromId] = useState(
-    revisions[1]?.id ?? revisions[0]?.id ?? "",
+    () => defaultSelection(revisions).fromId,
   );
-  const [toId, setToId] = useState(revisions[0]?.id ?? "");
+  const [toId, setToId] = useState(() => defaultSelection(revisions).toId);
+  const [syncedRevisionKey, setSyncedRevisionKey] = useState(
+    revisions.map((revision) => revision.id).join("|"),
+  );
   const [restoring, setRestoring] = useState<EditorRevision | null>(null);
   const result = fetcher.data;
   const intent = fetcher.formData?.get("intent");
@@ -213,17 +227,27 @@ export function EstimateVersionsPanel({
   const savingVersion = busy && intent === "save-revision";
   const restoringVersion = busy && intent === "restore-revision";
   const comparing = busy && intent === "compare-revisions";
-  // The first render has no versions yet, so the state starts empty. Derive
-  // the selection from the current list until the user picks explicitly.
-  const availableIds = new Set(revisions.map((revision) => revision.id));
-  const effectiveFromId = availableIds.has(fromId)
-    ? fromId
-    : (revisions[1]?.id ?? revisions[0]?.id ?? "");
-  const effectiveToId = availableIds.has(toId)
-    ? toId
-    : (revisions[0]?.id ?? "");
-  const compareDisabled =
-    revisions.length < 2 || effectiveFromId === effectiveToId || busy;
+  const revisionKey = revisions.map((revision) => revision.id).join("|");
+
+  // The panel can mount with no or one version and receive more later (or
+  // lose one). Keep explicit picks while they still form a distinct pair;
+  // otherwise fall back to the two most recent distinct versions.
+  if (syncedRevisionKey !== revisionKey) {
+    setSyncedRevisionKey(revisionKey);
+    const availableIds = new Set(revisions.map((revision) => revision.id));
+
+    const keepsDistinctPick =
+      availableIds.has(fromId) && availableIds.has(toId) && fromId !== toId;
+
+    if (!keepsDistinctPick) {
+      const next = defaultSelection(revisions);
+
+      setFromId(next.fromId);
+      setToId(next.toId);
+    }
+  }
+
+  const compareDisabled = revisions.length < 2 || fromId === toId || busy;
   const options = revisions.map((revision) => ({
     value: revision.id,
     label: [`Версия ${revision.number}`, revision.note, revision.createdAtLabel]
@@ -371,7 +395,7 @@ export function EstimateVersionsPanel({
             <Group align="flex-end" gap="sm" wrap="wrap">
               <NativeSelect
                 label="Версия до"
-                value={effectiveFromId}
+                value={fromId}
                 onChange={(event) => setFromId(event.currentTarget.value)}
                 data={options}
                 disabled={busy}
@@ -379,7 +403,7 @@ export function EstimateVersionsPanel({
               />
               <NativeSelect
                 label="Версия после"
-                value={effectiveToId}
+                value={toId}
                 onChange={(event) => setToId(event.currentTarget.value)}
                 data={options}
                 disabled={busy}
@@ -393,15 +417,15 @@ export function EstimateVersionsPanel({
                 onClick={() => {
                   const formData = new FormData();
                   formData.set("intent", "compare-revisions");
-                  formData.set("fromRevisionId", effectiveFromId);
-                  formData.set("toRevisionId", effectiveToId);
+                  formData.set("fromRevisionId", fromId);
+                  formData.set("toRevisionId", toId);
                   fetcher.submit(formData, { method: "post" });
                 }}
               >
                 Сравнить
               </Button>
             </Group>
-            {effectiveFromId === effectiveToId ? (
+            {fromId === toId ? (
               <Text size="xs" c="dimmed">
                 Выберите две разные версии.
               </Text>
