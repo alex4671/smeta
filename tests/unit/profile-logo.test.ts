@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  AVATAR_MAX_BYTES,
   exceedsProfileRequestLimit,
   LOGO_MAX_BYTES,
   PROFILE_REQUEST_MAX_BYTES,
+  validateAvatar,
   validateLogo,
   validateSignature,
   validateStamp,
@@ -86,6 +88,36 @@ describe("logo validation", () => {
     expect(validateSignature(Uint8Array.from([0x47, 0x49, 0x46]))).toEqual({
       ok: false,
       error: "Подпись должна быть PNG или JPEG.",
+    });
+  });
+});
+
+describe("avatar validation", () => {
+  it("accepts PNG and JPEG at the avatar size limit", () => {
+    expect(validateAvatar(PNG)).toMatchObject({
+      ok: true,
+      mimeType: "image/png",
+    });
+    expect(validateAvatar(JPEG)).toMatchObject({
+      ok: true,
+      mimeType: "image/jpeg",
+    });
+    expect(validateAvatar(bytesWithSignature(PNG, AVATAR_MAX_BYTES)).ok).toBe(
+      true,
+    );
+  });
+
+  it("rejects an oversized, wrong-type or empty avatar", () => {
+    expect(
+      validateAvatar(bytesWithSignature(PNG, AVATAR_MAX_BYTES + 1)),
+    ).toEqual({ ok: false, error: "Аватар не больше 1 МБ." });
+    expect(validateAvatar(Uint8Array.from([0x47, 0x49, 0x46]))).toEqual({
+      ok: false,
+      error: "Аватар должен быть PNG или JPEG.",
+    });
+    expect(validateAvatar(new Uint8Array())).toEqual({
+      ok: false,
+      error: "Выберите файл аватара.",
     });
   });
 });

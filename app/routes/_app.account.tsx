@@ -27,6 +27,7 @@ import {
   listSessionsForUser,
   runAccountAction,
   userHasPassword,
+  type AccountActionData,
 } from "../lib/auth/account.server";
 import { refreshSession, requireSession } from "../lib/auth/session.server";
 import { accountVerificationPhase } from "../lib/auth/verification-phase";
@@ -44,6 +45,12 @@ import { telegramConfig } from "../lib/telegram/config.server";
 import { getTelegramLinkStatus } from "../lib/telegram/link.server";
 import { submissionPhase } from "../lib/utils/forms";
 import { requireWorkspace } from "../lib/team/workspace-context.server";
+import {
+  AVATAR_MAX_BYTES,
+  AVATAR_REQUEST_MAX_BYTES,
+  exceedsProfileRequestLimit,
+} from "../lib/profile/logo";
+import { publicAvatarUrl } from "../lib/profile/avatar.server";
 
 export function meta() {
   return [
@@ -87,7 +94,11 @@ export async function loader({ context }: Route.LoaderArgs) {
   const notice = cancellationNotice(view);
 
   return {
-    user: session.user,
+    user: {
+      ...session.user,
+      image: publicAvatarUrl(session.user.image, session.user.updatedAt),
+    },
+    avatarMaxKb: Math.round(AVATAR_MAX_BYTES / 1024),
     isMember: workspace.role !== "owner",
     roleLabel: workspace.role === "owner" ? "Владелец" : "Участник команды",
     sessions,
@@ -124,6 +135,14 @@ export async function loader({ context }: Route.LoaderArgs) {
 
 export async function action({ request, context }: Route.ActionArgs) {
   const session = requireSession(context);
+
+  if (exceedsProfileRequestLimit(request, AVATAR_REQUEST_MAX_BYTES)) {
+    return data<AccountActionData>(
+      { error: "Файл слишком большой. Аватар не больше 1 МБ." },
+      { status: 413 },
+    );
+  }
+
   const outcome = await runAccountAction(
     request,
     await request.formData(),
@@ -151,6 +170,7 @@ export default function Account({
 }: Route.ComponentProps) {
   const {
     user,
+    avatarMaxKb,
     isMember,
     roleLabel,
     sessions,
@@ -267,7 +287,12 @@ export default function Account({
           />
         )}
 
-        <AccountProfileSection name={user.name} submission={submission} />
+        <AccountProfileSection
+          name={user.name}
+          avatarUrl={user.image}
+          avatarMaxKb={avatarMaxKb}
+          submission={submission}
+        />
 
         <AccountEmailSection
           email={user.email}

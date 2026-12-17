@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   Anchor,
+  Avatar,
   Box,
   Button,
   Container,
@@ -23,7 +24,12 @@ import { Form, Link, Outlet, useLocation, useNavigation } from "react-router";
 
 import type { Route } from "./+types/_app";
 import { SiteFooter } from "../components/SiteFooter";
-import { requiredAuth, requireUser } from "../lib/auth/session.server";
+import {
+  requiredAuth,
+  requireSession,
+  requireUser,
+} from "../lib/auth/session.server";
+import { publicAvatarUrl } from "../lib/profile/avatar.server";
 import {
   requireWorkspace,
   workspaceSummary,
@@ -73,8 +79,11 @@ export function loader({ context }: Route.LoaderArgs) {
   // Work-schedule reminders live in the product outbox; this clocks them.
   ensureScheduleReminderScheduler();
 
+  const session = requireSession(context);
+
   return {
     ...requireUser(context),
+    image: publicAvatarUrl(session.user.image, session.user.updatedAt),
     workspace: workspaceSummary(requireWorkspace(context)),
   };
 }
@@ -85,7 +94,7 @@ export function loader({ context }: Route.LoaderArgs) {
  * thin and wraps nothing, so it stays usable on a 360 px screen.
  */
 export default function AppLayout({ loaderData }: Route.ComponentProps) {
-  const { workspace } = loaderData;
+  const { workspace, image } = loaderData;
   const navigation = useNavigation();
   const { pathname } = useLocation();
 
@@ -338,7 +347,11 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                   variant="subtle"
                   size="lg"
                 >
-                  <IconSettings size={18} stroke={1.75} />
+                  {image ? (
+                    <Avatar src={image} alt="" size={26} radius="xl" />
+                  ) : (
+                    <IconSettings size={18} stroke={1.75} />
+                  )}
                 </ActionIcon>
               </Tooltip>
               {canManageSettings ? (

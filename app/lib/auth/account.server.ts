@@ -14,6 +14,12 @@ import {
 import { leaveTeam } from "../team/team.server";
 import { telegramConfig } from "../telegram/config.server";
 import { issueTelegramLinkCode, unlinkTelegram } from "../telegram/link.server";
+import {
+  deleteStoredUserAvatar,
+  isUserAvatarKey,
+  saveUserAvatar,
+} from "../profile/avatar.server";
+import { AVATAR_MAX_BYTES, validateAvatar } from "../profile/logo";
 import { deleteUploadBytes } from "../photos/storage.server";
 import * as schema from "../db/schema";
 import { auth, type Session } from "./auth.server";
@@ -42,6 +48,8 @@ const GENERIC_ERROR = "Что-то пошло не так. Попробуйте 
 
 const intents = z.enum([
   "profile",
+  "upload-avatar",
+  "delete-avatar",
   "password",
   "email",
   "revoke-session",
@@ -217,6 +225,99 @@ export async function runAccountAction(
 
       return result(
         { ok: "Профиль обновлён." },
+        200,
+        authResponseHeaders(call.response),
+      );
+    }
+
+    case "upload-avatar": {
+      const file = formData.get("avatar");
+
+      if (!file || typeof file === "string" || file.size === 0) {
+        return result({ error: "Выберите файл аватара." }, 400);
+      }
+
+      if (file.size > AVATAR_MAX_BYTES) {
+        return result({ error: "Аватар не больше 1 МБ." }, 400);
+      }
+
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const validated = validateAvatar(bytes);
+
+      if (!validated.ok) {
+        return result({ error: validated.error }, 400);
+      }
+
+      const storageKey = await saveUserAvatar(
+        userId,
+        validated.mimeType,
+        bytes,
+      );
+      const previous = session.user.image;
+
+      try {
+        const call = await callAuthApi(
+          () =>
+            auth.api.updateUser({
+              body: { image: storageKey },
+              headers: request.headers,
+              asResponse: true,
+            }),
+          GENERIC_ERROR,
+        );
+
+        if (!call.ok) {
+          await deleteStoredUserAvatar(userId, storageKey);
+
+          return result(
+            { error: failureMessage(call.failure, GENERIC_ERROR) },
+            call.failure.status,
+          );
+        }
+
+        await deleteStoredUserAvatar(userId, previous);
+        audit("account.avatar-updated", { userId, ip });
+
+        return result(
+          { ok: "Аватар обновлён." },
+          200,
+          authResponseHeaders(call.response),
+        );
+      } catch (error) {
+        await deleteStoredUserAvatar(userId, storageKey);
+        throw error;
+      }
+    }
+
+    case "delete-avatar": {
+      const previous = session.user.image;
+
+      if (!previous) {
+        return result({ error: "Аватар не загружен." }, 400);
+      }
+
+      const call = await callAuthApi(
+        () =>
+          auth.api.updateUser({
+            body: { image: null },
+            headers: request.headers,
+            asResponse: true,
+          }),
+        GENERIC_ERROR,
+      );
+
+      if (!call.ok) {
+        return result(
+          { error: failureMessage(call.failure, GENERIC_ERROR) },
+          call.failure.status,
+        );
+      }
+
+      await deleteStoredUserAvatar(userId, previous);
+      audit("account.avatar-deleted", { userId, ip });
+
+      return result(
+        { ok: "Аватар удалён." },
         200,
         authResponseHeaders(call.response),
       );
@@ -612,7 +713,7 @@ export async function runAccountAction(
  * storage key; the rows go with the user cascade, so the keys are read first.
  */
 async function ownedUploadKeys(userId: string): Promise<string[]> {
-  const [photos, plans] = await Promise.all([
+  const [photos, plans, accounts] = await Promise.all([
     db
       .select({ storageKey: estimateAttachment.storageKey })
       .from(estimateAttachment)
@@ -623,14 +724,21 @@ async function ownedUploadKeys(userId: string): Promise<string[]> {
       .where(
         and(eq(floorPlan.userId, userId), isNotNull(floorPlan.storageKey)),
       ),
+    db
+      .select({ image: schema.user.image })
+      .from(schema.user)
+      .where(eq(schema.user.id, userId))
+      .limit(1),
   ]);
+  const avatar = accounts[0]?.image;
 
   return [
-    ...new Set(
-      [...photos, ...plans]
+    ...new Set([
+      ...[...photos, ...plans]
         .map((row) => row.storageKey)
         .filter((key): key is string => Boolean(key)),
-    ),
+      ...(isUserAvatarKey(userId, avatar) ? [avatar] : []),
+    ]),
   ];
 }
 

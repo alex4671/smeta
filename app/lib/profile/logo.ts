@@ -14,6 +14,9 @@ export const LOGO_MAX_BYTES = 200 * 1024;
  */
 export const PROFILE_REQUEST_MAX_BYTES = 1024 * 1024;
 
+export const AVATAR_MAX_BYTES = 1024 * 1024;
+export const AVATAR_REQUEST_MAX_BYTES = AVATAR_MAX_BYTES + 64 * 1024;
+
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const JPEG_SIGNATURE = [0xff, 0xd8, 0xff];
 
@@ -79,12 +82,13 @@ export function exceedsProfileRequestLimit(
 function validateImage(
   bytes: Uint8Array,
   messages: ImageMessages,
+  maxBytes = LOGO_MAX_BYTES,
 ): ImageValidation {
   if (bytes.length === 0) {
     return { ok: false, error: messages.empty };
   }
 
-  if (bytes.length > LOGO_MAX_BYTES) {
+  if (bytes.length > maxBytes) {
     return { ok: false, error: messages.tooLarge };
   }
 
@@ -132,4 +136,17 @@ export function validateStamp(bytes: Uint8Array): ImageValidation {
     tooLarge: "Печать не больше 200 КБ.",
     wrongType: "Печать должна быть PNG или JPEG.",
   });
+}
+
+/** Validate the account avatar with the same byte rules, at a 1 MB cap. */
+export function validateAvatar(bytes: Uint8Array): ImageValidation {
+  return validateImage(
+    bytes,
+    {
+      empty: "Выберите файл аватара.",
+      tooLarge: "Аватар не больше 1 МБ.",
+      wrongType: "Аватар должен быть PNG или JPEG.",
+    },
+    AVATAR_MAX_BYTES,
+  );
 }

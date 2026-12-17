@@ -24,6 +24,8 @@ export type AuthAuditEvent =
   | "email.verification-resent"
   | "email.verification-resend-rate-limited"
   | "account.profile-updated"
+  | "account.avatar-updated"
+  | "account.avatar-deleted"
   | "account.team-left"
   | "account.email-change-requested"
   | "account.password-changed"

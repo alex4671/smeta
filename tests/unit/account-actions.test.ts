@@ -14,6 +14,29 @@ const dbState = vi.hoisted(() => ({
 }));
 
 const storage = vi.hoisted(() => ({
+  createUploadStorageKey: vi.fn<
+    (userId: string, section: string, extension: string) => string
+  >(
+    (userId: string, section: string, extension: string) =>
+      `users/${userId}/${section}/generated.${extension}`,
+  ),
+  saveUploadBytes: vi.fn<(key: string, bytes: Uint8Array) => Promise<void>>(
+    async () => {},
+  ),
+  readUploadBytes: vi.fn<(key: string) => Promise<Buffer | null>>(
+    async () => null,
+  ),
+  isSafeStorageKey: vi.fn<(key: string) => boolean>(
+    (key: string) =>
+      key.length > 0 &&
+      !key.includes("\\") &&
+      key
+        .split("/")
+        .every(
+          (segment) =>
+            segment.length > 0 && segment !== "." && segment !== "..",
+        ),
+  ),
   deleteUploadBytes: vi.fn<(key: string) => Promise<void>>(async () => {}),
 }));
 
@@ -107,7 +130,18 @@ describe("account action validation", () => {
   beforeEach(() => {
     for (const fn of Object.values(api)) fn.mockReset();
     vi.mocked(deliverPasswordChangedEmail).mockReset();
-    storage.deleteUploadBytes.mockReset();
+    for (const fn of Object.values(storage)) fn.mockReset();
+    storage.isSafeStorageKey.mockImplementation(
+      (key: string) =>
+        key.length > 0 &&
+        !key.includes("\\") &&
+        key
+          .split("/")
+          .every(
+            (segment) =>
+              segment.length > 0 && segment !== "." && segment !== "..",
+          ),
+    );
     dbState.results = [];
     dbState.current = 0;
     resetRateLimits();
@@ -342,6 +376,102 @@ describe("account action validation", () => {
     expect(storage.deleteUploadBytes).toHaveBeenCalledTimes(2);
     expect(storage.deleteUploadBytes).toHaveBeenCalledWith("photo-1.jpg");
     expect(storage.deleteUploadBytes).toHaveBeenCalledWith("plan-1.pdf");
+  });
+
+  it("uploads an avatar under the owner's avatar folder", async () => {
+    api.updateUser.mockResolvedValue(new Response(null, { status: 200 }));
+    const formData = new FormData();
+
+    formData.set("intent", "upload-avatar");
+    formData.set(
+      "avatar",
+      new File(
+        [Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
+        "avatar.png",
+        { type: "image/png" },
+      ),
+    );
+
+    const outcome = resultOf(
+      await runAccountAction(request(), formData, session),
+    );
+
+    expect(outcome.status).toBe(200);
+    expect(outcome.data.ok).toBe("Аватар обновлён.");
+    expect(storage.saveUploadBytes).toHaveBeenCalledWith(
+      "users/u1/avatar/generated.png",
+      expect.any(Uint8Array),
+    );
+    expect(api.updateUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: { image: "users/u1/avatar/generated.png" },
+      }),
+    );
+  });
+
+  it("rejects a non-image avatar without touching storage", async () => {
+    const formData = new FormData();
+
+    formData.set("intent", "upload-avatar");
+    formData.set(
+      "avatar",
+      new File([Uint8Array.from([0x47, 0x49, 0x46])], "avatar.gif", {
+        type: "image/gif",
+      }),
+    );
+
+    const outcome = resultOf(
+      await runAccountAction(request(), formData, session),
+    );
+
+    expect(outcome.status).toBe(400);
+    expect(outcome.data.error).toBe("Аватар должен быть PNG или JPEG.");
+    expect(storage.saveUploadBytes).not.toHaveBeenCalled();
+    expect(api.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("replaces and deletes a stored avatar", async () => {
+    const withAvatar = {
+      ...session,
+      user: { ...session.user, image: "users/u1/avatar/old.png" },
+    } as unknown as Session;
+    api.updateUser.mockResolvedValue(new Response(null, { status: 200 }));
+
+    const deleted = resultOf(
+      await runAccountAction(
+        request(),
+        form({ intent: "delete-avatar" }),
+        withAvatar,
+      ),
+    );
+
+    expect(deleted.data.ok).toBe("Аватар удалён.");
+    expect(api.updateUser).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { image: null } }),
+    );
+    expect(storage.deleteUploadBytes).toHaveBeenCalledWith(
+      "users/u1/avatar/old.png",
+    );
+  });
+
+  it("removes the account's avatar file after deletion", async () => {
+    dbState.results = [
+      [{ id: "credential" }],
+      [],
+      [],
+      [{ image: "users/u1/avatar/a.png" }],
+    ];
+    api.deleteUser.mockResolvedValue(new Response(null, { status: 200 }));
+
+    const outcome = await run({
+      intent: "delete",
+      password: PASSWORD,
+    });
+
+    expect(outcome.type).toBe("redirect");
+    expect(storage.deleteUploadBytes).toHaveBeenCalledWith(
+      "users/u1/avatar/a.png",
+    );
   });
 
   it("does not resend a verification link for a verified address", async () => {
