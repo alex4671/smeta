@@ -47,8 +47,13 @@ don't weaken the test, add retries/sleeps, or `--retry` the suite. Never hide
 failures: no retries, wider timeouts or skipped tests.
 
 Tests live in `tests/unit` (pure logic and properties) and `tests/e2e` (real
-user flows). Never edit `REVIEW.md`, `tests/`, or the gate to make a change
-pass — they judge the change and are read from the base branch.
+user flows). Never edit `REVIEW.md`, `tests/`, or the gate to hide a failure:
+don't weaken assertions, delete checks, add skips, retries or timeouts, or
+replace expectations with the observed output. When a requirement intentionally
+changes behavior, update the tests for the old contract in the same change and
+add tests for the new behavior; say in the change description which tests
+changed and why the specification changed. Never delete authorization,
+privacy, migration or concurrency tests.
 
 ## Change-detector tests
 
