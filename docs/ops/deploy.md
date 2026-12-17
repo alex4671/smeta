@@ -37,22 +37,26 @@ Workflow: `.github/workflows/build-image.yml`.
 
 Обязательные:
 
-| Переменная                | Значение                          |
-| ------------------------- | --------------------------------- |
-| `NODE_ENV`                | `production`                      |
-| `PORT`                    | `3000`                            |
-| `DATABASE_URL`            | `./data/app.db`                   |
-| `UPLOAD_DIR`              | `./data/uploads`                  |
-| `BETTER_AUTH_URL`         | `https://smeta.kulchenko.space`   |
-| `PUBLIC_ORIGIN`           | `https://smeta.kulchenko.space`   |
-| `BETTER_AUTH_SECRET`      | 64 hex, `bun run auth:secret`     |
-| `AUTH_TRUSTED_PROXY_HOPS` | `1`                               |
-| `TRUST_PROXY`             | `1` для вебхука ЮKassa за Traefik |
+| Переменная                | Значение                                     |
+| ------------------------- | -------------------------------------------- |
+| `NODE_ENV`                | `production`                                 |
+| `PORT`                    | `3000`                                       |
+| `DATABASE_URL`            | `./data/app.db`                              |
+| `UPLOAD_DIR`              | `./data/uploads` (только без Object Storage) |
+| `BETTER_AUTH_URL`         | `https://smeta.kulchenko.space`              |
+| `PUBLIC_ORIGIN`           | `https://smeta.kulchenko.space`              |
+| `BETTER_AUTH_SECRET`      | 64 hex, `bun run auth:secret`                |
+| `AUTH_TRUSTED_PROXY_HOPS` | `1`                                          |
+| `TRUST_PROXY`             | `1` для вебхука ЮKassa за Traefik            |
 
 Интеграции:
 
 - `NIGHTMAIL_API_KEY`, `NIGHTMAIL_FROM_EMAIL` — вход и уведомления.
 - `YANDEX_CLIENT_ID`, `YANDEX_CLIENT_SECRET` — вход через Яндекс.
+- `YANDEX_ACCESS_KEY_ID`, `YANDEX_SECRET_ACCESS_KEY`, `YANDEX_BUCKET` —
+  фото и планы этажей в Yandex Object Storage. Чтобы включить бакет, уберите
+  `UPLOAD_DIR` из окружения сервиса: заданный `UPLOAD_DIR` принудительно
+  оставляет файлы на локальном диске.
 - `YOOKASSA_SHOP_ID`, `YOOKASSA_SECRET_KEY` — тестовый магазин на
   2026-12-05; `BILLING_ALLOW_TEST_PAYMENTS=false`.
 - `BILLING_FISCAL_MODE=none`, `BILLING_TERMS_VERSION=2026-12-02`.
