@@ -1,20 +1,11 @@
 process.env.DATABASE_URL = ":memory:";
 
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
 import { eq } from "drizzle-orm";
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { memoryStorageReset } from "../helpers/memory-storage";
 
 const sessionState = vi.hoisted(() => ({
   user: null as { id: string; name: string } | null,
@@ -25,6 +16,24 @@ vi.mock("../../app/lib/auth/session.server", () => ({
   optionalSession: async () =>
     sessionState.user ? { user: sessionState.user } : null,
 }));
+
+vi.mock("../../app/lib/photos/storage.server", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("../../app/lib/photos/storage.server")
+    >();
+  const memory = await import("../helpers/memory-storage");
+
+  return {
+    ...actual,
+    saveUploadBytes: memory.memorySaveUploadBytes,
+    readUploadBytes: memory.memoryReadUploadBytes,
+    deleteUploadBytes: memory.memoryDeleteUploadBytes,
+    savePhotoBytes: memory.memorySaveUploadBytes,
+    readPhotoBytes: memory.memoryReadUploadBytes,
+    deletePhotoBytes: memory.memoryDeleteUploadBytes,
+  };
+});
 
 import {
   action as settingsAction,
@@ -57,7 +66,6 @@ let estimatesSchema: EstimatesSchema;
 let priceSchema: PriceSchema;
 let brigade: Brigade;
 let photos: Photos;
-let uploadDir: string;
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl9sAAAAASUVORK5CYII=",
@@ -302,19 +310,12 @@ beforeAll(async () => {
   brigade = await import("../../app/lib/brigade/brigade.server");
   photos = await import("../../app/lib/photos/photos.server");
 
-  uploadDir = mkdtempSync(join(tmpdir(), "smeta-brigade-routes-"));
-  process.env.UPLOAD_DIR = uploadDir;
-
   migrate(db, { migrationsFolder: "./drizzle" });
-});
-
-afterAll(() => {
-  delete process.env.UPLOAD_DIR;
-  rmSync(uploadDir, { recursive: true, force: true });
 });
 
 beforeEach(async () => {
   resetRateLimits();
+  memoryStorageReset();
   sessionState.user = null;
   await db.delete(brigadeSchema.brigadeLead);
   await db.delete(brigadeSchema.brigadePortfolioObject);

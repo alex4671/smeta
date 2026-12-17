@@ -1,10 +1,34 @@
 process.env.DATABASE_URL = ":memory:";
 
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { memoryHasFile, memoryStorageReset } from "../helpers/memory-storage";
+
+vi.mock("../../app/lib/photos/storage.server", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("../../app/lib/photos/storage.server")
+    >();
+  const memory = await import("../helpers/memory-storage");
+
+  return {
+    ...actual,
+    saveUploadBytes: memory.memorySaveUploadBytes,
+    readUploadBytes: memory.memoryReadUploadBytes,
+    deleteUploadBytes: memory.memoryDeleteUploadBytes,
+    savePhotoBytes: memory.memorySaveUploadBytes,
+    readPhotoBytes: memory.memoryReadUploadBytes,
+    deletePhotoBytes: memory.memoryDeleteUploadBytes,
+  };
+});
 
 type Db = (typeof import("../../app/lib/db/db.server"))["db"];
 type AuthSchema = typeof import("../../app/lib/db/schema");
@@ -17,7 +41,6 @@ let authSchema: AuthSchema;
 let estimatesSchema: EstimatesSchema;
 let estimates: Estimates;
 let photos: Photos;
-let uploadDir: string;
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl9sAAAAASUVORK5CYII=",
@@ -69,10 +92,6 @@ function upload(
   });
 }
 
-function storedPath(storageKey: string): string {
-  return join(uploadDir, storageKey);
-}
-
 beforeAll(async () => {
   const { migrate } = await import("drizzle-orm/better-sqlite3/migrator");
   const dbModule = await import("../../app/lib/db/db.server");
@@ -83,20 +102,16 @@ beforeAll(async () => {
   estimates = await import("../../app/lib/estimates/estimates.server");
   photos = await import("../../app/lib/photos/photos.server");
 
-  uploadDir = mkdtempSync(join(tmpdir(), "smeta-photos-"));
-  process.env.UPLOAD_DIR = uploadDir;
-
   migrate(db, { migrationsFolder: "./drizzle" });
 });
 
 afterAll(() => {
-  delete process.env.UPLOAD_DIR;
   delete process.env.PHOTO_OWNER_QUOTA_BYTES;
-  rmSync(uploadDir, { recursive: true, force: true });
 });
 
 beforeEach(async () => {
   delete process.env.PHOTO_OWNER_QUOTA_BYTES;
+  memoryStorageReset();
   await db.delete(estimatesSchema.estimateAttachment);
   await db.delete(estimatesSchema.estimateItem);
   await db.delete(estimatesSchema.estimateSection);
@@ -123,10 +138,11 @@ describe("photo upload", () => {
       sizeBytes: PNG.byteLength,
       clientVisible: true,
     });
-    expect(result.photo.storageKey).toMatch(/^[0-9a-f-]{36}.png$/);
-    expect(result.photo.storageKey).not.toContain("user-a");
+    expect(result.photo.storageKey).toMatch(
+      /^users\/user-a\/photos\/[0-9a-f-]{36}\.png$/,
+    );
     expect(result.photo.storageKey).not.toContain(estimateId);
-    expect(existsSync(storedPath(result.photo.storageKey))).toBe(true);
+    expect(memoryHasFile(result.photo.storageKey)).toBe(true);
   });
 
   it("attaches to an item and keeps the item's section", async () => {
@@ -257,10 +273,10 @@ describe("photo deletion", () => {
     if (!result.ok) return;
 
     expect(await photos.deletePhoto("user-b", result.photo.id)).toBe(false);
-    expect(existsSync(storedPath(result.photo.storageKey))).toBe(true);
+    expect(memoryHasFile(result.photo.storageKey)).toBe(true);
 
     expect(await photos.deletePhoto("user-a", result.photo.id)).toBe(true);
-    expect(existsSync(storedPath(result.photo.storageKey))).toBe(false);
+    expect(memoryHasFile(result.photo.storageKey)).toBe(false);
     expect(await photos.listPhotosForEstimate("user-a", estimateId)).toEqual(
       [],
     );
@@ -276,8 +292,8 @@ describe("photo deletion", () => {
 
     expect(await estimates.deleteEstimate("user-a", estimateId)).toBe(true);
 
-    expect(existsSync(storedPath(first.photo.storageKey))).toBe(false);
-    expect(existsSync(storedPath(second.photo.storageKey))).toBe(false);
+    expect(memoryHasFile(first.photo.storageKey)).toBe(false);
+    expect(memoryHasFile(second.photo.storageKey)).toBe(false);
     expect(await db.select().from(estimatesSchema.estimateAttachment)).toEqual(
       [],
     );

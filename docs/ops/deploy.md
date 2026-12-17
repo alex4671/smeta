@@ -11,7 +11,8 @@
 - Проект: `smeta`, окружение `production`, сервис `smeta`.
 - Домен: `https://smeta.kulchenko.space` → контейнер, порт `3000`,
   Let's Encrypt.
-- Данные: named volume `smeta-data` → `/app/data` (SQLite и uploads).
+- Данные: named volume `smeta-data` → `/app/data` (SQLite); загруженные
+  файлы — в Yandex Object Storage.
 - Почта: Nightmail, домен `st.kulchenko.space` проверен (DKIM/SPF),
   отправитель `hello@st.kulchenko.space`.
 
@@ -37,26 +38,24 @@ Workflow: `.github/workflows/build-image.yml`.
 
 Обязательные:
 
-| Переменная                | Значение                                     |
-| ------------------------- | -------------------------------------------- |
-| `NODE_ENV`                | `production`                                 |
-| `PORT`                    | `3000`                                       |
-| `DATABASE_URL`            | `./data/app.db`                              |
-| `UPLOAD_DIR`              | `./data/uploads` (только без Object Storage) |
-| `BETTER_AUTH_URL`         | `https://smeta.kulchenko.space`              |
-| `PUBLIC_ORIGIN`           | `https://smeta.kulchenko.space`              |
-| `BETTER_AUTH_SECRET`      | 64 hex, `bun run auth:secret`                |
-| `AUTH_TRUSTED_PROXY_HOPS` | `1`                                          |
-| `TRUST_PROXY`             | `1` для вебхука ЮKassa за Traefik            |
+| Переменная                 | Значение                              |
+| -------------------------- | ------------------------------------- |
+| `NODE_ENV`                 | `production`                          |
+| `PORT`                     | `3000`                                |
+| `DATABASE_URL`             | `./data/app.db`                       |
+| `YANDEX_ACCESS_KEY_ID`     | статический ключ сервисного аккаунта  |
+| `YANDEX_SECRET_ACCESS_KEY` | секрет статического ключа             |
+| `YANDEX_BUCKET`            | бакет для фото, планировок и аватаров |
+| `BETTER_AUTH_URL`          | `https://smeta.kulchenko.space`       |
+| `PUBLIC_ORIGIN`            | `https://smeta.kulchenko.space`       |
+| `BETTER_AUTH_SECRET`       | 64 hex, `bun run auth:secret`         |
+| `AUTH_TRUSTED_PROXY_HOPS`  | `1`                                   |
+| `TRUST_PROXY`              | `1` для вебхука ЮKassa за Traefik     |
 
 Интеграции:
 
 - `NIGHTMAIL_API_KEY`, `NIGHTMAIL_FROM_EMAIL` — вход и уведомления.
 - `YANDEX_CLIENT_ID`, `YANDEX_CLIENT_SECRET` — вход через Яндекс.
-- `YANDEX_ACCESS_KEY_ID`, `YANDEX_SECRET_ACCESS_KEY`, `YANDEX_BUCKET` —
-  фото и планы этажей в Yandex Object Storage. Чтобы включить бакет, уберите
-  `UPLOAD_DIR` из окружения сервиса: заданный `UPLOAD_DIR` принудительно
-  оставляет файлы на локальном диске.
 - `YOOKASSA_SHOP_ID`, `YOOKASSA_SECRET_KEY` — тестовый магазин на
   2026-12-05; `BILLING_ALLOW_TEST_PAYMENTS=false`.
 - `BILLING_FISCAL_MODE=none`, `BILLING_TERMS_VERSION=2026-12-02`.
@@ -93,10 +92,10 @@ curl -fsS -o /dev/null -w "%{http_code}\n" https://smeta.kulchenko.space/
 
 - Dokploy → Volume Backups → ежедневный бэкап `smeta-data` в S3/R2.
 - SQLite копировать вместе с `-wal` (ADR-0001) или через
-  `VACUUM INTO`; uploads — отдельным снапшотом.
+  `VACUUM INTO`; загруженные файлы лежат в Yandex Object Storage.
 - Раз в релиз проверять restore в пустой volume: миграции, health, чтение
   известной сметы и фото.
-- Политика удаления аккаунта удаляет и файлы uploads; бэкапы живут по
+- Политика удаления аккаунта удаляет и файлы в бакете; бэкапы живут по
   retention, поэтому удаление из бэкапов — отдельная операция.
 
 ## Откат

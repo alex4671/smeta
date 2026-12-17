@@ -1,11 +1,6 @@
 process.env.DATABASE_URL = ":memory:";
 
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
 import {
-  afterAll,
   afterEach,
   beforeAll,
   beforeEach,
@@ -15,9 +10,29 @@ import {
   vi,
 } from "vitest";
 
+import { memoryStorageReset } from "../helpers/memory-storage";
+
 vi.mock("../../app/lib/auth/session.server", () => ({
   requireUser: () => ({ id: "user-a" }),
 }));
+
+vi.mock("../../app/lib/photos/storage.server", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("../../app/lib/photos/storage.server")
+    >();
+  const memory = await import("../helpers/memory-storage");
+
+  return {
+    ...actual,
+    saveUploadBytes: memory.memorySaveUploadBytes,
+    readUploadBytes: memory.memoryReadUploadBytes,
+    deleteUploadBytes: memory.memoryDeleteUploadBytes,
+    savePhotoBytes: memory.memorySaveUploadBytes,
+    readPhotoBytes: memory.memoryReadUploadBytes,
+    deletePhotoBytes: memory.memoryDeleteUploadBytes,
+  };
+});
 
 import {
   action as indexAction,
@@ -45,7 +60,6 @@ let priceListSchema: PriceListSchema;
 let floorPlanSchema: FloorPlanSchema;
 let estimates: Estimates;
 let priceItems: PriceItems;
-let uploadDir: string;
 
 const PNG_BYTES = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x00,
@@ -137,9 +151,6 @@ async function createPlan() {
 }
 
 beforeAll(async () => {
-  uploadDir = await mkdtemp(join(tmpdir(), "smeta-floor-plan-routes-"));
-  process.env.UPLOAD_DIR = uploadDir;
-
   const { migrate } = await import("drizzle-orm/better-sqlite3/migrator");
   const dbModule = await import("../../app/lib/db/db.server");
 
@@ -156,6 +167,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  memoryStorageReset();
   await db.delete(floorPlanSchema.floorRoom);
   await db.delete(floorPlanSchema.floorPlan);
   await db.delete(aiSchema.aiCall);
@@ -171,11 +183,6 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
-});
-
-afterAll(async () => {
-  await rm(uploadDir, { recursive: true, force: true });
-  delete process.env.UPLOAD_DIR;
 });
 
 describe("floor-plan routes", () => {

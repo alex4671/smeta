@@ -1,20 +1,27 @@
 process.env.DATABASE_URL = ":memory:";
 
-import { mkdtemp, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
-
+import { memoryHasFile, memoryStorageReset } from "../helpers/memory-storage";
 import type { AiFloorPlanRoom, AiProvider } from "../../app/lib/ai/provider";
+
+vi.mock("../../app/lib/photos/storage.server", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("../../app/lib/photos/storage.server")
+    >();
+  const memory = await import("../helpers/memory-storage");
+
+  return {
+    ...actual,
+    saveUploadBytes: memory.memorySaveUploadBytes,
+    readUploadBytes: memory.memoryReadUploadBytes,
+    deleteUploadBytes: memory.memoryDeleteUploadBytes,
+    savePhotoBytes: memory.memorySaveUploadBytes,
+    readPhotoBytes: memory.memoryReadUploadBytes,
+    deletePhotoBytes: memory.memoryDeleteUploadBytes,
+  };
+});
 
 type Db = (typeof import("../../app/lib/db/db.server"))["db"];
 type AuthSchema = typeof import("../../app/lib/db/schema");
@@ -38,7 +45,6 @@ let domain: FloorPlanDomain;
 let server: FloorPlanServer;
 let estimates: Estimates;
 let priceItems: PriceItems;
-let uploadDir: string;
 
 const PNG_BYTES = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x00,
@@ -105,9 +111,6 @@ async function createWork(
 }
 
 beforeAll(async () => {
-  uploadDir = await mkdtemp(join(tmpdir(), "smeta-floor-plan-"));
-  process.env.UPLOAD_DIR = uploadDir;
-
   const { migrate } = await import("drizzle-orm/better-sqlite3/migrator");
   const dbModule = await import("../../app/lib/db/db.server");
 
@@ -126,6 +129,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  memoryStorageReset();
   await db.delete(floorPlanSchema.floorRoom);
   await db.delete(floorPlanSchema.floorPlan);
   await db.delete(aiSchema.aiCall);
@@ -136,11 +140,6 @@ beforeEach(async () => {
   await db.delete(authSchema.user);
   await seedUser("user-a");
   await seedUser("user-b");
-});
-
-afterAll(async () => {
-  await rm(uploadDir, { recursive: true, force: true });
-  delete process.env.UPLOAD_DIR;
 });
 
 describe("floor-plan file boundary", () => {
@@ -368,15 +367,15 @@ describe("floor-plan storage", () => {
       mimeType: "image/png",
       sizeBytes: PNG_BYTES.byteLength,
     });
-    expect(view?.plan.storageKey).toMatch(/^[0-9a-f-]{36}\.png$/);
+    expect(view?.plan.storageKey).toMatch(
+      /^users\/user-a\/floor-plans\/[0-9a-f-]{36}\.png$/,
+    );
 
     const read = await server.readFloorPlanFile("user-a", planId);
 
     expect(read?.mimeType).toBe("image/png");
     expect([...(read?.bytes ?? [])]).toEqual([...PNG_BYTES]);
-    await expect(
-      stat(join(uploadDir, view?.plan.storageKey ?? "missing")),
-    ).resolves.toBeTruthy();
+    expect(memoryHasFile(view?.plan.storageKey ?? "missing")).toBe(true);
     expect(await server.readFloorPlanFile("user-b", planId)).toBeNull();
   });
 
@@ -431,9 +430,7 @@ describe("floor-plan storage", () => {
     expect(await server.deleteFloorPlan("user-a", planId)).toBe(true);
     expect(await server.getFloorPlanForUser("user-a", planId)).toBeNull();
     expect(await server.readFloorPlanFile("user-a", planId)).toBeNull();
-    await expect(
-      stat(join(uploadDir, view?.plan.storageKey ?? "missing")),
-    ).rejects.toMatchObject({ code: "ENOENT" });
+    expect(memoryHasFile(view?.plan.storageKey ?? "missing")).toBe(false);
   });
 });
 
@@ -717,9 +714,7 @@ describe("floor-plan retention", () => {
     expect(removed).toBe(2);
     expect(await server.getFloorPlanForUser("user-a", expiredId)).toBeNull();
     expect(await server.getFloorPlanForUser("user-a", recentId)).toBeNull();
-    await expect(
-      stat(join(uploadDir, expired?.plan.storageKey ?? "missing")),
-    ).rejects.toMatchObject({ code: "ENOENT" });
+    expect(memoryHasFile(expired?.plan.storageKey ?? "missing")).toBe(false);
   });
 
   it("keeps a plan inside the retention window", async () => {

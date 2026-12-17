@@ -17,8 +17,8 @@ import {
 import {
   createPhotoStorageKey,
   isSafeStorageKey,
-  photoAbsolutePath,
-  uploadDirectory,
+  readYandexStorageConfig,
+  saveUploadBytes,
 } from "../../app/lib/photos/storage.server";
 
 const PNG = Buffer.from(
@@ -130,28 +130,54 @@ describe("photo kinds", () => {
 });
 
 describe("photo storage keys", () => {
-  it("generates a flat UUID key and rejects any path-like key", () => {
-    const key = createPhotoStorageKey("image/jpeg");
+  it("generates a per-user UUID key and rejects any path-like key", () => {
+    const key = createPhotoStorageKey("user-a", "image/jpeg");
 
-    expect(key).toMatch(/^[0-9a-f-]{36}\.jpg$/);
+    expect(key).toMatch(/^users\/user-a\/photos\/[0-9a-f-]{36}\.jpg$/);
     expect(isSafeStorageKey(key)).toBe(true);
+    expect(isSafeStorageKey("legacy-uuid.jpg")).toBe(true);
     expect(isSafeStorageKey("../escape.png")).toBe(false);
     expect(isSafeStorageKey("nested\\photo.png")).toBe(false);
     expect(isSafeStorageKey("nested/photo.png")).toBe(false);
+    expect(isSafeStorageKey("users/user-a/photos/../escape.png")).toBe(false);
     expect(isSafeStorageKey("C:\\tmp\\photo.png")).toBe(false);
-    expect(() => photoAbsolutePath("../escape.png")).toThrow(/Unsafe/);
+    expect(() => createPhotoStorageKey("../user-a", "image/jpeg")).toThrow(
+      /Unsafe/,
+    );
   });
 
-  it("refuses an upload directory inside public/", () => {
-    const previous = process.env.UPLOAD_DIR;
+  it("requires Object Storage and has no local-disk fallback", async () => {
+    const names = [
+      "YANDEX_BUCKET",
+      "YANDEX_ACCESS_KEY_ID",
+      "YANDEX_SECRET_ACCESS_KEY",
+    ] as const;
+    const previous = Object.fromEntries(
+      names.map((name) => [name, process.env[name]]),
+    );
 
-    process.env.UPLOAD_DIR = "public/uploads";
+    for (const name of names) delete process.env[name];
 
     try {
-      expect(() => uploadDirectory()).toThrow(/public/);
+      expect(readYandexStorageConfig()).toBeNull();
+      await expect(
+        saveUploadBytes(
+          "users/user-a/photos/key.png",
+          new Uint8Array([1, 2, 3]),
+        ),
+      ).rejects.toThrow(/not configured/i);
+
+      process.env.YANDEX_BUCKET = "bucket";
+      process.env.YANDEX_ACCESS_KEY_ID = "key";
+
+      expect(() => readYandexStorageConfig()).toThrow(/set together/);
     } finally {
-      if (previous === undefined) delete process.env.UPLOAD_DIR;
-      else process.env.UPLOAD_DIR = previous;
+      for (const name of names) {
+        const value = previous[name];
+
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
     }
   });
 });

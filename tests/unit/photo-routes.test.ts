@@ -1,9 +1,5 @@
 process.env.DATABASE_URL = ":memory:";
 
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
 import {
   afterAll,
   beforeAll,
@@ -14,11 +10,30 @@ import {
   vi,
 } from "vitest";
 
+import { memoryHasFile, memoryStorageReset } from "../helpers/memory-storage";
 import { seedProPlan } from "./plan-fixture";
 
 vi.mock("../../app/lib/auth/session.server", () => ({
   requireUser: () => ({ id: "user-a" }),
 }));
+
+vi.mock("../../app/lib/photos/storage.server", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("../../app/lib/photos/storage.server")
+    >();
+  const memory = await import("../helpers/memory-storage");
+
+  return {
+    ...actual,
+    saveUploadBytes: memory.memorySaveUploadBytes,
+    readUploadBytes: memory.memoryReadUploadBytes,
+    deleteUploadBytes: memory.memoryDeleteUploadBytes,
+    savePhotoBytes: memory.memorySaveUploadBytes,
+    readPhotoBytes: memory.memoryReadUploadBytes,
+    deletePhotoBytes: memory.memoryDeleteUploadBytes,
+  };
+});
 
 import { action as editorAction } from "../../app/routes/_app.estimates.$id";
 import { loader as ownerPhotoLoader } from "../../app/routes/_app.photos.$id";
@@ -38,7 +53,6 @@ let estimatesSchema: EstimatesSchema;
 let estimates: Estimates;
 let photos: Photos;
 let share: Share;
-let uploadDir: string;
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl9sAAAAASUVORK5CYII=",
@@ -164,19 +178,16 @@ beforeAll(async () => {
   photos = await import("../../app/lib/photos/photos.server");
   share = await import("../../app/lib/estimates/share-token.server");
 
-  uploadDir = mkdtempSync(join(tmpdir(), "smeta-photo-routes-"));
-  process.env.UPLOAD_DIR = uploadDir;
-
   migrate(db, { migrationsFolder: "./drizzle" });
 });
 
 afterAll(() => {
-  delete process.env.UPLOAD_DIR;
-  rmSync(uploadDir, { recursive: true, force: true });
+  memoryStorageReset();
 });
 
 beforeEach(async () => {
   resetRateLimits();
+  memoryStorageReset();
   await db.delete(estimatesSchema.estimateAttachment);
   await db.delete(estimatesSchema.estimateItem);
   await db.delete(estimatesSchema.estimateSection);
@@ -208,7 +219,7 @@ describe("photo upload route", () => {
       clientVisible: true,
     });
     expect(rows?.[0]?.storageKey).toBeTruthy();
-    expect(existsSync(join(uploadDir, rows![0]!.storageKey))).toBe(true);
+    expect(memoryHasFile(rows![0]!.storageKey)).toBe(true);
   });
 
   it("rejects a file whose signature disagrees with its declared type", async () => {

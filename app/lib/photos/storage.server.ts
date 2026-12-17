@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
-import { basename, isAbsolute, relative, resolve } from "node:path";
 
 import { Files, FilesError } from "files-sdk";
 import { yandex, type YandexAdapter } from "files-sdk/yandex";
@@ -8,22 +6,17 @@ import { yandex, type YandexAdapter } from "files-sdk/yandex";
 import { photoExtension, type PhotoMimeType } from "./photo-file";
 
 /**
- * The only writable place for photo reports and floor plans. `public/` is
- * read-only at runtime, and the logo is the one image that stays a data URL in
- * SQLite.
+ * The only writable place for photo reports, floor plans and avatars. Every
+ * file lives in Yandex Object Storage through files-sdk's yandex adapter;
+ * nothing is written to local disk. `public/` is read-only at runtime, and
+ * the contractor logo stays a data URL in SQLite.
  *
- * Local disk stays the default. When `YANDEX_BUCKET` and both static key
- * variables are set, and `UPLOAD_DIR` is not, files go to Yandex Object
- * Storage through files-sdk's yandex adapter instead. Existing local files
- * remain readable as a fallback so switching storage does not hide old uploads.
- *
- * A key is a generated UUID plus the extension detected from the bytes. The
- * uploaded filename never reaches the filesystem or the bucket key, so
- * traversal is impossible by construction; `uploadAbsolutePath` still
- * re-checks the resolved path.
+ * Keys live under `users/<userId>/<section>/<uuid>.<ext>`, where the section
+ * names the feature that owns the file (`photos`, `floor-plans`, `avatar`,
+ * ...). The uploaded filename never reaches the bucket key, so traversal is
+ * impossible by construction. Legacy flat keys remain readable and deletable
+ * so rows written before the folder layout keep working.
  */
-
-export const DEFAULT_UPLOAD_DIR = "./data/uploads";
 
 const CONTENT_TYPES: Record<string, string> = {
   jpg: "image/jpeg",
@@ -46,34 +39,9 @@ function envValue(name: string): string {
   return process.env[name]?.trim() ?? "";
 }
 
-function isInside(parent: string, child: string): boolean {
-  const step = relative(parent, child);
-
-  return step === "" || (!step.startsWith("..") && !isAbsolute(step));
-}
-
 /**
- * Resolve the configured upload root and refuse one inside `public/`. This is
- * the local-disk root; S3 mode does not use it for writes.
- */
-export function uploadDirectory(): string {
-  const configured = process.env.UPLOAD_DIR?.trim();
-  const root = resolve(
-    configured && configured.length > 0 ? configured : DEFAULT_UPLOAD_DIR,
-  );
-  const publicDir = resolve("public");
-
-  if (isInside(publicDir, root)) {
-    throw new Error("UPLOAD_DIR must not be inside public/");
-  }
-
-  return root;
-}
-
-/**
- * Read the Yandex Object Storage configuration. Null means the provider is
- * not configured; a half-configured set fails loudly instead of silently
- * falling back to disk in production.
+ * Read the Yandex Object Storage configuration. Null means nothing is
+ * configured; a half-configured set fails loudly instead of hiding the typo.
  */
 export function readYandexStorageConfig(): YandexStorageConfig | null {
   const bucket = envValue("YANDEX_BUCKET");
@@ -92,15 +60,16 @@ export function readYandexStorageConfig(): YandexStorageConfig | null {
   return { bucket, accessKeyId, secretAccessKey };
 }
 
-/**
- * The active object-storage configuration, or null when local disk is the
- * chosen backend. An explicit `UPLOAD_DIR` pins local disk (tests and
- * self-hosted single-node deployments rely on that).
- */
-function activeYandexStorageConfig(): YandexStorageConfig | null {
-  if (envValue("UPLOAD_DIR").length > 0) return null;
+function requireYandexStorageConfig(): YandexStorageConfig {
+  const config = readYandexStorageConfig();
 
-  return readYandexStorageConfig();
+  if (!config) {
+    throw new Error(
+      "Yandex Object Storage is not configured: set YANDEX_BUCKET, YANDEX_ACCESS_KEY_ID and YANDEX_SECRET_ACCESS_KEY",
+    );
+  }
+
+  return config;
 }
 
 function yandexFiles(config: YandexStorageConfig): Files<YandexAdapter> {
@@ -137,22 +106,68 @@ function uploadContentType(key: string): string {
   return CONTENT_TYPES[extension] ?? "application/octet-stream";
 }
 
-/** A generated flat key such as `1f2e...-.jpg`; no user text is involved. */
-export function createUploadStorageKey(extension: string): string {
-  return randomUUID() + "." + extension;
+/** Feature folders inside a user's bucket prefix. */
+export type UploadSection = "photos" | "floor-plans" | "avatar";
+
+const SAFE_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+function isSafeSegment(segment: string): boolean {
+  return (
+    segment.length > 0 &&
+    segment.length <= 80 &&
+    segment !== "." &&
+    segment !== ".." &&
+    SAFE_SEGMENT.test(segment)
+  );
 }
 
-export function createPhotoStorageKey(mimeType: PhotoMimeType): string {
-  return createUploadStorageKey(photoExtension(mimeType));
+/**
+ * A generated key such as `users/<userId>/photos/<uuid>.jpg`. Only the
+ * owning user's id and a fixed section name reach the path; the uploaded
+ * filename never does.
+ */
+export function createUploadStorageKey(
+  userId: string,
+  section: UploadSection,
+  extension: string,
+): string {
+  if (!isSafeSegment(userId)) {
+    throw new Error("Unsafe upload owner id");
+  }
+
+  if (!isSafeSegment(extension)) {
+    throw new Error("Unsafe upload extension");
+  }
+
+  return ["users", userId, section, `${randomUUID()}.${extension}`].join("/");
 }
 
+export function createPhotoStorageKey(
+  userId: string,
+  mimeType: PhotoMimeType,
+): string {
+  return createUploadStorageKey(userId, "photos", photoExtension(mimeType));
+}
+
+/**
+ * New keys are `users/<userId>/<section>/<file>`; legacy flat keys (a single
+ * generated filename) are still accepted because rows written before the
+ * folder layout point at them. Any other shape, traversal segment or Windows
+ * separator is rejected.
+ */
 export function isSafeStorageKey(key: string): boolean {
   if (key.length === 0 || key.length > 160) return false;
-  if (key.includes("\0") || key.includes("/") || key.includes("\\")) {
+  if (key.includes("\0") || key.includes("\\") || key.startsWith("/")) {
     return false;
   }
 
-  return basename(key) === key && key !== "." && key !== "..";
+  const segments = key.split("/");
+
+  if (segments.some((segment) => !isSafeSegment(segment))) return false;
+
+  if (segments.length === 1) return true;
+
+  return segments.length === 4 && segments[0] === "users";
 }
 
 function assertSafeStorageKey(key: string): void {
@@ -161,81 +176,33 @@ function assertSafeStorageKey(key: string): void {
   }
 }
 
-/** The absolute path for a key, or a loud failure for a forged one. */
-export function uploadAbsolutePath(key: string): string {
-  assertSafeStorageKey(key);
-
-  const root = uploadDirectory();
-  const target = resolve(root, key);
-
-  if (!isInside(root, target)) {
-    throw new Error("Upload storage key escapes the upload directory");
-  }
-
-  return target;
-}
-
 export async function saveUploadBytes(
   key: string,
   bytes: Uint8Array,
 ): Promise<void> {
   assertSafeStorageKey(key);
 
-  const config = activeYandexStorageConfig();
+  const config = requireYandexStorageConfig();
 
-  if (config) {
-    await yandexFiles(config).upload(key, bytes, {
-      contentType: uploadContentType(key),
-    });
-
-    return;
-  }
-
-  const target = uploadAbsolutePath(key);
-
-  await mkdir(uploadDirectory(), { recursive: true });
-  await writeFile(target, bytes);
-}
-
-async function readLocalUploadBytes(key: string): Promise<Buffer | null> {
-  try {
-    return await readFile(uploadAbsolutePath(key));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-
-    throw error;
-  }
+  await yandexFiles(config).upload(key, bytes, {
+    contentType: uploadContentType(key),
+  });
 }
 
 /** Null when the row points at a file that is already gone. */
 export async function readUploadBytes(key: string): Promise<Buffer | null> {
   assertSafeStorageKey(key);
 
-  const config = activeYandexStorageConfig();
+  const config = requireYandexStorageConfig();
 
-  if (config) {
-    try {
-      const file = await yandexFiles(config).download(key);
-
-      return Buffer.from(await file.arrayBuffer());
-    } catch (error) {
-      if (!isNotFound(error)) throw error;
-
-      // Files written before the S3 switch still live on local disk.
-      return readLocalUploadBytes(key);
-    }
-  }
-
-  return readLocalUploadBytes(key);
-}
-
-async function deleteLocalUploadBytes(key: string): Promise<void> {
   try {
-    await unlink(uploadAbsolutePath(key));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    const file = await yandexFiles(config).download(key);
 
-    throw error;
+    return Buffer.from(await file.arrayBuffer());
+  } catch (error) {
+    if (!isNotFound(error)) throw error;
+
+    return null;
   }
 }
 
@@ -243,28 +210,16 @@ async function deleteLocalUploadBytes(key: string): Promise<void> {
 export async function deleteUploadBytes(key: string): Promise<void> {
   assertSafeStorageKey(key);
 
-  const config = activeYandexStorageConfig();
+  const config = requireYandexStorageConfig();
 
-  if (config) {
-    try {
-      await yandexFiles(config).delete(key);
-    } catch (error) {
-      if (!isNotFound(error)) throw error;
-    }
-
-    await deleteLocalUploadBytes(key);
-
-    return;
+  try {
+    await yandexFiles(config).delete(key);
+  } catch (error) {
+    if (!isNotFound(error)) throw error;
   }
-
-  await deleteLocalUploadBytes(key);
 }
 
 /** Photo shims keep the existing callers and tests on the same primitives. */
-export function photoAbsolutePath(key: string): string {
-  return uploadAbsolutePath(key);
-}
-
 export const savePhotoBytes = saveUploadBytes;
 export const readPhotoBytes = readUploadBytes;
 export const deletePhotoBytes = deleteUploadBytes;

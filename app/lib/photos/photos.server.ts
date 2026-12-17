@@ -148,7 +148,7 @@ export async function uploadPhoto(
   }
 
   const quota = photoOwnerQuotaBytes();
-  const storageKey = createPhotoStorageKey(validation.mimeType);
+  const storageKey = createPhotoStorageKey(userId, validation.mimeType);
 
   await savePhotoBytes(storageKey, input.bytes);
 

@@ -179,7 +179,11 @@ export async function createFloorPlan(
 
   if (!validation.ok) return { ok: false, error: validation.error };
 
-  const storageKey = createUploadStorageKey(validation.extension);
+  const storageKey = createUploadStorageKey(
+    userId,
+    "floor-plans",
+    validation.extension,
+  );
 
   await saveUploadBytes(storageKey, input.file.bytes);
 
@@ -215,7 +219,11 @@ export async function replaceFloorPlanFile(
 
   if (!validation.ok) return { ok: false, error: validation.error };
 
-  const storageKey = createUploadStorageKey(validation.extension);
+  const storageKey = createUploadStorageKey(
+    userId,
+    "floor-plans",
+    validation.extension,
+  );
 
   await saveUploadBytes(storageKey, file.bytes);
 

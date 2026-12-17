@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 import Database from "better-sqlite3";
+
+import {
+  createUploadStorageKey,
+  saveUploadBytes,
+} from "../../app/lib/photos/storage.server";
 
 import { E2E_DATABASE_URL } from "./env";
 import { signUp, userIdFor } from "./helpers";
@@ -92,12 +95,13 @@ function seedCompletedEstimate(userId: string, objectId: string): string {
   return estimateId;
 }
 
-function seedVisiblePhoto(userId: string, estimateId: string): void {
-  const storageKey = randomUUID() + ".png";
-  const uploadDir = join(process.cwd(), "data", "uploads");
+async function seedVisiblePhoto(
+  userId: string,
+  estimateId: string,
+): Promise<void> {
+  const storageKey = createUploadStorageKey(userId, "photos", "png");
 
-  mkdirSync(uploadDir, { recursive: true });
-  writeFileSync(join(uploadDir, storageKey), PNG);
+  await saveUploadBytes(storageKey, PNG);
 
   withDatabase((db) => {
     db.prepare(
@@ -125,7 +129,7 @@ test("enables the page, adds a portfolio object and receives a lead", async ({
   const estimateId = seedCompletedEstimate(userId, objectId);
 
   seedTeamPlan(userId);
-  seedVisiblePhoto(userId, estimateId);
+  await seedVisiblePhoto(userId, estimateId);
 
   await page.goto("/brigade");
 
