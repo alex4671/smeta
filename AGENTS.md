@@ -5,7 +5,7 @@ TypeScript. Load `.agents/skills/react-router/SKILL.md` before writing React
 Router APIs; it identifies the mode and points at the matching reference.
 
 Bun is the only package manager, script runner, linter, formatter, type checker
-and unit test runner. The exact canary is pinned in `.bun-version` and
+and unit test runner. The exact version is pinned in `.bun-version` and
 `packageManager`; never use npm, yarn, pnpm, Prettier, ESLint, oxlint, Vitest
 or Jest. Test files keep their `vitest` imports because `bun test` maps them
 to its built-in runner.

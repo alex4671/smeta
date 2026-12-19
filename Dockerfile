@@ -1,6 +1,6 @@
 # One base image reference for every stage, so all layers share the same base.
 ARG NODE_IMAGE=public.ecr.aws/docker/library/node:24-slim
-ARG BUN_VERSION=1.4.5-canary.20261214.1
+ARG BUN_VERSION=1.5.0
 
 # ---------------------------------------------------------------------------
 # Full dependencies (for the build)
@@ -8,7 +8,7 @@ ARG BUN_VERSION=1.4.5-canary.20261214.1
 # layer cached.
 # ---------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS bun
-ARG BUN_VERSION=1.4.5-canary.20261214.1
+ARG BUN_VERSION=1.5.0
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates curl \
   && rm -rf /var/lib/apt/lists/*

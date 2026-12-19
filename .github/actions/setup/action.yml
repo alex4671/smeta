@@ -19,7 +19,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Install pinned Bun canary
+    - name: Install pinned Bun version
       shell: bash
       run: bash scripts/ci/install-bun.sh
 

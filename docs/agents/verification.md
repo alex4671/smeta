@@ -21,7 +21,7 @@ the change they judge.
 ## Tools
 
 - Package manager, scripts, lint, format, typecheck and unit tests: **Bun**.
-  The exact canary is pinned in `.bun-version`; no npm/yarn/pnpm, Prettier,
+  The exact version is pinned in `.bun-version`; no npm/yarn/pnpm, Prettier,
   ESLint, oxlint, Vitest or Jest.
 - Lint: `bun run lint` (`bun lint` reads `.oxlintrc.json`; categories
   correctness/suspicious/nursery are errors).

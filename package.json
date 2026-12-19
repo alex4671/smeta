@@ -81,7 +81,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "auth": "^1.7.28",
-    "bun-types": "1.5.0-canary.20261214T141253",
+    "bun-types": "1.5.0",
     "drizzle-kit": "^0.31.11",
     "fast-check": "4.11.0",
     "postcss": "8.5.33",
@@ -92,8 +92,8 @@
     "vite": "8.4.0"
   },
   "engines": {
-    "bun": "1.4.5-canary.20261214.1",
+    "bun": "1.5.0",
     "node": ">=24 <25"
   },
-  "packageManager": "bun@1.4.5-canary.20261214.1"
+  "packageManager": "bun@1.5.0"
 }

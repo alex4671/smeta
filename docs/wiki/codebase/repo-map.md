@@ -13,7 +13,7 @@
 | Язык        | TypeScript 7.0.2, strict, `verbatimModuleSyntax`, алиасы `~/*` → `./app/*`, `@emails/*` → `./emails/*`                                                                                |
 | Сборка      | Vite 8.4.0 + `@react-router/dev` + React Compiler; `bun run build` → `build/client`, `build/server`                                                                                   |
 | Прод-сервер | `server.js` → `srvx.serve` с `trustProxy: true`; middleware из `server/app.js`: статика `/assets/*` (immutable, 1 год), прочие файлы `build/client` (1 час), лог, gzip для SSR/данных |
-| Node        | `>=24 <25`, Bun exact canary in `.bun-version`                                                                                                                                        |
+| Node        | `>=24 <25`, Bun exact version in `.bun-version`                                                                                                                                       |
 | БД          | SQLite (better-sqlite3 13.2.0) + Drizzle 0.45.4; `DATABASE_URL` по умолчанию `./data/app.db`                                                                                          |
 | Auth        | Better Auth 1.7.28 (email/пароль, Яндекс OAuth, верификация, сброс), drizzle-адаптер                                                                                                  |
 | Биллинг     | YooKassa через собственный `fetch`-шлюз, без SDK (ADR-0002)                                                                                                                           |

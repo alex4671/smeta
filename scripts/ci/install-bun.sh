@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the exact Bun canary pinned in .bun-version from its npm platform
+# Install the exact Bun version pinned in .bun-version from its npm platform
 # tarball. No package manager (npm/yarn/pnpm) is involved.
 set -euo pipefail
 

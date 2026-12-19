@@ -10,7 +10,7 @@ SQLite через Drizzle и Better Auth.
 
 ## Локальный запуск
 
-Нужны Node.js 24 и Bun (точная canary в `.bun-version`).
+Нужны Node.js 24 и Bun (точная версия в `.bun-version`).
 
 ```bash
 bun install
